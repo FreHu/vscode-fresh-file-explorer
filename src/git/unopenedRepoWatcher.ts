@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as vscode from "vscode";
 
 import { log } from "../extension/logger";
+import { plural } from "../utils/plural";
 import { NormalizedRepoPath } from "../pathTypes";
 import { normalizePath } from "../utils";
 import { GitApi } from "./gitExecutionListener";
@@ -19,6 +20,7 @@ interface Watched {
   commit: string | undefined;
   watchers: vscode.Disposable[];
   pending: Set<RepoChangeKind>;
+  eventCount: number;
   timer: NodeJS.Timeout | undefined;
 }
 
@@ -89,6 +91,7 @@ export class UnopenedRepoWatcher implements vscode.Disposable {
       commit: undefined,
       watchers: [],
       pending: new Set(),
+      eventCount: 0,
       timer: undefined,
     };
     // Recursive patterns, so files.watcherExclude applies (keeps .git/objects out).
@@ -111,6 +114,7 @@ export class UnopenedRepoWatcher implements vscode.Disposable {
     const kind = classifyRepoChange(path, w.dirs, caseInsensitive);
     if (kind === "ignore") { return; }
     w.pending.add(kind);
+    w.eventCount++;
     clearTimeout(w.timer);
     w.timer = setTimeout(() => void this.flush(w), 500);
   }
@@ -120,6 +124,8 @@ export class UnopenedRepoWatcher implements vscode.Disposable {
     const kinds = new Set(w.pending);
     w.pending.clear();
     const repoPath = w.dirs.root as NormalizedRepoPath;
+    log(`Live updates for ${repoPath}: ${plural(w.eventCount, "file event")} (${[...kinds].join(", ")})`);
+    w.eventCount = 0;
     if (kinds.has("head")) {
       const branch = readBranch(w.dirs.gitDir);
       const commit = await resolveHead(repoPath);
