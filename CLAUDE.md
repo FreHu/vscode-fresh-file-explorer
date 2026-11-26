@@ -163,6 +163,10 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 - Counted words go through `plural(n, "file")` (`src/utils/plural.ts`, webview-safe), not `file(s)` or an `n === 1` ternary.
 - No file-header boilerplate ("Pure, vscode-free: tested against …"). A file-level note earns its place only for a constraint someone would otherwise break, e.g. "bundled into the settings webview" (no `vscode` import there).
 
+## Installing a dev build
+
+`npm run install:vscode` packs the extension (`vscode:prepublish` compiles it) and installs the .vsix into this machine's VS Code over the Marketplace copy. Reload VS Code's windows after. It uses the vsce version `release.yml` pins; bump both together.
+
 ## Demo screenshots
 
 `npm run demo [scene...] [-- --out docs/img]` launches a real VS Code (pinned version, isolated profile, no other extensions) through Playwright's Electron driver and captures each scene in `scripts/demo/scenes/`. Every scene gets a fresh fixture repo (`scripts/demo/fixtureRepo.mjs`) with commit dates relative to now, so the time windows always have content. Output defaults to `.scratch/claude/demo/shots`; a failing scene saves the whole window next to it.
