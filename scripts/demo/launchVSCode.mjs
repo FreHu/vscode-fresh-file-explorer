@@ -45,6 +45,8 @@ function cleanEnv(stateDir) {
     // The fixtures live inside this extension's own checkout. Without a ceiling, git in a
     // non-repo fixture folder walks up into it, and discovery treats the folder as that repo.
     GIT_CEILING_DIRECTORIES: stateDir,
+    // Agent screenshots read Claude Code transcripts from here: never the real ~/.claude in a published image.
+    CLAUDE_CONFIG_DIR: join(stateDir, "claude"),
   };
 }
 

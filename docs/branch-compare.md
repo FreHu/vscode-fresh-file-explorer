@@ -18,6 +18,17 @@ Saved branch-to-branch comparisons, each a live section in the Branch Compare tr
 - Right-click a file → **Open in External Diff Tool** opens it in your configured `git difftool` instead of the built-in diff editor.
 - Right-click a section or folder → **Open All in External Diff Tool** does the same for every changed file at once, via `git difftool --dir-diff` — off by default (`freshFileExplorer.branchCompare.enableDirDiffTool`), see the gotchas below.
 
+## Agent screenshots
+
+An agent that takes screenshots while it works rarely commits them, and they are usually what you want to see first. Each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout, in an **Agent screenshots** row, newest first. The icon is the image itself; click to open it.
+
+- They come from Claude Code's session transcripts (`~/.claude/projects`, or `$CLAUDE_CONFIG_DIR/projects`). Nothing is uploaded or sent anywhere.
+- New screenshots appear while a session runs, within a couple of seconds of the agent writing or reading them. A file you delete outside a session disappears on the next Branch Compare refresh.
+- When an agent looked at a screenshot (the Read tool), the transcript keeps the image. If the file was overwritten or deleted since, the row shows that last version, marked **snapshot**.
+- A file belongs to the checkout its path is in, so each linked worktree gets its own row. In a checkout that switches branches, a session's screenshots show under the branch it was on.
+- Sessions started in your home folder or a drive root are only picked up once they work inside the repo.
+- Turn it off with `freshFileExplorer.branchCompare.agentScreenshots`.
+
 ## What goes in source/target
 
 - **Branches and tags** — `main`, `origin/release-q4`, `v1.2.0`. Autocomplete lists what's available.

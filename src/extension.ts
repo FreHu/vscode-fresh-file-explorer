@@ -74,6 +74,8 @@ import { checkForUpdate } from "./extension/updateNotifier";
 import { BaselineService } from "./baseline/baselineService";
 import { SavedComparisonsService } from "./branch-compare/savedComparisonsService";
 import { BranchCompareProvider } from "./branch-compare/branchCompareProvider";
+import { AgentMediaService } from "./agent-sessions/agentMediaService";
+import * as path from "path";
 import { BranchCompareGroupItem } from "./branch-compare/branchCompareGroupingBuilder";
 import { BranchCompareSettingsPanel } from "./branch-compare/branchCompareSettingsPanel";
 import { BranchCompareFileItem, BranchCompareFolderItem, RepoSectionItem } from "./branch-compare/branchCompareTreeItems";
@@ -170,7 +172,12 @@ export async function activate(context: vscode.ExtensionContext) {
   const blameHeatmapController = new BlameHeatmapController(freshFileProvider, baselineService);
   context.subscriptions.push(blameHeatmapController);
 
-  const branchCompareProvider = new BranchCompareProvider(baselineService, freshFileProvider, savedComparisons);
+  // The index is per workspace: two windows sharing one file would overwrite each other's progress.
+  const agentMedia = new AgentMediaService(
+    path.join(context.globalStorageUri.fsPath, "agent-media"),
+    context.storageUri ? path.join(context.storageUri.fsPath, "agent-media-index.json") : undefined,
+  );
+  const branchCompareProvider = new BranchCompareProvider(baselineService, freshFileProvider, savedComparisons, agentMedia);
   context.subscriptions.push(branchCompareProvider);
   const branchCompareTreeView = vscode.window.createTreeView("freshFileExplorer.branchCompare", {
     treeDataProvider: branchCompareProvider,
@@ -304,6 +311,11 @@ export async function activate(context: vscode.ExtensionContext) {
           e.affectsConfiguration(ConfigKeys.BRANCH_COMPARE_FILE_ICONS)
         ) {
           branchCompareProvider.rerender();
+        }
+
+        if (e.affectsConfiguration(ConfigKeys.BRANCH_COMPARE_AGENT_SCREENSHOTS)) {
+          branchCompareProvider.rerender();
+          void branchCompareProvider.refreshAgentMedia();
         }
 
         // Branch Compare shares the display filters (files.exclude, generated files) — recompute its view too.
@@ -693,6 +705,9 @@ function registerCommands(
   register(Commands.BRANCH_COMPARE_COLLAPSE_SECTION, (arg: RepoSectionItem | undefined) =>
     handleBranchCompareCollapseSection(arg, branchCompareProvider),
   );
+  register(Commands.BRANCH_COMPARE_SHOW_MORE_AGENT_SCREENSHOTS, (comparisonId: unknown) => {
+    if (typeof comparisonId === "string") { branchCompareProvider.showMoreAgentMedia(comparisonId); }
+  });
   register(Commands.BRANCH_COMPARE_SET_BASELINE, (arg: RepoSectionItem | undefined) =>
     handleSetBaseline(arg, baselineService, freshFileProvider, savedComparisons),
   );

@@ -683,6 +683,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "freshFileExplorer.branchCompare.showMoreAgentScreenshots",
+        "title": "Show More Agent Screenshots",
+        "category": "Fresh File Explorer"
+      },
+      {
         "command": "freshFileExplorer.branchCompare.collapseSection",
         "title": "Collapse All",
         "category": "Fresh File Explorer",
@@ -1863,6 +1868,10 @@
           "when": "false"
         },
         {
+          "command": "freshFileExplorer.branchCompare.showMoreAgentScreenshots",
+          "when": "false"
+        },
+        {
           "command": "freshFileExplorer.branchCompare.refreshRepo",
           "when": "false"
         },
@@ -2709,6 +2718,11 @@
             "One icon per change kind (added, modified, deleted, renamed, untracked), in the Source Control view's colors."
           ],
           "description": "Icons on Branch Compare file rows. Also settable from the Branch Compare panel."
+        },
+        "freshFileExplorer.branchCompare.agentScreenshots": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show an \"Agent screenshots\" row in each Branch Compare section: images, SVG, HTML and video files Claude Code read or wrote in that checkout, found in its session transcripts (~/.claude/projects, or $CLAUDE_CONFIG_DIR/projects). Screenshots an agent looked at stay viewable after the file is overwritten or deleted."
         }
       }
     }

@@ -190,6 +190,10 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 - `UI_VSCODE_VERSION=<version>` runs the demo and UI tests against another VS Code build (default: the pinned one in `launchVSCode.mjs`); `test:docker` passes it into the container. Use it for the VS Code base of current Cursor (`vscodeVersion` in Cursor's `resources/app/product.json`): the extension ships to Cursor through Open VSX, and Cursor's backend makes its users update, so its current base is the version that matters there, not `engines.vscode`. CI's `ui` matrix hardcodes that base: bump it when Cursor moves to a newer one.
 - If a UI bug only shows up by timing, test it one level down instead: `src/test/repoNodeExpanded.test.ts` checks the collapsed-repo regression deterministically, where the UI version passed with or without the fix.
 
+## Agent screenshots (Claude Code transcripts)
+
+Branch Compare's "Agent screenshots" row comes from `src/agent-sessions/`: a parser over `~/.claude/projects/**/*.jsonl` (undocumented format; fixtures recorded from a throwaway repo, see `scripts/transcriptFixtures/`). Parsed state is saved per workspace and resumed on restart, so **bump `TRANSCRIPT_PARSER_VERSION` whenever a parsing rule changes what a transcript yields**, or users keep the old results for every transcript already read. `scripts/benchRepoMedia.mjs <root>` times a first scan, a refresh and a restored one.
+
 ## Useful concepts
 
 - `findRepoForFile(folder, fileRelativePath)` - finds which repo a file belongs to. Critical to not reinvent as it covers tricky submodule scenarios.

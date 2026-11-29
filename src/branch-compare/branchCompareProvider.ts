@@ -48,6 +48,11 @@ import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
 import * as path from "path";
+import { AgentMediaService } from "../agent-sessions/agentMediaService";
+import { TranscriptWatcher } from "../agent-sessions/transcriptWatcher";
+import { AgentMediaFileItem, AgentMediaGroupItem, AgentMediaMoreItem } from "./agentMediaTreeItems";
+
+const AGENT_MEDIA_PAGE = 30;
 
 /**
  * In-memory state for one rendered comparison. Mirrors the persisted shape
@@ -134,6 +139,10 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
 
   /** Resolved comparison state, keyed by the persisted comparison id. */
   private comparisons = new Map<string, ResolvedComparison>();
+  /** Rescans agent media when Claude Code writes to a relevant transcript. */
+  private readonly transcriptWatcher: TranscriptWatcher | undefined;
+  /** How many agent media rows each section shows; see `showMoreAgentMedia`. */
+  private readonly agentMediaLimits = new Map<string, number>();
   /** Per-comparison "Collapse All" counter; see `collapseSection`. */
   private readonly collapseEpochs = new Map<string, number>();
 
@@ -173,8 +182,13 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     private readonly baselineService: BaselineService,
     private readonly freshFileProvider: FreshFileProvider,
     private readonly savedComparisons: SavedComparisonsService,
+    private readonly agentMedia?: AgentMediaService,
   ) {
     ContextManager.setBranchCompareOpenChangesMode(this.openChangesMode);
+    if (agentMedia) {
+      this.transcriptWatcher = new TranscriptWatcher(changed => void this.refreshAgentMedia(changed));
+      this.subscriptions.push(this.transcriptWatcher);
+    }
 
     // React to comparison list changes (add / update / delete / toggle active).
     this.subscriptions.push(
@@ -290,7 +304,13 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       return this.buildRootSections();
     }
     if (element instanceof RepoSectionItem) {
-      return this.getChildrenForSection(element);
+      const cmp = element.comparisonId ? this.comparisons.get(element.comparisonId) : undefined;
+      const media = cmp ? this.agentMediaGroup(cmp, element) : undefined;
+      const children = this.getChildrenForSection(element);
+      return media ? [media, ...children] : children;
+    }
+    if (element instanceof AgentMediaGroupItem) {
+      return this.renderAgentMediaFiles(element);
     }
     if (element instanceof BranchCompareFolderItem) {
       const cmp = this.comparisons.get(element.comparisonId);
@@ -328,6 +348,51 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     const ids = [...this.comparisons.keys()];
     log(`branchCompare: refreshAll loading ${plural(ids.length, "comparison")}`);
     await Promise.all(ids.map(id => this.refreshComparison(id, true)));
+    this.fireChange();
+  }
+
+  /**
+   * Rescans Claude Code transcripts for the checkouts on screen; re-renders only when something changed.
+   * @param changedTranscripts limits the disk reads to these transcripts (from the watcher).
+   */
+  async refreshAgentMedia(changedTranscripts?: ReadonlySet<string>): Promise<void> {
+    if (!this.agentMedia || !ConfigService.getBranchCompareAgentScreenshots()) {
+      this.transcriptWatcher?.watch([]);
+      return;
+    }
+    const roots = [...new Set([...this.comparisons.values()].map(c => c.repoFullPath))];
+    this.transcriptWatcher?.watch(roots);
+    try {
+      if (await this.agentMedia.refresh(roots, changedTranscripts)) { this.fireChange(); }
+    } catch (error) {
+      log(`branchCompare: agent screenshots scan failed: ${error instanceof Error ? error.message : String(error)}`, "warn");
+    }
+  }
+
+  private agentMediaGroup(cmp: ResolvedComparison, section: RepoSectionItem): AgentMediaGroupItem | undefined {
+    if (!this.agentMedia || !ConfigService.getBranchCompareAgentScreenshots()) { return undefined; }
+    const branch = cmp.source === HEAD_SOURCE ? section.currentBranch : cmp.source;
+    const files = this.agentMedia.filesFor(cmp.repoFullPath, branch);
+    return files.length ? new AgentMediaGroupItem(cmp.id, files, this.collapseEpochs.get(cmp.id)) : undefined;
+  }
+
+  /** Newest first, a page at a time: each row resolves a preview, which can mean copying a snapshot out of a transcript. */
+  private async renderAgentMediaFiles(group: AgentMediaGroupItem): Promise<(AgentMediaFileItem | AgentMediaMoreItem)[]> {
+    const cmp = this.comparisons.get(group.comparisonId);
+    if (!cmp || !this.agentMedia) { return []; }
+    const media = this.agentMedia;
+    const limit = this.agentMediaLimits.get(cmp.id) ?? AGENT_MEDIA_PAGE;
+    const shown = group.files.slice(0, limit);
+    const rows: (AgentMediaFileItem | AgentMediaMoreItem)[] = await Promise.all(
+      shown.map(async f => new AgentMediaFileItem(cmp.id, f, await media.preview(f), cmp.repoFullPath)));
+    const remaining = group.files.length - shown.length;
+    if (remaining > 0) { rows.push(new AgentMediaMoreItem(cmp.id, shown.length, remaining, AGENT_MEDIA_PAGE)); }
+    return rows;
+  }
+
+  /** Shows the next page of agent media under one section (kept until reload). */
+  showMoreAgentMedia(comparisonId: string): void {
+    this.agentMediaLimits.set(comparisonId, (this.agentMediaLimits.get(comparisonId) ?? AGENT_MEDIA_PAGE) + AGENT_MEDIA_PAGE);
     this.fireChange();
   }
 
@@ -432,6 +497,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     }
 
     this.fireChange();
+    // Incremental after the first scan (only bytes appended since): cheap enough on every refresh.
+    void this.refreshAgentMedia();
   }
 
   /**

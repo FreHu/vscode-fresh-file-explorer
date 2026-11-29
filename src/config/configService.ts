@@ -311,6 +311,11 @@ export class ConfigService {
     return ConfigService.setGlobal(ConfigKeys.BRANCH_COMPARE_FILE_ICONS, value);
   }
 
+  /** Whether Branch Compare sections list media Claude Code read or wrote in their checkout. */
+  static getBranchCompareAgentScreenshots(): boolean {
+    return ConfigService.cfg().get<boolean>(ConfigKeys.BRANCH_COMPARE_AGENT_SCREENSHOTS, true);
+  }
+
   /** Whether the multi-file "Open in External Diff Tool" (`git difftool --dir-diff`) action is enabled. */
   static getBranchCompareEnableDirDiffTool(): boolean {
     return ConfigService.cfg().get<boolean>(ConfigKeys.BRANCH_COMPARE_ENABLE_DIR_DIFFTOOL, false);

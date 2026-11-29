@@ -16,6 +16,8 @@ export const BranchCompareContextValues = {
   GROUP_COMMIT: "freshFileExplorer.branchCompare.groupCommit",
   /** The pending/uncommitted bucket — distinct so it can carry working-tree actions (e.g. focus Source Control). */
   GROUP_PENDING: "freshFileExplorer.branchCompare.groupPending",
+  AGENT_MEDIA_GROUP: "freshFileExplorer.branchCompare.agentMediaGroup",
+  AGENT_MEDIA_FILE: "freshFileExplorer.branchCompare.agentMediaFile",
 } as const;
 
 /**

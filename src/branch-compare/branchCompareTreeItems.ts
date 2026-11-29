@@ -279,9 +279,15 @@ export interface BranchCompareGroupItemLike extends vscode.TreeItem {
   readonly kind: "group";
 }
 
+/** Same structural slot for the agent media rows (agentMediaTreeItems.ts imports from here). */
+export interface AgentMediaItemLike extends vscode.TreeItem {
+  readonly kind: "agentMediaGroup" | "agentMediaFile" | "agentMediaMore";
+}
+
 export type BranchCompareTreeItem =
   | RepoSectionItem
   | BranchCompareFolderItem
   | BranchCompareFileItem
   | BranchCompareMessageItem
-  | BranchCompareGroupItemLike;
+  | BranchCompareGroupItemLike
+  | AgentMediaItemLike;
