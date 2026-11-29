@@ -50,6 +50,7 @@ import { sortTreeEntries } from "../utils/treeEntrySort";
 import * as path from "path";
 import { AgentMediaService } from "../agent-sessions/agentMediaService";
 import { TranscriptWatcher } from "../agent-sessions/transcriptWatcher";
+import { comparisonDiffRefs, DiffRefs, groupDiffRefs } from "./groupDiffRefs";
 import { AgentMediaFileItem, AgentMediaGroupItem, AgentMediaMoreItem } from "./agentMediaTreeItems";
 
 const AGENT_MEDIA_PAGE = 30;
@@ -1017,15 +1018,15 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   private renderGroupChildren(group: BranchCompareGroupItem): BranchCompareTreeItem[] {
     const cmp = this.comparisons.get(group.comparisonId);
     if (!cmp) { return []; }
-    return this.fileItems(cmp, group.files);
+    return this.fileItems(cmp, group.files, groupDiffRefs(cmp.groupingMode, group.groupKey, comparisonDiffRefs(cmp)));
   }
 
-  /** Visible, sorted file rows for `files` under `cmp`. */
-  private fileItems(cmp: ResolvedComparison, files: ChangedFile[]): BranchCompareFileItem[] {
+  /** Visible, sorted file rows for `files` under `cmp`, diffing `refs` (the whole comparison unless a group narrows it). */
+  private fileItems(cmp: ResolvedComparison, files: ChangedFile[], refs: DiffRefs = comparisonDiffRefs(cmp)): BranchCompareFileItem[] {
     const iconStyle = ConfigService.getBranchCompareFileIcons();
     return sortFilesForGrouping(this.visibleFiles(cmp, files), this.sortOrder)
       .map(f => new BranchCompareFileItem(
-        f, cmp.source, cmp.target, cmp.id, cmp.diffMode, this.openChangesMode,
+        f, refs.sourceRef, refs.baseRef, cmp.id, refs.diffMode, this.openChangesMode,
         this.isReviewed(cmp.id, f.pathInRepo), iconStyle,
       ));
   }

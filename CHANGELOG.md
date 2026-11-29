@@ -1,5 +1,17 @@
 # Change Log
 
+## [Unreleased]
+
+### New
+
+- **Agent screenshots in Branch Compare.** Each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout, newest first, and updates while a session runs. Screenshots an agent looked at stay viewable after the file is overwritten or deleted. Turn it off with `freshFileExplorer.branchCompare.agentScreenshots`. ([docs](docs/branch-compare.md#agent-screenshots))
+
+### Fixes
+
+#### Branch Compare
+
+- Grouped by commit hash, a file opens the change its commit made (that commit against its parent) instead of the whole comparison. Files in the Pending group open your uncommitted change against HEAD. Open Beside, the external diff tool, Open at Baseline and Restore follow the same refs.
+
 ## [1.18.0]
 
 ### New

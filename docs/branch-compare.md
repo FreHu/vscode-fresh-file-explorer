@@ -59,6 +59,7 @@ The same panel hosts the file heatmap toggle and the line heatmap choice for new
 
 ## Tips/gotchas
 
+- **Grouped by commit hash**, a file shows the change its commit made: clicking it diffs that commit against its parent. A file sits under the newest commit in the range that touched it. In the Pending group, a file shows your uncommitted change against HEAD. Every other grouping shows the whole comparison.
 - **Empty diff** — if source is an ancestor of target, the diff is empty. The section says so ("No commits beyond main yet", or how far the target is ahead).
 - **Merge commits** — when a `HEAD~N..HEAD` comparison sweeps in unexpected commits via merges, the tooltip shows both counts so the number of files in the tree makes sense.
 - **Invalid refs** are hidden from the tree. The red X next to the input in the settings panel is the source of truth.

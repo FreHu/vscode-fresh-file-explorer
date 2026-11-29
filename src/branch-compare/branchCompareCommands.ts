@@ -13,6 +13,7 @@ import { ChangedFile, collectFilesIn } from "./branchCompareData";
 import { BranchCompareGroupItem } from "./branchCompareGroupingBuilder";
 import { HEAD_SOURCE, SavedComparisonsService } from "./savedComparisonsService";
 import { DiffMode } from "./branchCompareConstants";
+import { comparisonDiffRefs, groupDiffRefs } from "./groupDiffRefs";
 import { openCommitByHash, openPendingChangesMultiDiff } from "../commands/openCommitCommand";
 import { execGitWithArgs, gitUri } from "../git/gitOperations";
 import { clampHeadOffsetRef, fileExistsAtRef, getAvailableBranches, getMergeBase } from "../git/gitCommitQueries";
@@ -27,6 +28,7 @@ import { buildFileTree, renderFileTree } from "../commands/copyPathCommands";
 import { Commands } from "../commands/commandConstants";
 import { GroupingMode } from "../fresh-files/groupingMode";
 import { plural } from "../utils/plural";
+import { shortSha } from "../utils/formatUtils";
 
 /**
  * Open the click-target for a branch-compare file item:
@@ -93,7 +95,8 @@ async function openOneAsDiff(
   // uncommitted changes), otherwise the source ref's content at that path.
   const sourceIsWorkingTree = sourceRef === HEAD_SOURCE;
   const sourceUri = sourceIsWorkingTree ? workingTreeUri : gitUri(workingTreeUri, sourceRef);
-  const sourceLabel = sourceIsWorkingTree ? "working tree" : sourceRef;
+  const sourceLabel = sourceIsWorkingTree ? "working tree" : refLabel(sourceRef);
+  const baseLabel = refLabel(baseRef);
 
   if (file.status === "D") {
     // Deleted file: open the baseline content in a read-only git: URI.
@@ -102,13 +105,17 @@ async function openOneAsDiff(
       "vscode.open",
       baselineUri,
       { preserveFocus, preview: false, viewColumn },
-      `${file.pathInRepo} (${baseRef} baseline)`,
+      `${file.pathInRepo} (${baseLabel} baseline)`,
     );
     return;
   }
 
-  // For renames, the baseline-side path is the rename source.
-  const baselineRelPath = file.renameSource ?? file.pathInRepo;
+  // For renames, the baseline-side path is the rename source. A row under a commit group can
+  // name a rename from earlier in the range: that commit's parent already has the new path.
+  let baselineRelPath = file.renameSource ?? file.pathInRepo;
+  if (file.renameSource && !(await fileExistsAtRef(file.repoFullPath, baseSha, file.renameSource))) {
+    baselineRelPath = file.pathInRepo;
+  }
   const baselineFsUri = vscode.Uri.file(path.join(file.repoFullPath, baselineRelPath));
 
   if (!(await fileExistsAtRef(file.repoFullPath, baseSha, baselineRelPath))) {
@@ -126,8 +133,8 @@ async function openOneAsDiff(
   const leftUri = sourceOnLeft ? sourceUri : baselineUri;
   const rightUri = sourceOnLeft ? baselineUri : sourceUri;
   const title = sourceOnLeft
-    ? `${file.pathInRepo} (${sourceLabel} ↔ ${baseRef} baseline)`
-    : `${file.pathInRepo} (${baseRef} baseline ↔ ${sourceLabel})`;
+    ? `${file.pathInRepo} (${sourceLabel} ↔ ${baseLabel} baseline)`
+    : `${file.pathInRepo} (${baseLabel} baseline ↔ ${sourceLabel})`;
   if (viewColumn !== undefined) {
     // openDiff doesn't carry a viewColumn — use vscode.diff directly.
     await vscode.commands.executeCommand("vscode.diff", leftUri, rightUri, title, {
@@ -137,6 +144,12 @@ async function openOneAsDiff(
   } else {
     await openDiff(leftUri, rightUri, title, { preserveFocus });
   }
+}
+
+/** Shortens a full commit hash (with any `^`/`~n` suffix) for a title; other refs stay as written. */
+function refLabel(ref: string): string {
+  const m = /^([0-9a-f]{40}|[0-9a-f]{64})([~^].*)?$/.exec(ref);
+  return m ? shortSha(m[1]) + (m[2] ?? "") : ref;
 }
 
 /**
@@ -647,9 +660,8 @@ function resolveOpenAllScope(
     if (!cmp) { return undefined; }
     return {
       files: arg.files,
-      sourceRef: cmp.source,
-      baseRef: cmp.target,
-      diffMode: cmp.diffMode,
+      // Same refs as the group's file rows, so Open All matches clicking each one.
+      ...groupDiffRefs(cmp.groupingMode, arg.groupKey, comparisonDiffRefs(cmp)),
       repoFullPath: cmp.repoFullPath,
       scopeLabel: typeof arg.label === "string" ? arg.label : arg.groupKey,
       scopeKey: `${arg.comparisonId}:group:${arg.groupKey}`,
@@ -729,8 +741,8 @@ export async function handleBranchCompareOpenAll(
     scheme: "fresh-file-explorer-changes",
     path: `/${encodeURIComponent(scopeKey)}`,
   });
-  const sourceLabel = sourceIsWorkingTree ? "working tree" : sourceRef;
-  const title = `${scopeLabel} (${sourceLabel} ↔ ${baseRef}${diffMode === "full" ? ", full" : ""})`;
+  const sourceLabel = sourceIsWorkingTree ? "working tree" : refLabel(sourceRef);
+  const title = `${scopeLabel} (${sourceLabel} ↔ ${refLabel(baseRef)}${diffMode === "full" ? ", full" : ""})`;
 
   log(`branchCompare: opening ${plural(files.length, "change")} in a multi-diff editor for ${scopeLabel}`);
   await vscode.commands.executeCommand("_workbench.openMultiDiffEditor", {
