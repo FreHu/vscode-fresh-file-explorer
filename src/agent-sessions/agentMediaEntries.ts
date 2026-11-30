@@ -24,17 +24,22 @@ export interface AgentMediaFile {
  * `mtimeOf` gives a path's modification time, undefined when the file is gone. A path from a
  * shell command only counts if the file was modified around that command (else it was merely
  * named: `ls`, an input). A file that is gone and has no snapshot has nothing to show and is left out.
+ *
+ * `since` (ms) drops sightings from before it: a comparison's base commit, so the list covers the
+ * work the comparison covers. Undefined keeps every sighting.
  */
 export function agentMediaForCheckout(
   items: readonly RepoMediaItem[],
   root: string,
   branch: string | undefined,
   mtimeOf: (path: string) => number | undefined,
+  since?: number,
 ): AgentMediaFile[] {
   const rootKey = comparablePath(root);
   const byPath = new Map<string, RepoMediaItem[]>();
   for (const item of items) {
     if (comparablePath(item.root) !== rootKey || !item.event.path) { continue; }
+    if (since !== undefined && time(item) < since) { continue; }
     const { cwd, gitBranch } = item.event;
     if (branch && gitBranch && cwd && isSameOrInside(cwd, root) && gitBranch !== branch) { continue; }
     if (!isPlausibleCommandOutput(item.event, mtimeOf(item.event.path))) { continue; }

@@ -130,6 +130,17 @@ export async function getCommitParent(repoFullPath: string, commitHash: string):
   }
 }
 
+/** Reads a commit's committer time in ms, or undefined when `ref` isn't a commit (e.g. the empty tree). */
+export async function getCommitTime(repoFullPath: string, ref: string): Promise<number | undefined> {
+  try {
+    const output = await execGitWithArgs(["log", "-1", "--format=%ct", ref, "--"], repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+    const seconds = parseInt(output.trim(), 10);
+    return Number.isNaN(seconds) ? undefined : seconds * 1000;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Get the short commit message (first line) for a commit.
  */

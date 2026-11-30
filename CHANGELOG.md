@@ -4,7 +4,7 @@
 
 ### New
 
-- **Agent screenshots in Branch Compare.** Each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout, newest first, and updates while a session runs. Screenshots an agent looked at stay viewable after the file is overwritten or deleted. Turn it off with `freshFileExplorer.branchCompare.agentScreenshots`. ([docs](docs/branch-compare.md#agent-screenshots))
+- **Agent screenshots in Branch Compare.** Each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout since the comparison's base commit, newest first, and updates while a session runs. Files outside every compared repo, such as a scratch folder next to the repos, get their own row at the top. Screenshots an agent looked at stay viewable after the file is overwritten or deleted. Turn it off with `freshFileExplorer.branchCompare.agentScreenshots`. ([docs](docs/branch-compare.md#agent-screenshots))
 
 ### Fixes
 

@@ -1,6 +1,6 @@
 // Branch Compare's "Agent screenshots" row, fed by synthetic Claude Code transcripts.
 
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pane, setPaneExpanded } from "../demo/vscodeActions.mjs";
@@ -8,6 +8,41 @@ import { png, writeTranscript } from "../demo/scenes/agentScreenshots.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
 const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
+
+test("A2: a screenshot outside every repo shows in the top row, from a session that started above the repo", async () => {
+  await withVSCode("a2-agent-screenshots-outside-repos", {
+    settings: { "freshFileExplorer.branchCompare.autoFollow": true },
+    workspace({ stateDir, buildFixtureRepo }) {
+      // The workspace folder holds the repo and a scratch folder next to it, and isn't a repo itself.
+      const folder = join(stateDir, "workspace");
+      const repo = buildFixtureRepo(join(folder, "orbit-shop"));
+      git(repo, "checkout", "-q", "-b", "feature/checkout");
+      const shot = join(folder, ".scratch", "outside-shot.png");
+      mkdirSync(join(folder, ".scratch"), { recursive: true });
+      const bytes = png(48, [90, 40, 160]);
+      writeFileSync(shot, bytes);
+      // Claude Code records "HEAD" as the branch of a session started outside any repo.
+      const base = { isSidechain: false, sessionId: "00000000-0000-4000-8000-0000000000a2", cwd: folder, gitBranch: "HEAD", timestamp: new Date().toISOString() };
+      const lines = [
+        { ...base, type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "toolu_a2", name: "Read", input: { file_path: shot } }] } },
+        { ...base, type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_a2", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: bytes.toString("base64") } }] }] } },
+      ];
+      const dir = join(stateDir, "claude", "projects", folder.replace(/[^a-zA-Z0-9]/g, "-"));
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "00000000-0000-4000-8000-0000000000a2.jsonl"), lines.map(l => JSON.stringify(l)).join("\n") + "\n");
+      return folder;
+    },
+  }, async page => {
+    for (const title of ["workspace", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
+      await setPaneExpanded(page, title, false);
+    }
+    await setPaneExpanded(page, "Branch Compare", true);
+    const group = rowIn(page, "Branch Compare", "Agent screenshots outside repos");
+    await group.waitFor({ timeout: 30000 });
+    if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+    await rowIn(page, "Branch Compare", "outside-shot.png").waitFor({ timeout: 10000 });
+  });
+});
 
 test("A1: a screenshot an agent reads while VS Code runs appears without a refresh", async () => {
   let repo;

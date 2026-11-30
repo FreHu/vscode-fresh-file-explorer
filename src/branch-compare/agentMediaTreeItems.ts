@@ -9,19 +9,29 @@ import { collapseEpochSuffix } from "./branchCompareTreeItems";
 import { formatRelativeDate } from "../utils/formatUtils";
 import { plural } from "../utils/plural";
 
-/** "Agent screenshots" row under a comparison section: media agents read or wrote in that checkout. */
+/** Stands in for a comparison id on the top row, which belongs to no comparison. */
+export const WORKSPACE_MEDIA_ID = "workspace";
+
+/**
+ * "Agent screenshots" row: under a comparison section, media agents read or wrote in that checkout;
+ * at the top (`outsideRepos`), media in the workspace folders outside every compared checkout.
+ */
 export class AgentMediaGroupItem extends vscode.TreeItem {
   readonly kind = "agentMediaGroup" as const;
   constructor(
     public readonly comparisonId: string,
     public readonly files: AgentMediaFile[],
-    collapseEpoch = 0,
+    { since, outsideRepos = false, collapseEpoch = 0 }: { since?: number; outsideRepos?: boolean; collapseEpoch?: number } = {},
   ) {
-    super("Agent screenshots", vscode.TreeItemCollapsibleState.Collapsed);
+    super(outsideRepos ? "Agent screenshots outside repos" : "Agent screenshots", vscode.TreeItemCollapsibleState.Collapsed);
     this.id = `branchCompare:agentMedia:${comparisonId}${collapseEpochSuffix(collapseEpoch)}`;
     this.description = `(${files.length})`;
     this.iconPath = new vscode.ThemeIcon("device-camera");
-    this.tooltip = `${plural(files.length, "file")} Claude Code read or wrote in this checkout (images, SVG, HTML, video), newest first`;
+    const where = outsideRepos ? "in the workspace folders but outside every compared repo" : "in this checkout";
+    const from = since === undefined
+      ? ""
+      : `, since ${new Date(since).toLocaleString()} (${outsideRepos ? "the oldest comparison's base commit" : "this comparison's base commit"})`;
+    this.tooltip = `${plural(files.length, "file")} Claude Code read or wrote ${where}${from}. Images, SVG, HTML and video, newest first.`;
     this.contextValue = BranchCompareContextValues.AGENT_MEDIA_GROUP;
   }
 }

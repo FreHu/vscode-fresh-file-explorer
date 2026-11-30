@@ -43,17 +43,15 @@ import { listWorkspaceRepos } from "../utils/pathUtils";
 import { GroupingMode } from "../fresh-files/groupingMode";
 import { DiffMode } from "./branchCompareConstants";
 import { defaultComparisonLabel, displayRef, emptyComparisonMessage } from "./comparisonLabel";
-import { clampHeadOffsetRef } from "../git/gitCommitQueries";
+import { clampHeadOffsetRef, getCommitTime } from "../git/gitCommitQueries";
 import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
 import * as path from "path";
 import { AgentMediaService } from "../agent-sessions/agentMediaService";
-import { TranscriptWatcher } from "../agent-sessions/transcriptWatcher";
 import { comparisonDiffRefs, DiffRefs, groupDiffRefs } from "./groupDiffRefs";
-import { AgentMediaFileItem, AgentMediaGroupItem, AgentMediaMoreItem } from "./agentMediaTreeItems";
-
-const AGENT_MEDIA_PAGE = 30;
+import { AgentMediaGroupItem, WORKSPACE_MEDIA_ID } from "./agentMediaTreeItems";
+import { AgentMediaRows } from "./agentMediaRows";
 
 /**
  * In-memory state for one rendered comparison. Mirrors the persisted shape
@@ -93,6 +91,8 @@ interface ResolvedComparison {
   targetOnlyCommits: number | undefined;
   /** Set when the target is a `HEAD~N` past the root commit: the commits that exist (the diff covers all of them). */
   availableCommits?: number;
+  /** Committer time (ms) of the base the diff runs against; undefined while loading, or when the base is the empty tree. */
+  baseTime: number | undefined;
   /** Per-comparison grouping mode, resolved from the saved record (default applied). */
   groupingMode: GroupingMode;
   /** Per-comparison diff mode — `merge` (vs merge-base) or `full` (vs target ref). */
@@ -140,10 +140,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
 
   /** Resolved comparison state, keyed by the persisted comparison id. */
   private comparisons = new Map<string, ResolvedComparison>();
-  /** Rescans agent media when Claude Code writes to a relevant transcript. */
-  private readonly transcriptWatcher: TranscriptWatcher | undefined;
-  /** How many agent media rows each section shows; see `showMoreAgentMedia`. */
-  private readonly agentMediaLimits = new Map<string, number>();
+  /** Builds the "Agent screenshots" rows; undefined without an AgentMediaService. */
+  private readonly agentMediaRows: AgentMediaRows | undefined;
   /** Per-comparison "Collapse All" counter; see `collapseSection`. */
   private readonly collapseEpochs = new Map<string, number>();
 
@@ -183,12 +181,12 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     private readonly baselineService: BaselineService,
     private readonly freshFileProvider: FreshFileProvider,
     private readonly savedComparisons: SavedComparisonsService,
-    private readonly agentMedia?: AgentMediaService,
+    agentMedia?: AgentMediaService,
   ) {
     ContextManager.setBranchCompareOpenChangesMode(this.openChangesMode);
     if (agentMedia) {
-      this.transcriptWatcher = new TranscriptWatcher(changed => void this.refreshAgentMedia(changed));
-      this.subscriptions.push(this.transcriptWatcher);
+      this.agentMediaRows = new AgentMediaRows(agentMedia, () => [...this.comparisons.values()].filter(c => c.files !== undefined && !c.invalidRef), () => this.fireChange());
+      this.subscriptions.push(this.agentMediaRows);
     }
 
     // React to comparison list changes (add / update / delete / toggle active).
@@ -302,7 +300,9 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
 
   async getChildren(element?: BranchCompareTreeItem): Promise<BranchCompareTreeItem[]> {
     if (!element) {
-      return this.buildRootSections();
+      const sections = this.buildRootSections();
+      const outside = sections.length ? this.agentMediaRows?.workspaceGroup() : undefined;
+      return outside ? [outside, ...sections] : sections;
     }
     if (element instanceof RepoSectionItem) {
       const cmp = element.comparisonId ? this.comparisons.get(element.comparisonId) : undefined;
@@ -352,49 +352,29 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     this.fireChange();
   }
 
-  /**
-   * Rescans Claude Code transcripts for the checkouts on screen; re-renders only when something changed.
-   * @param changedTranscripts limits the disk reads to these transcripts (from the watcher).
-   */
-  async refreshAgentMedia(changedTranscripts?: ReadonlySet<string>): Promise<void> {
-    if (!this.agentMedia || !ConfigService.getBranchCompareAgentScreenshots()) {
-      this.transcriptWatcher?.watch([]);
-      return;
-    }
-    const roots = [...new Set([...this.comparisons.values()].map(c => c.repoFullPath))];
-    this.transcriptWatcher?.watch(roots);
-    try {
-      if (await this.agentMedia.refresh(roots, changedTranscripts)) { this.fireChange(); }
-    } catch (error) {
-      log(`branchCompare: agent screenshots scan failed: ${error instanceof Error ? error.message : String(error)}`, "warn");
-    }
+  /** Rescans Claude Code transcripts for the checkouts on screen (see AgentMediaRows.refresh). */
+  async refreshAgentMedia(): Promise<void> {
+    await this.agentMediaRows?.refresh();
+  }
+
+  /** Shows the next page of an agent screenshots row (kept until reload). */
+  showMoreAgentMedia(id: string): void {
+    this.agentMediaRows?.showMore(id);
   }
 
   private agentMediaGroup(cmp: ResolvedComparison, section: RepoSectionItem): AgentMediaGroupItem | undefined {
-    if (!this.agentMedia || !ConfigService.getBranchCompareAgentScreenshots()) { return undefined; }
     const branch = cmp.source === HEAD_SOURCE ? section.currentBranch : cmp.source;
-    const files = this.agentMedia.filesFor(cmp.repoFullPath, branch);
-    return files.length ? new AgentMediaGroupItem(cmp.id, files, this.collapseEpochs.get(cmp.id)) : undefined;
+    // Until it loads, the base (and so the time bound) is unknown.
+    if (cmp.files === undefined) { return undefined; }
+    return this.agentMediaRows?.sectionGroup(cmp, branch, this.collapseEpochs.get(cmp.id));
   }
 
-  /** Newest first, a page at a time: each row resolves a preview, which can mean copying a snapshot out of a transcript. */
-  private async renderAgentMediaFiles(group: AgentMediaGroupItem): Promise<(AgentMediaFileItem | AgentMediaMoreItem)[]> {
+  private async renderAgentMediaFiles(group: AgentMediaGroupItem): Promise<BranchCompareTreeItem[]> {
+    const rows = this.agentMediaRows;
+    if (!rows) { return []; }
+    if (group.comparisonId === WORKSPACE_MEDIA_ID) { return rows.children(group, f => rows.workspaceRootOf(f)); }
     const cmp = this.comparisons.get(group.comparisonId);
-    if (!cmp || !this.agentMedia) { return []; }
-    const media = this.agentMedia;
-    const limit = this.agentMediaLimits.get(cmp.id) ?? AGENT_MEDIA_PAGE;
-    const shown = group.files.slice(0, limit);
-    const rows: (AgentMediaFileItem | AgentMediaMoreItem)[] = await Promise.all(
-      shown.map(async f => new AgentMediaFileItem(cmp.id, f, await media.preview(f), cmp.repoFullPath)));
-    const remaining = group.files.length - shown.length;
-    if (remaining > 0) { rows.push(new AgentMediaMoreItem(cmp.id, shown.length, remaining, AGENT_MEDIA_PAGE)); }
-    return rows;
-  }
-
-  /** Shows the next page of agent media under one section (kept until reload). */
-  showMoreAgentMedia(comparisonId: string): void {
-    this.agentMediaLimits.set(comparisonId, (this.agentMediaLimits.get(comparisonId) ?? AGENT_MEDIA_PAGE) + AGENT_MEDIA_PAGE);
-    this.fireChange();
+    return cmp ? rows.children(group, () => cmp.repoFullPath) : [];
   }
 
   /** Re-fetch a single comparison's diff. `markStale` shows a loading state first. */
@@ -439,7 +419,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       const includeWorkingTree = sourceRef === HEAD_SOURCE;
       const wantsCommitInfo = this.needsCommitInfo(cmp.groupingMode);
 
-      const [committed, workingTree, workingTreeNumstat, commitInfo, mergeCone] = await Promise.all([
+      const [committed, workingTree, workingTreeNumstat, commitInfo, mergeCone, baseTime] = await Promise.all([
         fetchCommittedDiff(cmp.repoFullPath, base, sourceRef),
         includeWorkingTree
           ? fetchWorkingTreeStatus(cmp.repoFullPath)
@@ -458,6 +438,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
             })
           : Promise.resolve(undefined),
         fetchMergeConeStats(cmp.repoFullPath, base, sourceRef),
+        // Bounds the agent screenshots row to the work this comparison covers.
+        getCommitTime(cmp.repoFullPath, base),
       ]);
       if (this.loadingTokens.get(id) !== myToken) return;
 
@@ -479,6 +461,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       cmp.mergeCone = mergeCone;
       cmp.targetOnlyCommits = targetOnlyCommits;
       cmp.availableCommits = clamped.availableCommits;
+      cmp.baseTime = baseTime;
       cmp.hasCommitInfo = wantsCommitInfo;
       // Drop review marks for files no longer in the diff, and (HEAD-source
       // only) for files edited again since being marked reviewed.
@@ -493,6 +476,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       cmp.mergeCone = undefined;
       cmp.targetOnlyCommits = undefined;
       cmp.availableCommits = undefined;
+      cmp.baseTime = undefined;
       cmp.hasCommitInfo = false;
       log(`branchCompare: failed to load comparison ${id} (${cmp.source}..${cmp.target} in ${cmp.repoFullPath}) — ${err}`, "warn");
     }
@@ -834,6 +818,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
           groupingMode: sc.groupingMode,
           diffMode: sc.diffMode,
           hasCommitInfo: false,
+          baseTime: undefined,
           auto: sc.auto ?? false,
           hideReviewed: sc.hideReviewed ?? false,
         });

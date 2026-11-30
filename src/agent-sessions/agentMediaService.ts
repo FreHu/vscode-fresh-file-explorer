@@ -79,8 +79,9 @@ export class AgentMediaService {
     }
   }
 
-  filesFor(root: string, branch: string | undefined): AgentMediaFile[] {
-    return agentMediaForCheckout(this.items, root, branch, (p) => this.mtimes.get(p));
+  /** Lists the media in one checkout (see `agentMediaForCheckout` for `branch` and `since`). */
+  filesFor(root: string, branch: string | undefined, since?: number): AgentMediaFile[] {
+    return agentMediaForCheckout(this.items, root, branch, (p) => this.mtimes.get(p), since);
   }
 
   async preview(file: AgentMediaFile): Promise<AgentMediaPreview | undefined> {

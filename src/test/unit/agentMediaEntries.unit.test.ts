@@ -67,6 +67,16 @@ suite("agent media — per checkout", () => {
     assert.strictEqual(files.length, 1);
   });
 
+  test("since drops sightings before it, and files left with none", () => {
+    const files = agentMediaForCheckout([
+      item("D:\\lab\\repo\\old.png", 1),
+      item("D:\\lab\\repo\\both.png", 1),
+      item("D:\\lab\\repo\\both.png", 4),
+      item("D:\\lab\\repo\\new.png", 5),
+    ], ROOT, "feature", present, at(3));
+    assert.deepStrictEqual(files.map(f => [f.path, f.sightings.length]), [["D:\\lab\\repo\\new.png", 1], ["D:\\lab\\repo\\both.png", 1]]);
+  });
+
   test("a session that recorded no branch is kept", () => {
     assert.strictEqual(agentMediaForCheckout([item("D:\\lab\\repo\\a.png", 1, { gitBranch: undefined })], ROOT, "feature", present).length, 1);
   });
