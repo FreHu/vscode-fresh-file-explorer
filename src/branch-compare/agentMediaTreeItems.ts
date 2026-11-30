@@ -9,6 +9,8 @@ import { collapseEpochSuffix } from "./branchCompareTreeItems";
 import { formatRelativeDate } from "../utils/formatUtils";
 import { plural } from "../utils/plural";
 
+const VERBS: Record<AgentMediaFile["labelAction"], string> = { write: "written", read: "read", paste: "pasted" };
+
 /** Stands in for a comparison id on the top row, which belongs to no comparison. */
 export const WORKSPACE_MEDIA_ID = "workspace";
 
@@ -50,20 +52,20 @@ export class AgentMediaMoreItem extends vscode.TreeItem {
   }
 }
 
-/** One media file. The icon is the image itself; clicking opens it (or the newest snapshot if the file is gone). */
+/** One media file, or a pasted image. The icon is the image itself; clicking opens it (or the newest snapshot if the file is gone). */
 export class AgentMediaFileItem extends vscode.TreeItem {
   readonly kind = "agentMediaFile" as const;
   constructor(
     comparisonId: string,
     public readonly file: AgentMediaFile,
     preview: AgentMediaPreview | undefined,
-    repoRoot: string,
   ) {
-    super(path.basename(file.path), vscode.TreeItemCollapsibleState.None);
-    this.id = `branchCompare:agentMediaFile:${comparisonId}:${file.path}`;
+    super(file.name, vscode.TreeItemCollapsibleState.None);
+    this.id = `branchCompare:agentMediaFile:${comparisonId}:${file.key}`;
     const seen = file.labelTime ? ` ${formatRelativeDate(new Date(file.labelTime))}` : "";
-    const verb = file.labelAction === "write" ? "written" : "read";
-    const gone = !preview ? " · missing" : preview.fromSnapshot ? " · snapshot" : "";
+    const verb = VERBS[file.labelAction];
+    // A paste only ever shows its snapshot: marking it would say nothing.
+    const gone = !preview ? " · missing" : preview.fromSnapshot && file.path ? " · snapshot" : "";
     this.description = `${verb}${seen}${gone}`;
 
     const previewUri = preview ? vscode.Uri.file(preview.path) : undefined;
@@ -74,10 +76,11 @@ export class AgentMediaFileItem extends vscode.TreeItem {
       this.command = { command: "vscode.open", title: "Open", arguments: [previewUri, { preview: true }] };
     }
 
-    const rel = path.relative(repoRoot, file.path) || file.path;
     const agents = [...new Set(file.sightings.map(s => s.agent))].join(", ");
-    const lines = [`**${rel}**`, `${verb}${seen} by ${agents}`];
-    if (preview?.fromSnapshot) { lines.push("The file is gone; this is the last version an agent saw."); }
+    const lines = file.path
+      ? [`**${path.relative(file.root, file.path) || file.path}**`, `${verb}${seen} by ${agents}`]
+      : [`**${file.name}**`, `pasted${seen} into a ${agents} session`];
+    if (preview?.fromSnapshot && file.path) { lines.push("The file is gone; this is the last version an agent saw."); }
     if (file.snapshots.length > 1) { lines.push(`${plural(file.snapshots.length, "snapshot")} in the transcripts`); }
     const urls = [...new Set(file.sightings.flatMap((s) => s.sessionUrls))];
     if (urls.length) { lines.push(urls.map((u) => `[session](${u})`).join(" · ")); }

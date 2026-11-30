@@ -26,6 +26,7 @@ An agent that takes screenshots while it works rarely commits them, and they are
 - Screenshots in your workspace folders but outside every compared repo, such as a `.scratch` folder next to the repos, show in **Agent screenshots outside repos** at the top. It covers the time since the oldest comparison's base.
 - They come from Claude Code's session transcripts (`~/.claude/projects`, or `$CLAUDE_CONFIG_DIR/projects`). Nothing is uploaded or sent anywhere.
 - New screenshots appear while a session runs, within a couple of seconds of the agent writing or reading them. A file you delete outside a session disappears on the next Branch Compare refresh.
+- Images you pasted into a session show too, as **pasted image N** (the number Claude Code gave the paste). They have no file, so they go under the checkout the session was working in.
 - When an agent looked at a screenshot (the Read tool), the transcript keeps the image. If the file was overwritten or deleted since, the row shows that last version, marked **snapshot**.
 - A file belongs to the checkout its path is in, so each linked worktree gets its own row. In a checkout that switches branches, a session's screenshots show under the branch it was on.
 - Sessions started in your home folder or a drive root are only picked up once they work inside the repo.

@@ -107,7 +107,7 @@ export class AgentMediaService {
   }
 
   async preview(file: AgentMediaFile): Promise<AgentMediaPreview | undefined> {
-    if (await exists(file.path)) { return { path: file.path, fromSnapshot: false }; }
+    if (file.path && await exists(file.path)) { return { path: file.path, fromSnapshot: false }; }
     const snapshot = file.snapshots[0];
     const p = snapshot ? await this.materialize(snapshot) : undefined;
     return p ? { path: p, fromSnapshot: true } : undefined;

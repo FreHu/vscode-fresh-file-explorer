@@ -61,6 +61,9 @@ suite("agent media — several transcript sources", () => {
       fs.writeFileSync(path.join(projectDir, "s.jsonl"), [
         { ...base, type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "Read", input: { file_path: claudeShot } }] } },
         { ...base, type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "ok" }] } },
+        // A pasted image: no path, so it belongs to the checkout the session worked in.
+        { ...base, cwd: path.join(repo, "shots"), timestamp: "2026-01-01T10:02:00Z", type: "user", imagePasteIds: [1],
+          message: { role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: Buffer.from("pasted").toString("base64") } }] } },
       ].map((l) => JSON.stringify(l)).join("\n") + "\n");
 
       // The toy agent: a write of toy.png.
@@ -73,10 +76,14 @@ suite("agent media — several transcript sources", () => {
       assert.ok(await service.refresh([repo]));
 
       const files = service.filesFor(repo, "main");
-      assert.deepStrictEqual(files.map((f) => [path.basename(f.path), f.labelAction, f.sightings[0].agent]), [
+      assert.deepStrictEqual(files.map((f) => [f.name, f.labelAction, f.sightings[0].agent]), [
         ["toy.png", "write", "Toy Agent"],
+        ["pasted image 1.png", "paste", "Claude Code"],
         ["claude.png", "read", "Claude Code"],
       ]);
+      const pasted = await service.preview(files[1]);
+      assert.ok(pasted?.fromSnapshot);
+      assert.strictEqual(fs.readFileSync(pasted.path, "utf8"), "pasted");
       assert.deepStrictEqual(fs.readdirSync(indexDir).sort(), ["agent-media-index.claude-code.json", "agent-media-index.toy-agent.json"]);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

@@ -15,11 +15,17 @@ export interface MediaEvent {
   /** tool_use id, suffixed when one tool call yields several events. */
   id: string;
   kind: MediaKind;
-  action: "read" | "write";
+  /** "paste": the user pasted the image into the session; it has no path, only `name` and the snapshot. */
+  action: "read" | "write" | "paste";
   source: MediaSource;
   tool: string;
-  /** Absolute when the transcript gave enough to resolve it; as written otherwise. */
+  /**
+   * Absolute when the transcript gave enough to resolve it; as written otherwise. Decides which
+   * checkout the event belongs to. Without one (a paste), the session's `cwd` decides.
+   */
   path?: string;
+  /** Names an event that has no path ("pasted image 4.png"). */
+  name?: string;
   /** For embedded images: where to re-read the bytes, so the parser never holds base64. */
   image?: { mediaType: string; byteOffset: number; base64Length: number };
   /** When the tool was called. */

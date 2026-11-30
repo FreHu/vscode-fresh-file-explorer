@@ -122,6 +122,20 @@ suite("transcript media — browser MCP tools", () => {
     assert.deepStrictEqual(events(text), [["write", "command", "D:\\lab\\repo\\shots\\runs.png"]]);
   });
 
+  test("an image the user pasted is a paste with no path, named by its paste number, its bytes found at the offset", () => {
+    const data = Buffer.from("fake png bytes").toString("base64");
+    const line = JSON.stringify({
+      type: "user", uuid: "u1", cwd: CWD, gitBranch: "main", timestamp: "2026-01-01T10:00:00Z", imagePasteIds: [3],
+      message: { role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data } }, { type: "text", text: "look" }] },
+    });
+    const text = `${line}\n`;
+    const [paste, ...rest] = parseTranscript(text).events;
+    assert.deepStrictEqual(rest, []);
+    assert.deepStrictEqual([paste.action, paste.path, paste.name, paste.cwd], ["paste", undefined, "pasted image 3.png", CWD]);
+    const at = paste.image!.byteOffset;
+    assert.strictEqual(Buffer.from(text).subarray(at, at + paste.image!.base64Length).toString(), data);
+  });
+
   test("other MCP tools with a media path aren't writes", () => {
     assert.deepStrictEqual(events(call("mcp__playwright__browser_file_upload", { paths: ["D:\\lab\\repo\\a.png"] }, "ok")), []);
   });

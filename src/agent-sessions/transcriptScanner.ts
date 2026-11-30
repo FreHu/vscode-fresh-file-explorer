@@ -57,7 +57,9 @@ export async function scanRepoMedia<T extends string>(
       stats.relevant++;
       for (const raw of summary.events) {
         const event = raw.path?.startsWith("~") ? { ...raw, path: expandHome(raw.path, homeDir) } : raw;
-        const root = event.path ? owningRoot(event.path, roots) : undefined;
+        // A path decides the checkout; an event without one (a pasted image) belongs where the session worked.
+        const where = event.path ?? event.cwd;
+        const root = where ? owningRoot(where, roots) : undefined;
         if (root) { items.push({ event, root, transcript: file, agent: source.agentName, sessionId: summary.sessionId, sessionUrls: summary.sessionUrls }); }
       }
     }

@@ -83,20 +83,15 @@ export class AgentMediaRows implements vscode.Disposable {
   }
 
   /** Newest first, a page at a time: each row resolves a preview, which can mean copying a snapshot out of a transcript. */
-  async children(group: AgentMediaGroupItem, rootOf: (file: AgentMediaFile) => string): Promise<(AgentMediaFileItem | AgentMediaMoreItem)[]> {
+  async children(group: AgentMediaGroupItem): Promise<(AgentMediaFileItem | AgentMediaMoreItem)[]> {
     const id = group.comparisonId;
     const limit = this.limits.get(id) ?? PAGE;
     const shown = group.files.slice(0, limit);
     const rows: (AgentMediaFileItem | AgentMediaMoreItem)[] = await Promise.all(
-      shown.map(async f => new AgentMediaFileItem(id, f, await this.media.preview(f), rootOf(f))));
+      shown.map(async f => new AgentMediaFileItem(id, f, await this.media.preview(f))));
     const remaining = group.files.length - shown.length;
     if (remaining > 0) { rows.push(new AgentMediaMoreItem(id, shown.length, remaining, PAGE)); }
     return rows;
-  }
-
-  /** Finds the workspace folder a file in the top row sits in, for its relative path. */
-  workspaceRootOf(file: AgentMediaFile): string {
-    return this.workspaceRoots.find(r => isSameOrInside(file.path, r)) ?? "";
   }
 
   /** Shows the next page of one group (kept until reload). */

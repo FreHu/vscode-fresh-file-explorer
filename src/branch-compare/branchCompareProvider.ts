@@ -372,9 +372,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   private async renderAgentMediaFiles(group: AgentMediaGroupItem): Promise<BranchCompareTreeItem[]> {
     const rows = this.agentMediaRows;
     if (!rows) { return []; }
-    if (group.comparisonId === WORKSPACE_MEDIA_ID) { return rows.children(group, f => rows.workspaceRootOf(f)); }
-    const cmp = this.comparisons.get(group.comparisonId);
-    return cmp ? rows.children(group, () => cmp.repoFullPath) : [];
+    return group.comparisonId === WORKSPACE_MEDIA_ID || this.comparisons.has(group.comparisonId) ? rows.children(group) : [];
   }
 
   /** Re-fetch a single comparison's diff. `markStale` shows a loading state first. */

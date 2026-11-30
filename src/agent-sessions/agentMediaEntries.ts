@@ -2,9 +2,16 @@ import { comparablePath, isSameOrInside } from "./transcriptIndex";
 import { isPlausibleCommandOutput, MediaKind } from "./transcriptMedia";
 import { RepoMediaItem } from "./transcriptScanner";
 
-/** One media file an agent touched in a checkout, with every sighting of it. */
+/** One media file an agent touched in a checkout, or an image pasted into a session there, with every sighting of it. */
 export interface AgentMediaFile {
-  path: string;
+  /** Identifies the entry: its path, or for a paste, the paste itself. */
+  key: string;
+  /** Undefined for a pasted image: it exists only as the transcript's snapshot. */
+  path: string | undefined;
+  /** Labels the row: the file name, or "pasted image 4.png". */
+  name: string;
+  /** Holds the checkout (or workspace folder) the entry belongs to. */
+  root: string;
   kind: MediaKind;
   /** Newest first. */
   sightings: RepoMediaItem[];
@@ -12,14 +19,15 @@ export interface AgentMediaFile {
   snapshots: RepoMediaItem[];
   /** Holds when the row's sighting happened: the newest write, else the newest read. The list sorts by it. */
   labelTime: string | undefined;
-  /** Holds what the row's sighting did, for "written 1h" / "read 1h". */
-  labelAction: "read" | "write";
+  /** Holds what the row's sighting did, for "written 1h" / "read 1h" / "pasted 1h". */
+  labelAction: "read" | "write" | "paste";
 }
 
 /**
  * Media for one checkout on one branch, one entry per file, newest first.
  *
- * Paths decide the checkout. A session that ran inside the checkout also records its branch,
+ * Paths decide the checkout (see scanRepoMedia; a paste goes by the session's cwd). Each paste is its
+ * own entry. A session that ran inside the checkout also records its branch,
  * so its sightings from another branch are dropped; a session writing in from elsewhere
  * (another worktree, a parent folder) records its own branch, which says nothing here.
  *
@@ -40,12 +48,13 @@ export function agentMediaForCheckout(
   const rootKey = comparablePath(root);
   const byPath = new Map<string, RepoMediaItem[]>();
   for (const item of items) {
-    if (comparablePath(item.root) !== rootKey || !item.event.path) { continue; }
+    const { path } = item.event;
+    if (comparablePath(item.root) !== rootKey || (!path && !item.event.image)) { continue; }
     if (since !== undefined && time(item) < since) { continue; }
     const { cwd, gitBranch } = item.event;
     if (branch && gitBranch && cwd && isSameOrInside(cwd, root) && gitBranch !== branch) { continue; }
-    if (!isPlausibleCommandOutput(item.event, mtimeOf(item.event.path))) { continue; }
-    const key = comparablePath(item.event.path);
+    if (!isPlausibleCommandOutput(item.event, path ? mtimeOf(path) : undefined)) { continue; }
+    const key = path ? comparablePath(path) : `${item.transcript}#${item.event.id}`;
     (byPath.get(key) ?? byPath.set(key, []).get(key)!).push(item);
   }
   const files: AgentMediaFile[] = [];
@@ -54,11 +63,15 @@ export function agentMediaForCheckout(
     sightings.sort((a, b) => time(b) - time(a));
     const newest = sightings[0];
     const snapshots = sightings.filter((s) => s.event.image);
-    if (!snapshots.length && mtimeOf(newest.event.path!) === undefined) { continue; }
+    const path = newest.event.path;
+    if (!snapshots.length && (!path || mtimeOf(path) === undefined)) { continue; }
     // An agent usually reads a screenshot right after taking it: the write is what to show.
     const shown = sightings.find((s) => s.event.action === "write") ?? newest;
     const file: AgentMediaFile = {
-      path: newest.event.path!,
+      key: path ? comparablePath(path) : `${newest.transcript}#${newest.event.id}`,
+      path,
+      name: path ? path.split(/[\\/]/).pop()! : newest.event.name ?? "pasted image",
+      root: newest.root,
       kind: newest.event.kind,
       sightings,
       snapshots,

@@ -13,7 +13,7 @@ const RUN_CODE_TOOL = /^mcp__.+__browser_run_code(?:_unsafe)?$/;
 const RESULT_MEDIA_LINK = /\]\(([^)\n]+\.(?:png|jpe?g|webp))\)/i;
 
 /** Substrings without which a line can't contribute anything: lets the reader skip JSON.parse. */
-const INTERESTING = ['"tool_use"', '"tool_result"', '"remote_session_change"', '"bridge-session"'];
+const INTERESTING = ['"tool_use"', '"tool_result"', '"imagePasteIds"', '"remote_session_change"', '"bridge-session"'];
 
 export function mightBeInteresting(line: string): boolean {
   return INTERESTING.some((s) => line.includes(s));
@@ -32,7 +32,7 @@ export interface PendingUse {
  * Bump whenever parsing rules change what a transcript yields: saved parser states from an
  * older version are discarded and their transcripts read again from the start.
  */
-export const CLAUDE_CODE_PARSER_VERSION = 3;
+export const CLAUDE_CODE_PARSER_VERSION = 4;
 
 /**
  * Reads a transcript's `gitBranch`, or undefined when it names no branch. Claude Code writes
@@ -103,6 +103,9 @@ export class ClaudeCodeParser implements TranscriptLineParser {
     if (!Array.isArray(content)) { return; }
     const ctx = { timestamp: str(d.timestamp), cwd: str(d.cwd), gitBranch: branchName(d.gitBranch), sidechain: d.isSidechain === true ? true : undefined };
     if (ctx.cwd) { this.cwds.add(ctx.cwd); }
+    // Claude Code numbers a session's pastes; the same number names its copy in Temp (`images\4.png`).
+    const pasteIds = Array.isArray(d.imagePasteIds) ? d.imagePasteIds : [];
+    let pasted = 0;
     for (const item of content) {
       const block = asRaw(item);
       const toolUseId = str(block.id);
@@ -111,8 +114,28 @@ export class ClaudeCodeParser implements TranscriptLineParser {
         this.onToolUse(toolUseId, block, ctx);
       } else if (block.type === "tool_result" && resultFor) {
         this.onToolResult(resultFor, block, ctx, line, byteOffset);
+      } else if (block.type === "image" && d.type === "user") {
+        this.onPaste(asRaw(block.source), pasteIds[pasted], str(d.uuid) ?? String(byteOffset), pasted++, ctx, line, byteOffset);
       }
     }
+  }
+
+  /** An image the user pasted into their message: no file path, attributed by the session's cwd. */
+  private onPaste(source: Raw, pasteId: unknown, lineId: string, index: number, ctx: { timestamp?: string; cwd?: string; gitBranch?: string; sidechain?: boolean }, line: string, byteOffset: number): void {
+    const data = str(source.data);
+    if (source.type !== "base64" || !data) { return; }
+    const mediaType = str(source.media_type) ?? "image/png";
+    const number = typeof pasteId === "number" ? pasteId : index + 1;
+    this.events.push({
+      ...ctx,
+      id: `${lineId}#paste${index}`,
+      kind: "image",
+      action: "paste",
+      source: "embedded-image",
+      tool: "paste",
+      name: `pasted image ${number}.${mediaType.split("/")[1] ?? "png"}`,
+      image: { mediaType, byteOffset: byteOffset + utf8OffsetOf(line, data), base64Length: data.length },
+    });
   }
 
   summary(): TranscriptSummary {
