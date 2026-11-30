@@ -40,7 +40,12 @@ test("A2: a screenshot outside every repo shows in the top row, from a session t
     const group = rowIn(page, "Branch Compare", "Agent screenshots outside repos");
     await group.waitFor({ timeout: 30000 });
     if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
-    await rowIn(page, "Branch Compare", "outside-shot.png").waitFor({ timeout: 10000 });
+    const row = rowIn(page, "Branch Compare", "outside-shot.png");
+    await row.waitFor({ timeout: 10000 });
+    // Copy Image is offered by extension: the row's resource must carry it into the menu's `when`.
+    await row.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Copy Image" }).waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
   });
 });
 

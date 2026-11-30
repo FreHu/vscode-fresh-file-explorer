@@ -150,6 +150,7 @@ Routine file operations (copy / cut / paste / rename / create / delete, and path
 
 - **Open / Open to Side** — opens either the file or its diff. A toolbar button switches what a click does; Branch Compare has its own (defaulting to diffs).
 - **Open in Default App** — opens the file the way a double-click in your OS would, e.g. an `.xlsx` in Excel. Also added to VS Code's own Explorer and editor tab menus, which lack it.
+- **Copy Image** — puts a PNG, JPEG, GIF or BMP on the clipboard as a picture, ready to paste into a chat or an issue. In VS Code's Explorer and editor tab menus, and on Branch Compare's agent screenshots. On Linux it needs `wl-copy` (Wayland) or `xclip`.
 - **Copy Remote URL** — a browser link for the file at the current branch. Supports GitHub, GitLab, Bitbucket and Azure DevOps.
 - **Copy Subtree Structure** — the directory tree as text, for chat, docs and LLM prompts. When invoked from Fresh Files, it lists only those.
 - **Compare Selected** (`Ctrl+Alt+C`) — diff any two files; with 3+, all permutations or one vs. the rest.

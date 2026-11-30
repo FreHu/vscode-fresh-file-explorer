@@ -186,6 +186,11 @@
         "category": "Fresh File Explorer"
       },
       {
+        "command": "freshFileExplorer.copyImage",
+        "title": "Copy Image",
+        "category": "Fresh File Explorer"
+      },
+      {
         "command": "freshFileExplorer.toggleGeneratedFiles",
         "title": "Show / Hide Generated Files",
         "category": "Fresh File Explorer"
@@ -1079,6 +1084,11 @@
           "group": "navigation@21"
         },
         {
+          "command": "freshFileExplorer.copyImage",
+          "when": "!explorerResourceIsFolder && resourceScheme == file && resourceExtname =~ /^\\.(png|jpe?g|gif|bmp)$/i",
+          "group": "navigation@22"
+        },
+        {
           "command": "freshFileExplorer.pinFile",
           "group": "2_workspace@100"
         },
@@ -1805,6 +1815,11 @@
           "command": "freshFileExplorer.branchCompare.openDirDifftool",
           "when": "view == freshFileExplorer.branchCompare && viewItem == freshFileExplorer.branchCompare.groupCommit",
           "group": "1_open@2"
+        },
+        {
+          "command": "freshFileExplorer.copyImage",
+          "when": "view == freshFileExplorer.branchCompare && viewItem == freshFileExplorer.branchCompare.agentMediaImage",
+          "group": "1_copy@1"
         }
       ],
       "editor/title/context": [
@@ -1812,12 +1827,21 @@
           "command": "freshFileExplorer.openInDefaultApp",
           "when": "resourceScheme == file && !remoteName",
           "group": "2_files@1"
+        },
+        {
+          "command": "freshFileExplorer.copyImage",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(png|jpe?g|gif|bmp)$/i",
+          "group": "2_files@2"
         }
       ],
       "commandPalette": [
         {
           "command": "freshFileExplorer.openInDefaultApp",
           "when": "resourceScheme == file && !remoteName"
+        },
+        {
+          "command": "freshFileExplorer.copyImage",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(png|jpe?g|gif|bmp)$/i"
         },
         {
           "command": "freshFileExplorer.openMode.changes",

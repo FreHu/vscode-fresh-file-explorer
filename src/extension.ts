@@ -25,6 +25,7 @@ import {
   handleSetOpenMode,
   handleToggleHeatmap,
 } from "./commands/basicCommands";
+import { handleCopyImage } from "./commands/copyImageCommand";
 import { handleExhume, handleResurrect } from "./commands/deletedFileCommands";
 import { FreshFileProvider } from "./fresh-files/freshFileProvider";
 import { setupGitExtensionListener } from "./git/gitExecutionListener";
@@ -475,6 +476,10 @@ function registerCommands(
 
   register(Commands.OPEN_IN_DEFAULT_APP, (arg?: vscode.Uri | vscode.TreeItem, selected?: (vscode.Uri | vscode.TreeItem)[]) =>
     handleOpenInDefaultApp(arg, selected, [treeView, pinnedItemsTreeView, branchCompareTreeView]),
+  );
+
+  register(Commands.COPY_IMAGE, (arg?: vscode.Uri | vscode.TreeItem) =>
+    handleCopyImage(arg, [treeView, pinnedItemsTreeView, branchCompareTreeView]),
   );
 
   register(
