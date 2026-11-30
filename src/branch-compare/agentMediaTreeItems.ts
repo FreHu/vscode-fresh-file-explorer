@@ -60,8 +60,8 @@ export class AgentMediaFileItem extends vscode.TreeItem {
   ) {
     super(path.basename(file.path), vscode.TreeItemCollapsibleState.None);
     this.id = `branchCompare:agentMediaFile:${comparisonId}:${file.path}`;
-    const seen = file.lastSeen ? ` ${formatRelativeDate(new Date(file.lastSeen))}` : "";
-    const verb = file.lastAction === "write" ? "written" : "read";
+    const seen = file.labelTime ? ` ${formatRelativeDate(new Date(file.labelTime))}` : "";
+    const verb = file.labelAction === "write" ? "written" : "read";
     const gone = !preview ? " · missing" : preview.fromSnapshot ? " · snapshot" : "";
     this.description = `${verb}${seen}${gone}`;
 

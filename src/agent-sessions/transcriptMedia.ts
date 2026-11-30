@@ -55,6 +55,12 @@ export function mediaKindFromPath(p: string): MediaKind | undefined {
 }
 
 const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
+/** Browser MCP screenshot tools (Playwright's `browser_take_screenshot`, Chrome DevTools' `take_screenshot`), under any server name. */
+const SCREENSHOT_TOOL = /^mcp__.+__(?:browser_)?take_screenshot$/;
+/** Playwright MCP's code runners: their `code` is read like a shell command (`page.screenshot({ path })`). */
+const RUN_CODE_TOOL = /^mcp__.+__browser_run_code(?:_unsafe)?$/;
+/** A markdown link to a media file in a tool's text result: `[Screenshot of viewport](shots\a.png)`. */
+const RESULT_MEDIA_LINK = /\]\(([^)\n]+\.(?:png|jpe?g|webp))\)/i;
 const EXT_GROUP = Object.keys(EXTENSIONS).join("|");
 const QUOTED_PATH = new RegExp(`(["'])([^"'\\n]*?\\.(?:${EXT_GROUP}))\\1`, "gi");
 // `\ ` is a POSIX shell's escaped space; any other backslash stays literal (a Windows separator).
@@ -148,7 +154,7 @@ export interface PendingUse {
  * Bump whenever parsing rules change what a transcript yields: saved parser states from an
  * older version are discarded and their transcripts read again from the start.
  */
-export const TRANSCRIPT_PARSER_VERSION = 2;
+export const TRANSCRIPT_PARSER_VERSION = 3;
 
 /**
  * Reads a transcript's `gitBranch`, or undefined when it names no branch. Claude Code writes
@@ -238,10 +244,12 @@ export class TranscriptMediaParser {
   private onToolUse(id: string, block: Raw, ctx: { timestamp?: string; cwd?: string; gitBranch?: string }): void {
     const tool = str(block.name) ?? "";
     const input = asRaw(block.input);
+    const screenshot = SCREENSHOT_TOOL.test(tool);
     this.pending.set(id, {
       tool,
-      path: str(input.file_path),
-      command: tool === "Bash" ? str(input.command) : undefined,
+      path: str(input.file_path) ?? (screenshot ? str(input.filename) ?? str(input.filePath) : undefined),
+      // JS source escapes its backslashes ('a\\b.png'); unescaped, the paths read like a shell's.
+      command: tool === "Bash" ? str(input.command) : RUN_CODE_TOOL.test(tool) ? str(input.code)?.replace(/\\\\/g, "\\") : undefined,
       ...ctx,
     });
   }
@@ -261,7 +269,10 @@ export class TranscriptMediaParser {
       sidechain: ctx.sidechain,
       failed,
     };
-    const path = use.path ? resolveTranscriptPath(use.path, base.cwd) : undefined;
+    const screenshot = SCREENSHOT_TOOL.test(use.tool);
+    // Without a filename, the screenshot tool names the file it saved in its text result.
+    const named = use.path ?? (screenshot ? resultMediaLink(block.content) : undefined);
+    const path = named ? resolveTranscriptPath(named, base.cwd) : undefined;
 
     const images = (Array.isArray(block.content) ? block.content : [])
       .map((x) => asRaw(x))
@@ -297,7 +308,7 @@ export class TranscriptMediaParser {
 
     if (path && !failed) {
       const kind = mediaKindFromPath(path);
-      const action = WRITE_TOOLS.has(use.tool) ? "write" : use.tool === "Read" ? "read" : undefined;
+      const action = WRITE_TOOLS.has(use.tool) || screenshot ? "write" : use.tool === "Read" ? "read" : undefined;
       if (kind && action) {
         this.events.push({ ...base, id: toolUseId, kind, action, source: "file-tool", path });
       }
@@ -306,6 +317,16 @@ export class TranscriptMediaParser {
 }
 
 type Raw = Record<string, unknown>;
+
+/** Finds the first media file a tool result's text links to. */
+function resultMediaLink(content: unknown): string | undefined {
+  const texts = typeof content === "string" ? [content] : (Array.isArray(content) ? content : []).map((x) => str(asRaw(x).text) ?? "");
+  for (const text of texts) {
+    const m = RESULT_MEDIA_LINK.exec(text);
+    if (m) { return m[1]; }
+  }
+  return undefined;
+}
 
 function asRaw(v: unknown): Raw {
   return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : {};

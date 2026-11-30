@@ -117,6 +117,6 @@ function oldestBase(comparisons: readonly MediaComparison[]): number | undefined
 }
 
 function seenAt(file: AgentMediaFile): number {
-  const t = Date.parse(file.lastSeen ?? "");
+  const t = Date.parse(file.labelTime ?? "");
   return Number.isNaN(t) ? 0 : t;
 }

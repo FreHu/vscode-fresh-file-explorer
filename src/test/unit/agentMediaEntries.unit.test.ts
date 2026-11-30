@@ -28,7 +28,7 @@ suite("agent media — per checkout", () => {
       item("D:\\lab\\repo\\b.png", 2),
       item("D:\\lab\\repo\\a.png", 3, { action: "write" }),
     ], ROOT, "feature", present);
-    assert.deepStrictEqual(files.map((f) => [f.path, f.sightings.length, f.lastAction]), [
+    assert.deepStrictEqual(files.map((f) => [f.path, f.sightings.length, f.labelAction]), [
       ["D:\\lab\\repo\\a.png", 2, "write"],
       ["D:\\lab\\repo\\b.png", 1, "read"],
     ]);
@@ -65,6 +65,18 @@ suite("agent media — per checkout", () => {
   test("a session writing in from another checkout keeps its sightings, whatever its own branch", () => {
     const files = agentMediaForCheckout([item("D:\\lab\\repo-wt\\a.png", 1, { cwd: "D:\\lab\\repo", gitBranch: "main" }, WT)], WT, "feature/wt", present);
     assert.strictEqual(files.length, 1);
+  });
+
+  test("a screenshot read right after it was taken is labelled and sorted by the write", () => {
+    const files = agentMediaForCheckout([
+      item("D:\\lab\\repo\\taken.png", 1, { action: "write" }),
+      item("D:\\lab\\repo\\taken.png", 4),
+      item("D:\\lab\\repo\\other.png", 2, { action: "write" }),
+    ], ROOT, "feature", present);
+    assert.deepStrictEqual(files.map((f) => [f.path, f.labelAction, f.labelTime]), [
+      ["D:\\lab\\repo\\other.png", "write", "2026-01-01T10:02:00Z"],
+      ["D:\\lab\\repo\\taken.png", "write", "2026-01-01T10:01:00Z"],
+    ]);
   });
 
   test("since drops sightings before it, and files left with none", () => {

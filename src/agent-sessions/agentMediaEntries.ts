@@ -10,8 +10,10 @@ export interface AgentMediaFile {
   sightings: RepoMediaItem[];
   /** Sightings that carry the image itself (survive the file being overwritten), newest first. */
   snapshots: RepoMediaItem[];
-  lastSeen: string | undefined;
-  lastAction: "read" | "write";
+  /** Holds when the row's sighting happened: the newest write, else the newest read. The list sorts by it. */
+  labelTime: string | undefined;
+  /** Holds what the row's sighting did, for "written 1h" / "read 1h". */
+  labelAction: "read" | "write";
 }
 
 /**
@@ -47,21 +49,26 @@ export function agentMediaForCheckout(
     (byPath.get(key) ?? byPath.set(key, []).get(key)!).push(item);
   }
   const files: AgentMediaFile[] = [];
+  const shownAt = new Map<AgentMediaFile, number>();
   for (const sightings of byPath.values()) {
     sightings.sort((a, b) => time(b) - time(a));
     const newest = sightings[0];
     const snapshots = sightings.filter((s) => s.event.image);
     if (!snapshots.length && mtimeOf(newest.event.path!) === undefined) { continue; }
-    files.push({
+    // An agent usually reads a screenshot right after taking it: the write is what to show.
+    const shown = sightings.find((s) => s.event.action === "write") ?? newest;
+    const file: AgentMediaFile = {
       path: newest.event.path!,
       kind: newest.event.kind,
       sightings,
       snapshots,
-      lastSeen: newest.event.doneAt ?? newest.event.timestamp,
-      lastAction: newest.event.action,
-    });
+      labelTime: shown.event.doneAt ?? shown.event.timestamp,
+      labelAction: shown.event.action,
+    };
+    shownAt.set(file, time(shown));
+    files.push(file);
   }
-  return files.sort((a, b) => time(b.sightings[0]) - time(a.sightings[0]));
+  return files.sort((a, b) => shownAt.get(b)! - shownAt.get(a)!);
 }
 
 function time(item: RepoMediaItem): number {

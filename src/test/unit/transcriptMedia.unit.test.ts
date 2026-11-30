@@ -90,3 +90,39 @@ suite("transcript media — recorded lab session", () => {
     ]);
   });
 });
+
+suite("transcript media — browser MCP tools", () => {
+  const CWD = "D:\\lab\\repo";
+  /** A tool call and its text-only result, shaped like Playwright MCP's in Claude Code transcripts. */
+  function call(name: string, input: Record<string, unknown>, resultText: string): string {
+    const base = { isSidechain: false, sessionId: "s", cwd: CWD, gitBranch: "main", timestamp: "2026-01-01T10:00:00Z" };
+    return [
+      { ...base, type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name, input }] } },
+      { ...base, type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: [{ type: "text", text: resultText }] }] } },
+    ].map((l) => JSON.stringify(l)).join("\n") + "\n";
+  }
+  const events = (text: string) => parseTranscript(text).events.map((e) => [e.action, e.source, e.path]);
+
+  test("a screenshot tool's filename is a file it wrote, under either server name", () => {
+    for (const server of ["playwright", "plugin_playwright_playwright"]) {
+      const text = call(`mcp__${server}__browser_take_screenshot`, { type: "png", filename: ".scratch/claude/tooltip.png" },
+        "### Result\n- [Screenshot of viewport](.scratch\\claude\\tooltip.png)");
+      assert.deepStrictEqual(events(text), [["write", "file-tool", "D:\\lab\\repo\\.scratch\\claude\\tooltip.png"]]);
+    }
+  });
+
+  test("without a filename, the path comes from the result's link", () => {
+    const text = call("mcp__playwright__browser_take_screenshot", { type: "png" },
+      "### Result\n- [Screenshot of viewport](.playwright-mcp\\page-2026-01-01T10-00-00-000Z.png)");
+    assert.deepStrictEqual(events(text), [["write", "file-tool", "D:\\lab\\repo\\.playwright-mcp\\page-2026-01-01T10-00-00-000Z.png"]]);
+  });
+
+  test("page.screenshot in run_code reads like a command, escaped backslashes included", () => {
+    const text = call("mcp__playwright__browser_run_code_unsafe", { code: "async (page) => { await page.screenshot({ path: 'shots\\\\runs.png' }); }" }, "### Result\nundefined");
+    assert.deepStrictEqual(events(text), [["write", "command", "D:\\lab\\repo\\shots\\runs.png"]]);
+  });
+
+  test("other MCP tools with a media path aren't writes", () => {
+    assert.deepStrictEqual(events(call("mcp__playwright__browser_file_upload", { paths: ["D:\\lab\\repo\\a.png"] }, "ok")), []);
+  });
+});
