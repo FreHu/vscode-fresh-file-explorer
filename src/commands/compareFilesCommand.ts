@@ -1,7 +1,6 @@
 import * as vscode from "vscode";
 import * as path from "path";
 
-import { FreshFileItem, FreshFilesTreeItem } from "../fresh-files/freshFileTreeItems";
 import { log } from "../extension/logger";
 import { readEditorText } from "../utils/readEditorText";
 
@@ -60,12 +59,19 @@ async function openMultiDiff(pairs: FilePair[], titleText: string, uris: vscode.
   });
 }
 
+/** A row Compare Selected can take: any tree row with a file behind it (Fresh Files, Pinned Items, Branch Compare, agent screenshots). */
+type ComparableRow = vscode.TreeItem & { isDirectory?: boolean };
+
+/**
+ * Diffs the selected files. Two images open in VS Code's diff too, where an image diff editor
+ * (e.g. Arbitrary UI's) can take over.
+ */
 export async function handleCompareSelected(
-  item: FreshFileItem,
-  selectedItems?: FreshFileItem[],
-  treeViews?: vscode.TreeView<FreshFilesTreeItem>[],
+  item: ComparableRow | undefined,
+  selectedItems?: ComparableRow[],
+  treeViews?: vscode.TreeView<vscode.TreeItem>[],
 ): Promise<void> {
-  let items: FreshFileItem[];
+  let items: ComparableRow[];
   if (selectedItems && selectedItems.length >= 2) {
     items = selectedItems;
   } else if (item) {
@@ -74,18 +80,17 @@ export async function handleCompareSelected(
     // Keybinding path — fall back to the focused tree view's current selection
     items = [];
     for (const tv of treeViews ?? []) {
-      const sel = tv.selection.filter((i): i is FreshFileItem => i instanceof FreshFileItem);
+      const sel = tv.selection.filter(i => i.resourceUri);
       if (sel.length > 0) { items = sel; break; }
     }
   }
-  const fileItems = items.filter(i => i.resourceUri && !i.isDirectory);
+  const uris = items.filter(i => !i.isDirectory).map(i => i.resourceUri).filter((u): u is vscode.Uri => !!u);
 
-  if (fileItems.length < 2) {
+  if (uris.length < 2) {
     vscode.window.showInformationMessage("Select at least 2 files to compare.");
     return;
   }
 
-  const uris = fileItems.map(i => i.resourceUri);
 
   if (uris.length === 2) {
     const title = `${path.basename(uris[0].fsPath)} ↔ ${path.basename(uris[1].fsPath)}`;

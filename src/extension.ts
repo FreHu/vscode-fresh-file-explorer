@@ -183,6 +183,8 @@ export async function activate(context: vscode.ExtensionContext) {
   const branchCompareTreeView = vscode.window.createTreeView("freshFileExplorer.branchCompare", {
     treeDataProvider: branchCompareProvider,
     showCollapseAll: true,
+    // Compare Selected, and the commands written for a selection (restore deleted files).
+    canSelectMany: true,
   });
   context.subscriptions.push(branchCompareTreeView);
 
@@ -694,8 +696,8 @@ function registerCommands(
     handleClearFolderScope(item, freshFileProvider),
   );
 
-  register(Commands.COMPARE_SELECTED, (item: FreshFileItem, selectedItems?: FreshFileItem[]) =>
-    handleCompareSelected(item, selectedItems, [treeView, pinnedItemsTreeView]),
+  register(Commands.COMPARE_SELECTED, (item?: vscode.TreeItem, selectedItems?: vscode.TreeItem[]) =>
+    handleCompareSelected(item, selectedItems, [treeView, pinnedItemsTreeView, branchCompareTreeView]),
   );
 
   // Branch compare commands

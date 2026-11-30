@@ -49,6 +49,35 @@ test("A2: a screenshot outside every repo shows in the top row, from a session t
   });
 });
 
+test("A3: two selected agent screenshots open side by side with Compare Selected", async () => {
+  await withVSCode("a3-agent-screenshots-compare", {
+    settings: { "freshFileExplorer.branchCompare.autoFollow": true },
+    workspace({ stateDir, buildFixtureRepo }) {
+      const repo = buildFixtureRepo(join(stateDir, "orbit-shop"));
+      git(repo, "checkout", "-q", "-b", "feature/checkout");
+      writeTranscript(join(stateDir, "claude"), repo, "feature/checkout");
+      return repo;
+    },
+  }, async page => {
+    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
+      await setPaneExpanded(page, title, false);
+    }
+    await setPaneExpanded(page, "Branch Compare", true);
+    const group = rowIn(page, "Branch Compare", "Agent screenshots");
+    await group.waitFor({ timeout: 30000 });
+    if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+    const after = rowIn(page, "Branch Compare", "checkout-after.png");
+    const empty = rowIn(page, "Branch Compare", "cart-empty.png");
+    await after.waitFor({ timeout: 10000 });
+    await after.click();
+    await empty.click({ modifiers: ["Control"] });
+    await empty.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Compare Selected" }).hover();
+    await page.keyboard.press("Enter");
+    await page.locator(".tabs-container .tab.active", { hasText: "↔" }).waitFor({ timeout: 10000 });
+  });
+});
+
 test("A1: a screenshot an agent reads while VS Code runs appears without a refresh", async () => {
   let repo;
   let transcript;

@@ -877,7 +877,7 @@
       {
         "command": "freshFileExplorer.compareSelected",
         "key": "ctrl+alt+c",
-        "when": "focusedView == 'freshFileExplorer' || focusedView == 'pinnedItems'"
+        "when": "focusedView == 'freshFileExplorer' || focusedView == 'pinnedItems' || focusedView == 'freshFileExplorer.branchCompare'"
       },
       {
         "command": "freshFileExplorer.revealFileInOS",
@@ -1650,6 +1650,11 @@
           "command": "freshFileExplorer.copyImage",
           "when": "view == freshFileExplorer.branchCompare && viewItem =~ /:image$/",
           "group": "3_reveal@1.7"
+        },
+        {
+          "command": "freshFileExplorer.compareSelected",
+          "when": "view == freshFileExplorer.branchCompare && listMultiSelection && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|agentMediaFile)(:image)?$/",
+          "group": "1_open@4"
         },
         {
           "command": "freshFileExplorer.revealInSourceControl",
