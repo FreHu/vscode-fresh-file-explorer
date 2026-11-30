@@ -148,7 +148,16 @@ export interface PendingUse {
  * Bump whenever parsing rules change what a transcript yields: saved parser states from an
  * older version are discarded and their transcripts read again from the start.
  */
-export const TRANSCRIPT_PARSER_VERSION = 1;
+export const TRANSCRIPT_PARSER_VERSION = 2;
+
+/**
+ * Reads a transcript's `gitBranch`, or undefined when it names no branch. Claude Code writes
+ * "HEAD" then: a session started outside any repo (a folder holding several), or a detached HEAD.
+ */
+function branchName(value: unknown): string | undefined {
+  const branch = str(value);
+  return branch === "HEAD" ? undefined : branch;
+}
 
 /** Everything a parser carries between lines, as plain JSON: lets a later session resume mid-file. */
 export interface TranscriptParserState {
@@ -208,7 +217,7 @@ export class TranscriptMediaParser {
     if (d.type !== "user" && d.type !== "assistant") { return; }
     const content = asRaw(d.message).content;
     if (!Array.isArray(content)) { return; }
-    const ctx = { timestamp: str(d.timestamp), cwd: str(d.cwd), gitBranch: str(d.gitBranch), sidechain: d.isSidechain === true ? true : undefined };
+    const ctx = { timestamp: str(d.timestamp), cwd: str(d.cwd), gitBranch: branchName(d.gitBranch), sidechain: d.isSidechain === true ? true : undefined };
     if (ctx.cwd) { this.cwds.add(ctx.cwd); }
     for (const item of content) {
       const block = asRaw(item);

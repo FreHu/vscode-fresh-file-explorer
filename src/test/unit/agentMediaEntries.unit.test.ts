@@ -67,6 +67,10 @@ suite("agent media — per checkout", () => {
     assert.strictEqual(files.length, 1);
   });
 
+  test("a session that recorded no branch is kept", () => {
+    assert.strictEqual(agentMediaForCheckout([item("D:\\lab\\repo\\a.png", 1, { gitBranch: undefined })], ROOT, "feature", present).length, 1);
+  });
+
   test("unknown current branch keeps everything in the checkout", () => {
     assert.strictEqual(agentMediaForCheckout([item("D:\\lab\\repo\\a.png", 1, { gitBranch: "main" })], ROOT, undefined, present).length, 1);
   });

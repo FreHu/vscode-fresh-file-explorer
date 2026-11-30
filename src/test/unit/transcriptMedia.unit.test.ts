@@ -59,6 +59,12 @@ suite("transcript media — recorded lab session", () => {
     assert.deepStrictEqual([...new Set(summary.events.map((e) => e.gitBranch))], ["main", "feature/screens"]);
   });
 
+  test("a gitBranch of \"HEAD\" (session outside any repo, or detached) names no branch", () => {
+    const headOnly = parseTranscript(session.replace(/"gitBranch":"[^"]*"/g, "\"gitBranch\":\"HEAD\""));
+    assert.ok(headOnly.events.length > 0);
+    assert.deepStrictEqual([...new Set(headOnly.events.map((e) => e.gitBranch))], [undefined]);
+  });
+
   test("embedded image offsets point at the PNG's base64 in the file", () => {
     const bytes = fs.readFileSync(sessionFile);
     for (const e of summary.events.filter((x) => x.image)) {
