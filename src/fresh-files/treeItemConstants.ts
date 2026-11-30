@@ -1,3 +1,5 @@
+import { baseContextValue } from "../utils/imageContextValue";
+
 /**
  * Context values for tree items in the Fresh File Explorer.
  * These control which context menu items are visible for each item type.
@@ -34,6 +36,20 @@ export const TreeItemContextValues = {
   SYNC_WARNING: "syncWarning",
   SUBMODULE_ENTRY: "submoduleEntry",
 } as const;
+
+/** Tells whether a context value is a Pinned Items path row: a pinned file or folder, or a suggestion (image mark or not). */
+export function isPinnedViewPath(contextValue: string | undefined): boolean {
+  const base = baseContextValue(contextValue);
+  return base === TreeItemContextValues.PINNED_FILE
+    || base === TreeItemContextValues.PINNED_DIRECTORY
+    || base === TreeItemContextValues.SUGGESTED_FILE;
+}
+
+/** Tells whether a context value is a row inside a pinned folder (image mark or not). */
+export function isPinnedFolderChild(contextValue: string | undefined): boolean {
+  const base = baseContextValue(contextValue);
+  return base === TreeItemContextValues.PINNED_CHILD_FILE || base === TreeItemContextValues.PINNED_CHILD_DIRECTORY;
+}
 
 /**
  * Prefixes for generating unique item IDs.

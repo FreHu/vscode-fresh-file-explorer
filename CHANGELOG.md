@@ -6,7 +6,7 @@
 
 - **Agent screenshots in Branch Compare.** Each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout since the comparison's base commit, newest first, and updates while a session runs. Files outside every compared repo, such as a scratch folder next to the repos, get their own row at the top. Images you pasted into a session show there too. Screenshots an agent looked at stay viewable after the file is overwritten or deleted. Turn it off with `freshFileExplorer.branchCompare.agentScreenshots`. ([docs](docs/branch-compare.md#agent-screenshots))
 
-- **Copy Image** in the Explorer, editor tabs and on agent screenshots: puts a PNG, JPEG, GIF or BMP on the clipboard as a picture.
+- **Copy Image** on image files in Fresh Files, Pinned Items, Branch Compare (agent screenshots included), the Explorer and editor tabs: puts a PNG, JPEG, GIF or BMP on the clipboard as a picture.
 
 ### Fixes
 

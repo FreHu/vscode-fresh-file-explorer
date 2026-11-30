@@ -1283,22 +1283,22 @@
         },
         {
           "command": "freshFileExplorer.openFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)(:image)?$/",
           "group": "1_open@1"
         },
         {
           "command": "freshFileExplorer.openChanges",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)(:image)?$/",
           "group": "1_open@2"
         },
         {
           "command": "freshFileExplorer.openToSide",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)(:image)?$/",
           "group": "1_open@3"
         },
         {
           "command": "freshFileExplorer.openCommit",
-          "when": "view == freshFileExplorer && viewItem == file",
+          "when": "view == freshFileExplorer && viewItem =~ /^file(:image)?$/",
           "group": "3_reveal@3"
         },
         {
@@ -1333,7 +1333,7 @@
         },
         {
           "command": "freshFileExplorer.gitLogFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile)(:image)?$/",
           "group": "3_reveal@4"
         },
         {
@@ -1343,57 +1343,62 @@
         },
         {
           "command": "freshFileExplorer.revealInExplorer",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder|deletedFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder|deletedFile)(:image)?$/",
           "group": "3_reveal@1"
         },
         {
           "command": "freshFileExplorer.revealFileInOS",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder|deletedFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder|deletedFile)(:image)?$/",
           "group": "3_reveal@1.5"
         },
         {
           "command": "freshFileExplorer.openInDefaultApp",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/ && !remoteName",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)(:image)?$/ && !remoteName",
           "group": "3_reveal@1.6"
         },
         {
+          "command": "freshFileExplorer.copyImage",
+          "when": "view == freshFileExplorer && viewItem =~ /:image$/",
+          "group": "3_reveal@1.7"
+        },
+        {
           "command": "freshFileExplorer.revealInSourceControl",
-          "when": "view == freshFileExplorer && viewItem == pendingFile",
+          "when": "view == freshFileExplorer && viewItem =~ /^pendingFile(:image)?$/",
           "group": "3_reveal@2"
         },
         {
           "command": "freshFileExplorer.discardChanges",
-          "when": "view == freshFileExplorer && viewItem == pendingFile",
+          "when": "view == freshFileExplorer && viewItem =~ /^pendingFile(:image)?$/",
           "group": "4_modification@6"
         },
         {
           "command": "freshFileExplorer.deleteFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)(:image)?$/",
           "group": "4_modification@7"
         },
         {
           "command": "freshFileExplorer.renameFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)(:image)?$/",
           "group": "4_modification@8"
         },
         {
           "command": "freshFileExplorer.copyFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)(:image)?$/",
           "group": "4_modification@4"
         },
         {
           "command": "freshFileExplorer.cutFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)(:image)?$/",
           "group": "4_modification@3"
         },
         {
           "command": "freshFileExplorer.pasteFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder|workspaceFolder|repoFolder)$/ && freshFileExplorer.hasClipboard",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder|workspaceFolder|repoFolder)(:image)?$/ && freshFileExplorer.hasClipboard",
           "group": "4_modification@5"
         },
         {
           "command": "freshFileExplorer.createFileNextTo",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)$/ && !freshFileExplorer.loading",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)(:image)?$/ && !freshFileExplorer.loading",
           "group": "4_modification@1"
         },
         {
@@ -1408,27 +1413,27 @@
         },
         {
           "command": "freshFileExplorer.pinFile",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder|workspaceFolder|repoFolder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder|workspaceFolder|repoFolder)(:image)?$/",
           "group": "2_pin@1"
         },
         {
           "command": "freshFileExplorer.suggestCochanges",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)(:image)?$/",
           "group": "2_pin@2"
         },
         {
           "command": "freshFileExplorer.copyAbsolutePath",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)(:image)?$/",
           "group": "5_copypath@1"
         },
         {
           "command": "freshFileExplorer.copyRelativePath",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)(:image)?$/",
           "group": "5_copypath@2"
         },
         {
           "command": "freshFileExplorer.copyFilename",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|deletedFile|folder)(:image)?$/",
           "group": "5_copypath@3"
         },
         {
@@ -1438,7 +1443,7 @@
         },
         {
           "command": "freshFileExplorer.copyRemoteUrl",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|folder)(:image)?$/",
           "group": "5_copypath@5"
         },
         {
@@ -1463,17 +1468,17 @@
         },
         {
           "command": "freshFileExplorer.unpinFile",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory)(:image)?$/",
           "group": "2_pin@1"
         },
         {
           "command": "freshFileExplorer.pinFile",
-          "when": "view == pinnedItems && viewItem =~ /^pinnedChild(File|Directory)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedChild(File|Directory)(:image)?$/",
           "group": "2_pin@1"
         },
         {
           "command": "freshFileExplorer.keepSuggestion",
-          "when": "view == pinnedItems && viewItem == suggestedFile",
+          "when": "view == pinnedItems && viewItem =~ /^suggestedFile(:image)?$/",
           "group": "inline@1"
         },
         {
@@ -1488,82 +1493,87 @@
         },
         {
           "command": "freshFileExplorer.keepSuggestion",
-          "when": "view == pinnedItems && viewItem == suggestedFile",
+          "when": "view == pinnedItems && viewItem =~ /^suggestedFile(:image)?$/",
           "group": "2_pin@1"
         },
         {
           "command": "freshFileExplorer.unpinFile",
-          "when": "view == pinnedItems && viewItem == suggestedFile",
+          "when": "view == pinnedItems && viewItem =~ /^suggestedFile(:image)?$/",
           "group": "2_pin@2"
         },
         {
           "command": "freshFileExplorer.openFile",
-          "when": "view == pinnedItems && viewItem == suggestedFile",
+          "when": "view == pinnedItems && viewItem =~ /^suggestedFile(:image)?$/",
           "group": "1_open@1"
         },
         {
           "command": "freshFileExplorer.openFile",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|ChildFile)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|ChildFile)(:image)?$/",
           "group": "1_open@1"
         },
         {
           "command": "freshFileExplorer.openChanges",
-          "when": "view == pinnedItems && viewItem == pinnedFile",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedFile(:image)?$/",
           "group": "1_open@2"
         },
         {
           "command": "freshFileExplorer.openToSide",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|ChildFile)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|ChildFile)(:image)?$/",
           "group": "1_open@3"
         },
         {
           "command": "freshFileExplorer.openCommit",
-          "when": "view == pinnedItems && viewItem == pinnedFile",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedFile(:image)?$/",
           "group": "3_reveal@3"
         },
         {
           "command": "freshFileExplorer.gitLogFile",
-          "when": "view == pinnedItems && viewItem == pinnedFile",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedFile(:image)?$/",
           "group": "3_reveal@4"
         },
         {
           "command": "freshFileExplorer.revealInExplorer",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)(:image)?$/",
           "group": "3_reveal@1"
         },
         {
           "command": "freshFileExplorer.revealFileInOS",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)(:image)?$/",
           "group": "3_reveal@1.5"
         },
         {
           "command": "freshFileExplorer.openInDefaultApp",
-          "when": "view == pinnedItems && viewItem == pinnedFile && !remoteName",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedFile(:image)?$/ && !remoteName",
           "group": "3_reveal@1.6"
         },
         {
+          "command": "freshFileExplorer.copyImage",
+          "when": "view == pinnedItems && viewItem =~ /:image$/",
+          "group": "3_reveal@1.7"
+        },
+        {
           "command": "freshFileExplorer.revealInSourceControl",
-          "when": "view == pinnedItems && viewItem == pinnedFile",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedFile(:image)?$/",
           "group": "3_reveal@2"
         },
         {
           "command": "freshFileExplorer.copyAbsolutePath",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)(:image)?$/",
           "group": "5_copypath@1"
         },
         {
           "command": "freshFileExplorer.copyRelativePath",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)(:image)?$/",
           "group": "5_copypath@2"
         },
         {
           "command": "freshFileExplorer.copyFilename",
-          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)$/",
+          "when": "view == pinnedItems && viewItem =~ /^pinned(File|Directory|ChildFile|ChildDirectory)(:image)?$/",
           "group": "5_copypath@3"
         },
         {
           "command": "freshFileExplorer.copyRemoteUrl",
-          "when": "view == pinnedItems && viewItem == pinnedFile",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedFile(:image)?$/",
           "group": "5_copypath@4"
         },
         {
@@ -1578,97 +1588,102 @@
         },
         {
           "command": "freshFileExplorer.compareSelected",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)(:image)?$/",
           "group": "1_open@4"
         },
         {
           "command": "freshFileExplorer.compareSelected",
-          "when": "view == pinnedItems && viewItem == pinnedFile",
+          "when": "view == pinnedItems && viewItem =~ /^pinnedFile(:image)?$/",
           "group": "1_open@4"
         },
         {
           "command": "freshFileExplorer.branchCompare.openFile",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "inline@1"
         },
         {
           "command": "freshFileExplorer.branchCompare.open",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "1_open@1"
         },
         {
           "command": "freshFileExplorer.branchCompare.openFile",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "1_open@2"
         },
         {
           "command": "freshFileExplorer.branchCompare.openToSide",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "1_open@3"
         },
         {
           "command": "freshFileExplorer.branchCompare.openAtBaseline",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "1_open@4"
         },
         {
           "command": "freshFileExplorer.branchCompare.openDifftool",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "1_open@5"
         },
         {
           "command": "freshFileExplorer.gitLogFile",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "2_history@1"
         },
         {
           "command": "freshFileExplorer.revealInExplorer",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)(:image)?$/",
           "group": "3_reveal@1"
         },
         {
           "command": "freshFileExplorer.revealFileInOS",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)(:image)?$/",
           "group": "3_reveal@1.5"
         },
         {
           "command": "freshFileExplorer.openInDefaultApp",
-          "when": "view == freshFileExplorer.branchCompare && viewItem == freshFileExplorer.branchCompare.file && !remoteName",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.file(:image)?$/ && !remoteName",
           "group": "3_reveal@1.6"
         },
         {
+          "command": "freshFileExplorer.copyImage",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /:image$/",
+          "group": "3_reveal@1.7"
+        },
+        {
           "command": "freshFileExplorer.revealInSourceControl",
-          "when": "view == freshFileExplorer.branchCompare && viewItem == freshFileExplorer.branchCompare.file",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.file(:image)?$/",
           "group": "3_reveal@2"
         },
         {
           "command": "freshFileExplorer.branchCompare.revealInFreshFiles",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "3_reveal@3"
         },
         {
           "command": "freshFileExplorer.pinFile",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile|folder)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile|folder)(:image)?$/",
           "group": "4_pin@1"
         },
         {
           "command": "freshFileExplorer.copyAbsolutePath",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)(:image)?$/",
           "group": "5_copypath@1"
         },
         {
           "command": "freshFileExplorer.copyRelativePath",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder|deletedFile)(:image)?$/",
           "group": "5_copypath@2"
         },
         {
           "command": "freshFileExplorer.copyFilename",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|deletedFile)(:image)?$/",
           "group": "5_copypath@3"
         },
         {
           "command": "freshFileExplorer.copyRemoteUrl",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|folder)(:image)?$/",
           "group": "5_copypath@4"
         },
         {
@@ -1815,11 +1830,6 @@
           "command": "freshFileExplorer.branchCompare.openDirDifftool",
           "when": "view == freshFileExplorer.branchCompare && viewItem == freshFileExplorer.branchCompare.groupCommit",
           "group": "1_open@2"
-        },
-        {
-          "command": "freshFileExplorer.copyImage",
-          "when": "view == freshFileExplorer.branchCompare && viewItem == freshFileExplorer.branchCompare.agentMediaImage",
-          "group": "1_copy@1"
         }
       ],
       "editor/title/context": [

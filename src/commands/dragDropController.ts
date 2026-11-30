@@ -4,7 +4,7 @@ import { AbsolutePath, asAbsolutePath } from "../pathTypes";
 import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { PinnedItemsProvider } from "../fresh-files/pinnedItemsProvider";
 import { log } from "../extension/logger";
-import { TreeItemContextValues } from "../fresh-files/treeItemConstants";
+import { isPinnedFolderChild, isPinnedViewPath } from "../fresh-files/treeItemConstants";
 
 // MIME types for drag & drop operations
 export const MIME_TYPE_URI_LIST = "text/uri-list";
@@ -78,14 +78,7 @@ function createHandleDrag() {
 
 /** Path rows in the Pinned Items view: pinned files, pinned folders and suggestions drag alike. */
 function isPinnedViewFile(item: FreshFileItem): boolean {
-  return item.contextValue === TreeItemContextValues.PINNED_FILE
-    || item.contextValue === TreeItemContextValues.PINNED_DIRECTORY
-    || item.contextValue === TreeItemContextValues.SUGGESTED_FILE;
-}
-
-function isPinnedFolderChild(item: FreshFileItem): boolean {
-  return item.contextValue === TreeItemContextValues.PINNED_CHILD_FILE
-    || item.contextValue === TreeItemContextValues.PINNED_CHILD_DIRECTORY;
+  return isPinnedViewPath(item.contextValue);
 }
 
 /**
@@ -113,7 +106,7 @@ function createHandlePinnedDrag() {
       .filter(
         (item): item is FreshFileItem =>
           item instanceof FreshFileItem &&
-          (isPinnedViewFile(item) || isPinnedFolderChild(item)) &&
+          (isPinnedViewFile(item) || isPinnedFolderChild(item.contextValue)) &&
           !item.isDeleted,
       )
       .map(item => item.resourceUri);

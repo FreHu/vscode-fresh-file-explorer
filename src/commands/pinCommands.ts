@@ -3,7 +3,7 @@ import { FreshFileItem } from "../fresh-files/freshFileTreeItems";
 import { PinnedItemsProvider } from "../fresh-files/pinnedItemsProvider";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
 import { showWarning } from "../extension/logger";
-import { TreeItemContextValues } from "../fresh-files/treeItemConstants";
+import { isPinnedViewPath } from "../fresh-files/treeItemConstants";
 
 /**
  * Pin files and folders.
@@ -62,11 +62,7 @@ export function handleUnpinFile(
   const items = selectedItems && selectedItems.length > 0 ? selectedItems : [item];
 
   // Only handle pinned files — machine-created suggestions unpin (dismiss) the same way.
-  const pinnedFiles = items.filter(i =>
-    i.contextValue === TreeItemContextValues.PINNED_FILE
-    || i.contextValue === TreeItemContextValues.PINNED_DIRECTORY
-    || i.contextValue === TreeItemContextValues.SUGGESTED_FILE,
-  );
+  const pinnedFiles = items.filter(i => isPinnedViewPath(i.contextValue));
 
   if (pinnedFiles.length === 0) {
     showWarning("No pinned items selected");

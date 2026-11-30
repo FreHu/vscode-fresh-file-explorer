@@ -18,8 +18,6 @@ export const BranchCompareContextValues = {
   GROUP_PENDING: "freshFileExplorer.branchCompare.groupPending",
   AGENT_MEDIA_GROUP: "freshFileExplorer.branchCompare.agentMediaGroup",
   AGENT_MEDIA_FILE: "freshFileExplorer.branchCompare.agentMediaFile",
-  /** An agent screenshot row whose preview Copy Image can put on the clipboard (tree menus see no file extension). */
-  AGENT_MEDIA_IMAGE: "freshFileExplorer.branchCompare.agentMediaImage",
 } as const;
 
 /**

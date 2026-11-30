@@ -16,6 +16,7 @@ import { PinnedFolderContents } from "./pinnedFolderContents";
 import { ConfigKeys } from "../config/configKeyConstants";
 import { log } from "../extension/logger";
 import { TreeItemContextValues, createPinnedFileId } from "./treeItemConstants";
+import { withImageMark } from "../utils/imageContextValue";
 import { asAbsolutePath } from "../pathTypes";
 import { normalizePath } from "../utils";
 import { findWorkspaceFolderForPath } from "../utils/pathUtils";
@@ -177,9 +178,9 @@ export class PinnedItemsProvider implements vscode.TreeDataProvider<FreshFilesTr
 
         // Distinct contextValue so the context menu shows "Unpin" rather than "Pin"
         // (and suggestion-specific actions for machine-created entries).
-        item.contextValue = pinnedItem.suggested
-          ? TreeItemContextValues.SUGGESTED_FILE
-          : isDir ? TreeItemContextValues.PINNED_DIRECTORY : TreeItemContextValues.PINNED_FILE;
+        item.contextValue = isDir
+          ? TreeItemContextValues.PINNED_DIRECTORY
+          : withImageMark(pinnedItem.suggested ? TreeItemContextValues.SUGGESTED_FILE : TreeItemContextValues.PINNED_FILE, uri.fsPath);
 
         // Stable ID that differs from the regular view so VS Code can track both independently
         item.id = createPinnedFileId(uri.fsPath);
