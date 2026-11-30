@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 
 import { log } from "../extension/logger";
 import { plural } from "../utils/plural";
-import { candidateProjectDirs, claudeProjectsRoot } from "./transcriptIndex";
+import { TranscriptSource } from "./transcriptSource";
 
 /**
  * Batches transcript writes: a running session appends on every message, so a rescan runs at most
@@ -13,23 +13,29 @@ import { candidateProjectDirs, claudeProjectsRoot } from "./transcriptIndex";
  */
 const RESCAN_DELAY_MS = 1500;
 
+/** One source's watchers: its transcripts root (for new folders), and each candidate folder's transcripts. */
+interface SourceWatchers {
+  root: vscode.FileSystemWatcher;
+  dirs: Map<string, vscode.FileSystemWatcher>;
+}
+
 /**
- * Notices Claude Code writing to the transcripts that can hold media for the watched checkouts,
+ * Notices coding agents writing to the transcripts that can hold media for the watched checkouts,
  * so new screenshots appear without a Branch Compare refresh.
  */
 export class TranscriptWatcher implements vscode.Disposable {
-  private readonly projectsRoot = claudeProjectsRoot(process.env, os.homedir());
   private rootsKey = "";
   private roots: readonly string[] = [];
-  /** Watches the projects folder itself, for project folders created after `watch` (a session started in a new subfolder). */
-  private rootWatcher: vscode.FileSystemWatcher | undefined;
-  private readonly dirWatchers = new Map<string, vscode.FileSystemWatcher>();
+  private readonly watchers = new Map<TranscriptSource, SourceWatchers>();
   private timer: NodeJS.Timeout | undefined;
   /** Collects the transcripts changed since the batch started; "all" when the batch needs a full scan. */
   private pending: Set<string> | "all" | undefined;
 
   /** @param onTranscriptsChanged gets the changed transcripts, or undefined when only a full scan is right. */
-  constructor(private readonly onTranscriptsChanged: (changed: ReadonlySet<string> | undefined) => void) {}
+  constructor(
+    private readonly sources: readonly TranscriptSource[],
+    private readonly onTranscriptsChanged: (changed: ReadonlySet<string> | undefined) => void,
+  ) {}
 
   /** Watches the transcript folders for these checkout roots; an empty list stops watching. */
   watch(roots: readonly string[]): void {
@@ -41,39 +47,42 @@ export class TranscriptWatcher implements vscode.Disposable {
       this.disposeWatchers();
       return;
     }
-    if (!this.rootWatcher) {
-      this.rootWatcher = vscode.workspace.createFileSystemWatcher(
-        new vscode.RelativePattern(vscode.Uri.file(this.projectsRoot), "*"), false, true, true);
-      // A new project folder isn't in the last full scan, so it needs another.
-      this.rootWatcher.onDidCreate(() => void this.syncDirs().then(() => this.schedule()));
+    for (const source of this.sources) {
+      if (!this.watchers.has(source)) {
+        const root = vscode.workspace.createFileSystemWatcher(
+          new vscode.RelativePattern(vscode.Uri.file(source.transcriptsRoot), "*"), false, true, true);
+        // A new folder isn't in the last full scan, so it needs another.
+        root.onDidCreate(() => void this.syncDirs(source).then(() => this.schedule()));
+        this.watchers.set(source, { root, dirs: new Map() });
+      }
+      void this.syncDirs(source);
     }
-    void this.syncDirs();
   }
 
-  private async syncDirs(): Promise<void> {
-    const names = await fs.promises.readdir(this.projectsRoot).catch(() => [] as string[]);
-    const wanted = new Set(candidateProjectDirs(names, this.roots, os.homedir()));
-    for (const [dir, watcher] of this.dirWatchers) {
+  private async syncDirs(source: TranscriptSource): Promise<void> {
+    const watchers = this.watchers.get(source);
+    if (!watchers) { return; }
+    const names = await fs.promises.readdir(source.transcriptsRoot).catch(() => [] as string[]);
+    const wanted = new Set(source.candidateDirs(names, this.roots, os.homedir()));
+    for (const [dir, watcher] of watchers.dirs) {
       if (!wanted.has(dir)) {
         watcher.dispose();
-        this.dirWatchers.delete(dir);
+        watchers.dirs.delete(dir);
       }
     }
     for (const dir of wanted) {
-      if (this.dirWatchers.has(dir)) { continue; }
-      // Same layout scanRepoMedia reads: session transcripts, and subagent transcripts one folder down.
-      const dirPath = path.join(this.projectsRoot, dir);
-      const watcher = vscode.workspace.createFileSystemWatcher(
-        new vscode.RelativePattern(vscode.Uri.file(dirPath), "{*.jsonl,*/subagents/*.jsonl}"));
+      if (watchers.dirs.has(dir)) { continue; }
+      const dirPath = path.join(source.transcriptsRoot, dir);
+      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dirPath), source.transcriptGlob));
       // Rebuilt on dirPath: the scanner keys transcripts by the path it lists, and Uri.fsPath
       // lower-cases the Windows drive letter, so the raw event path wouldn't match.
       const onEvent = (uri: vscode.Uri) => this.schedule(path.join(dirPath, path.relative(dirPath, uri.fsPath)));
       watcher.onDidCreate(onEvent);
       watcher.onDidChange(onEvent);
       watcher.onDidDelete(onEvent);
-      this.dirWatchers.set(dir, watcher);
+      watchers.dirs.set(dir, watcher);
     }
-    if (wanted.size) { log(`Agent screenshots: watching ${plural(wanted.size, "transcript folder")} under ${this.projectsRoot}`); }
+    if (wanted.size) { log(`Agent screenshots: watching ${plural(wanted.size, `${source.agentName} transcript folder`)} under ${source.transcriptsRoot}`); }
   }
 
   /**
@@ -99,10 +108,11 @@ export class TranscriptWatcher implements vscode.Disposable {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.pending = undefined;
-    this.rootWatcher?.dispose();
-    this.rootWatcher = undefined;
-    for (const w of this.dirWatchers.values()) { w.dispose(); }
-    this.dirWatchers.clear();
+    for (const { root, dirs } of this.watchers.values()) {
+      root.dispose();
+      for (const w of dirs.values()) { w.dispose(); }
+    }
+    this.watchers.clear();
   }
 
   dispose(): void {

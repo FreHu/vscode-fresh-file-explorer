@@ -14,7 +14,7 @@ import path from "node:path";
 
 const require = createRequire(import.meta.url);
 const { forEachTranscriptLine } = require("../out/agent-sessions/transcriptReader.js");
-const { TranscriptMediaParser } = require("../out/agent-sessions/transcriptMedia.js");
+const { ClaudeCodeParser } = require("../out/agent-sessions/claudeCodeParser.js");
 
 const fileCount = Number(process.argv[2] ?? 5);
 const runs = Number(process.argv[3] ?? 3);
@@ -32,7 +32,7 @@ function allTranscripts(dir) {
 const files = allTranscripts(root).sort((a, b) => b.size - a.size).slice(0, fileCount);
 
 async function run(mode, file) {
-  const parser = new TranscriptMediaParser();
+  const parser = new ClaudeCodeParser();
   const t0 = performance.now();
   if (mode === "io") {
     await forEachTranscriptLine(file, () => {});

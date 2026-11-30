@@ -16,6 +16,7 @@ function item(path: string, minute: number, extra: Partial<MediaEvent> = {}, roo
   return {
     root,
     transcript: "t.jsonl",
+    agent: "Claude Code",
     sessionUrls: [],
     event: { id: `${path}@${minute}`, kind: "image", action: "read", source: "file-tool", tool: "Read", path, timestamp, cwd: "D:\\lab\\repo", gitBranch: "feature", ...extra },
   };

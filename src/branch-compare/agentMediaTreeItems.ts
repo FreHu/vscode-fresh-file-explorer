@@ -31,7 +31,8 @@ export class AgentMediaGroupItem extends vscode.TreeItem {
     const from = since === undefined
       ? ""
       : `, since ${new Date(since).toLocaleString()} (${outsideRepos ? "the oldest comparison's base commit" : "this comparison's base commit"})`;
-    this.tooltip = `${plural(files.length, "file")} Claude Code read or wrote ${where}${from}. Images, SVG, HTML and video, newest first.`;
+    const agents = [...new Set(files.flatMap(f => f.sightings.map(s => s.agent)))].join(", ");
+    this.tooltip = `${plural(files.length, "file")} ${agents} read or wrote ${where}${from}. Images, SVG, HTML and video, newest first.`;
     this.contextValue = BranchCompareContextValues.AGENT_MEDIA_GROUP;
   }
 }
@@ -74,7 +75,8 @@ export class AgentMediaFileItem extends vscode.TreeItem {
     }
 
     const rel = path.relative(repoRoot, file.path) || file.path;
-    const lines = [`**${rel}**`, `${verb}${seen} by Claude Code`];
+    const agents = [...new Set(file.sightings.map(s => s.agent))].join(", ");
+    const lines = [`**${rel}**`, `${verb}${seen} by ${agents}`];
     if (preview?.fromSnapshot) { lines.push("The file is gone; this is the last version an agent saw."); }
     if (file.snapshots.length > 1) { lines.push(`${plural(file.snapshots.length, "snapshot")} in the transcripts`); }
     const urls = [...new Set(file.sightings.flatMap((s) => s.sessionUrls))];

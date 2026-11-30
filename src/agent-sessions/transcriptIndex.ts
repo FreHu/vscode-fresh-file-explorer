@@ -1,15 +1,4 @@
-// Which Claude Code transcripts can hold media for which repos, and which repo a media path belongs to.
-import * as path from "path";
-
-/** Where Claude Code keeps transcripts: `$CLAUDE_CONFIG_DIR/projects`, else `~/.claude/projects`. */
-export function claudeProjectsRoot(env: Record<string, string | undefined>, homeDir: string): string {
-  return path.join(env.CLAUDE_CONFIG_DIR || path.join(homeDir, ".claude"), "projects");
-}
-
-/** Claude Code's folder name for a working directory under ~/.claude/projects (lossy: every non-alphanumeric becomes `-`). */
-export function encodeProjectDir(cwd: string): string {
-  return cwd.replace(/[^a-zA-Z0-9]/g, "-");
-}
+// Which sessions can matter to which repos, and which repo a media path belongs to.
 
 /**
  * Forward slashes, no trailing slash. Lower-cased where the file system usually ignores case:
@@ -34,7 +23,7 @@ function isFileSystemRoot(comparable: string): boolean {
  * Folders strictly above `p` that still say something about it. The home directory and file
  * system roots don't: sessions started there (common on Linux and macOS) span every project.
  */
-function meaningfulAncestors(p: string, homeDir: string): string[] {
+export function meaningfulAncestors(p: string, homeDir: string): string[] {
   const home = comparablePath(homeDir);
   const parts = comparablePath(p).split("/");
   const out: string[] = [];
@@ -44,26 +33,6 @@ function meaningfulAncestors(p: string, homeDir: string): string[] {
     out.push(a);
   }
   return out;
-}
-
-/**
- * Project folders whose sessions started inside a repo root, or in one of its meaningful ancestors
- * (a session in `D:\work` that edits `D:\work\app`). The encoding is lossy, so this only
- * narrows the set; `isSessionRelevant` decides on the real cwd.
- */
-export function candidateProjectDirs(dirNames: readonly string[], repoRoots: readonly string[], homeDir: string): string[] {
-  const exact = new Set<string>();
-  const prefixes: string[] = [];
-  for (const root of repoRoots) {
-    const self = encodeProjectDir(comparablePath(root)).toLowerCase();
-    exact.add(self);
-    prefixes.push(self + "-");
-    for (const a of meaningfulAncestors(root, homeDir)) { exact.add(encodeProjectDir(a).toLowerCase()); }
-  }
-  return dirNames.filter((name) => {
-    const n = name.toLowerCase();
-    return exact.has(n) || prefixes.some((p) => n.startsWith(p));
-  });
 }
 
 /** A session matters to a repo when it worked inside it, or in a meaningful folder above it. */

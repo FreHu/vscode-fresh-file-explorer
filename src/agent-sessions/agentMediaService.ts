@@ -2,8 +2,10 @@ import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import { agentMediaForCheckout, AgentMediaFile } from "./agentMediaEntries";
+import { claudeCodeSource } from "./claudeCodeSource";
 import { IncrementalTranscripts, readEmbeddedImage } from "./transcriptReader";
 import { RepoMediaItem, scanRepoMedia } from "./transcriptScanner";
+import { TranscriptSource } from "./transcriptSource";
 
 const EXTENSION_BY_MEDIA_TYPE: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp" };
 
@@ -16,7 +18,8 @@ export interface AgentMediaPreview {
 
 /** Media agents read or wrote in the given checkouts, kept current by incremental transcript reads. */
 export class AgentMediaService {
-  private readonly transcripts = new IncrementalTranscripts();
+  /** One reader per source, each with its own saved index. */
+  private readonly readers: IncrementalTranscripts[];
   private items: RepoMediaItem[] = [];
   /** Modification time of every path in `items`, as of the last scan; absent when the file is gone. */
   private mtimes = new Map<string, number>();
@@ -27,10 +30,17 @@ export class AgentMediaService {
 
   /**
    * @param snapshotDir where embedded images are written out so VS Code can show them.
-   * @param indexFile where parsed transcripts are saved between sessions, so a restart only reads
-   *   bytes appended since (a first full read of a large history takes seconds).
+   * @param indexDir where parsed transcripts are saved between sessions, one file per source, so a
+   *   restart only reads bytes appended since (a first full read of a large history takes seconds).
+   * @param sources the agents whose transcripts to read.
    */
-  constructor(private readonly snapshotDir: string, private readonly indexFile?: string) {}
+  constructor(
+    private readonly snapshotDir: string,
+    private readonly indexDir?: string,
+    readonly sources: readonly TranscriptSource[] = [claudeCodeSource()],
+  ) {
+    this.readers = sources.map(source => new IncrementalTranscripts(source));
+  }
 
   /**
    * Rescans transcripts for these checkout roots. Resolves true when the result changed.
@@ -44,7 +54,8 @@ export class AgentMediaService {
       const before = this.fingerprint();
       const rootsKey = [...roots].sort().join("\n");
       const changed = rootsKey === this.fullScanRoots ? changedTranscripts : undefined;
-      this.items = (await scanRepoMedia(roots, this.transcripts, { changed })).items;
+      const scans = await Promise.all(this.readers.map(reader => scanRepoMedia(roots, reader, { changed })));
+      this.items = scans.flatMap(scan => scan.items);
       if (!changed) { this.fullScanRoots = rootsKey; }
       this.mtimes = await statAll(new Set(this.items.map(i => i.event.path!)));
       await this.saveIfChanged();
@@ -54,29 +65,40 @@ export class AgentMediaService {
     return run;
   }
 
+  private indexFile(reader: IncrementalTranscripts): string | undefined {
+    return this.indexDir ? path.join(this.indexDir, `agent-media-index.${reader.source.id}.json`) : undefined;
+  }
+
   private async restoreOnce(): Promise<void> {
-    if (this.restored || !this.indexFile) { return; }
+    if (this.restored) { return; }
     this.restored = true;
-    try {
-      this.transcripts.restore(JSON.parse(await fs.promises.readFile(this.indexFile, "utf8")));
-    } catch {
-      // No index yet, or unreadable: the scan reads everything from the start.
-    }
-    // Transcripts Claude Code has since deleted (cleanupPeriodDays) would otherwise stay in the index forever.
-    await Promise.all(this.transcripts.files().map(f => exists(f).then(ok => { if (!ok) { this.transcripts.forget(f); } })));
+    await Promise.all(this.readers.map(async reader => {
+      const file = this.indexFile(reader);
+      if (!file) { return; }
+      try {
+        reader.restore(JSON.parse(await fs.promises.readFile(file, "utf8")));
+      } catch {
+        // No index yet, or unreadable: the scan reads everything from the start.
+      }
+      // Transcripts the agent has since deleted (Claude Code's cleanupPeriodDays) would otherwise stay in the index forever.
+      await Promise.all(reader.files().map(f => exists(f).then(ok => { if (!ok) { reader.forget(f); } })));
+    }));
   }
 
   /** Written to a temp file and renamed, so a crash mid-write never leaves half an index. */
   private async saveIfChanged(): Promise<void> {
-    if (!this.indexFile || !this.transcripts.hasUnsavedChanges) { return; }
-    try {
-      await fs.promises.mkdir(path.dirname(this.indexFile), { recursive: true });
-      const tmp = `${this.indexFile}.${process.pid}.tmp`;
-      await fs.promises.writeFile(tmp, JSON.stringify(this.transcripts.save()));
-      await fs.promises.rename(tmp, this.indexFile);
-    } catch {
-      // Not saved: the next session reads those transcripts again.
-    }
+    await Promise.all(this.readers.map(async reader => {
+      const file = this.indexFile(reader);
+      if (!file || !reader.hasUnsavedChanges) { return; }
+      try {
+        await fs.promises.mkdir(path.dirname(file), { recursive: true });
+        const tmp = `${file}.${process.pid}.tmp`;
+        await fs.promises.writeFile(tmp, JSON.stringify(reader.save()));
+        await fs.promises.rename(tmp, file);
+      } catch {
+        // Not saved: the next session reads those transcripts again.
+      }
+    }));
   }
 
   /** Lists the media in one checkout (see `agentMediaForCheckout` for `branch` and `since`). */

@@ -1,5 +1,6 @@
 import * as fs from "fs";
-import { TRANSCRIPT_PARSER_VERSION, TranscriptMediaParser, TranscriptParserState, TranscriptSummary } from "./transcriptMedia";
+import { TranscriptSummary } from "./transcriptMedia";
+import { TranscriptLineParser, TranscriptSource } from "./transcriptSource";
 
 const CHUNK = 1 << 20;
 
@@ -56,25 +57,27 @@ export async function readEmbeddedImage(file: string, image: { byteOffset: numbe
   }
 }
 
-export async function readTranscript(file: string, prefilter = true): Promise<TranscriptSummary> {
-  const parser = new TranscriptMediaParser();
-  await forEachTranscriptLine(file, (line, offset) => parser.addLine(line, offset, prefilter), { emitUnterminated: true });
+/** Parses a whole transcript file with `parser`, a final unterminated line included. */
+export async function readTranscript(file: string, parser: TranscriptLineParser): Promise<TranscriptSummary> {
+  await forEachTranscriptLine(file, (line, offset) => parser.addLine(line, offset), { emitUnterminated: true });
   return parser.summary();
 }
 
 /**
- * Keeps one parser per transcript and feeds it only the bytes appended since the last read.
- * A transcript that shrank (rewritten) starts over.
+ * Keeps one parser per transcript of one source and feeds it only the bytes appended since the
+ * last read. A transcript that shrank (rewritten) starts over.
  */
 export class IncrementalTranscripts {
-  private readonly state = new Map<string, { parser: TranscriptMediaParser; offset: number }>();
+  private readonly state = new Map<string, { parser: TranscriptLineParser; offset: number }>();
   /** True when a read advanced or reset some parser since the last `save()`. */
   private changed = false;
+
+  constructor(readonly source: TranscriptSource) {}
 
   async read(file: string, size: number): Promise<TranscriptSummary> {
     let s = this.state.get(file);
     if (!s || size < s.offset) {
-      s = { parser: new TranscriptMediaParser(), offset: 0 };
+      s = { parser: this.source.createParser(), offset: 0 };
       this.state.set(file, s);
       this.changed = true;
     }
@@ -109,22 +112,25 @@ export class IncrementalTranscripts {
     this.changed = false;
     const files: SavedTranscripts["files"] = {};
     for (const [file, s] of this.state) { files[file] = { offset: s.offset, parser: s.parser.state() }; }
-    return { version: TRANSCRIPT_PARSER_VERSION, files };
+    return { source: this.source.id, version: this.source.parserVersion, files };
   }
 
-  /** Resumes from `save()` output; ignored when an older parser version wrote it. */
+  /** Resumes from `save()` output; ignored when another source or an older parser version wrote it. */
   restore(saved: unknown): boolean {
-    if (!isSavedTranscripts(saved) || saved.version !== TRANSCRIPT_PARSER_VERSION) { return false; }
+    if (!isSavedTranscripts(saved) || saved.source !== this.source.id || saved.version !== this.source.parserVersion) { return false; }
     for (const [file, s] of Object.entries(saved.files)) {
-      this.state.set(file, { offset: s.offset, parser: new TranscriptMediaParser(s.parser) });
+      this.state.set(file, { offset: s.offset, parser: this.source.createParser(s.parser) });
     }
     return true;
   }
 }
 
 export interface SavedTranscripts {
+  /** The `TranscriptSource.id` that wrote it. */
+  source: string;
   version: number;
-  files: Record<string, { offset: number; parser: TranscriptParserState }>;
+  /** Each parser's `state()`, opaque here. */
+  files: Record<string, { offset: number; parser: unknown }>;
 }
 
 function isSavedTranscripts(v: unknown): v is SavedTranscripts {

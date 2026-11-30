@@ -175,7 +175,7 @@ export async function activate(context: vscode.ExtensionContext) {
   // The index is per workspace: two windows sharing one file would overwrite each other's progress.
   const agentMedia = new AgentMediaService(
     path.join(context.globalStorageUri.fsPath, "agent-media"),
-    context.storageUri ? path.join(context.storageUri.fsPath, "agent-media-index.json") : undefined,
+    context.storageUri?.fsPath,
   );
   const branchCompareProvider = new BranchCompareProvider(baselineService, freshFileProvider, savedComparisons, agentMedia);
   context.subscriptions.push(branchCompareProvider);

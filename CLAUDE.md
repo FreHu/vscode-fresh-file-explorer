@@ -190,9 +190,14 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 - `UI_VSCODE_VERSION=<version>` runs the demo and UI tests against another VS Code build (default: the pinned one in `launchVSCode.mjs`); `test:docker` passes it into the container. Use it for the VS Code base of current Cursor (`vscodeVersion` in Cursor's `resources/app/product.json`): the extension ships to Cursor through Open VSX, and Cursor's backend makes its users update, so its current base is the version that matters there, not `engines.vscode`. CI's `ui` matrix hardcodes that base: bump it when Cursor moves to a newer one.
 - If a UI bug only shows up by timing, test it one level down instead: `src/test/repoNodeExpanded.test.ts` checks the collapsed-repo regression deterministically, where the UI version passed with or without the fix.
 
-## Agent screenshots (Claude Code transcripts)
+## Agent screenshots (coding agents' transcripts)
 
-Branch Compare's "Agent screenshots" row comes from `src/agent-sessions/`: a parser over `~/.claude/projects/**/*.jsonl` (undocumented format; fixtures recorded from a throwaway repo, see `scripts/transcriptFixtures/`). Parsed state is saved per workspace and resumed on restart, so **bump `TRANSCRIPT_PARSER_VERSION` whenever a parsing rule changes what a transcript yields**, or users keep the old results for every transcript already read. `scripts/benchRepoMedia.mjs <root>` times a first scan, a refresh and a restored one.
+Branch Compare's "Agent screenshots" rows come from `src/agent-sessions/`, which reads coding agents' session transcripts. Each agent is a [`TranscriptSource`](src/agent-sessions/transcriptSource.ts): where its transcripts live, which folders can matter to a repo, and a line parser that turns its format into `MediaEvent`s. Everything after the parser (attribution to checkouts, branch and time filters, rows, snapshots, the watcher, saved indexes) is agent-neutral. The model assumes append-only JSONL: reads resume at a byte offset, and embedded images are re-read from one.
+
+- **Claude Code** is the only source today: [`claudeCodeSource.ts`](src/agent-sessions/claudeCodeSource.ts) (discovery under `~/.claude/projects`) and [`claudeCodeParser.ts`](src/agent-sessions/claudeCodeParser.ts) (undocumented format; fixtures recorded from a throwaway repo, see `scripts/transcriptFixtures/`).
+- **Another agent** with append-only JSONL needs a source and a parser, added to `AgentMediaService`'s `sources`. `agentMediaSources.unit.test.ts` shows a made-up one end to end. An agent that rewrites whole files or keeps history in a database doesn't fit this reader.
+- **Bump the source's `parserVersion`** (`CLAUDE_CODE_PARSER_VERSION` for Claude Code) whenever a parsing rule changes what a transcript yields. Parsed state is saved per workspace and per source, and resumed on restart: without a bump, users keep the old results for every transcript already read.
+- `scripts/benchRepoMedia.mjs <root>` times a first scan, a refresh and a restored one.
 
 ## Useful concepts
 

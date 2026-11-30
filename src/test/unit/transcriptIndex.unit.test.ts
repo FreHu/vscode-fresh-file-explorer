@@ -3,8 +3,9 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { suite, test } from "mocha";
-import { candidateProjectDirs, claudeProjectsRoot, encodeProjectDir, expandHome, isSameOrInside, isSessionRelevant, owningRoot } from "../../agent-sessions/transcriptIndex";
-import { parseTranscript } from "../../agent-sessions/transcriptMedia";
+import { parseTranscript } from "../../agent-sessions/claudeCodeParser";
+import { candidateProjectDirs, claudeCodeSource, claudeProjectsRoot, encodeProjectDir } from "../../agent-sessions/claudeCodeSource";
+import { expandHome, isSameOrInside, isSessionRelevant, owningRoot } from "../../agent-sessions/transcriptIndex";
 import { IncrementalTranscripts } from "../../agent-sessions/transcriptReader";
 import { scanRepoMedia } from "../../agent-sessions/transcriptScanner";
 
@@ -78,7 +79,7 @@ suite("transcript reader — incremental reads", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ffe-transcript-"));
     const file = path.join(dir, "s.jsonl");
     try {
-      const store = new IncrementalTranscripts();
+      const store = new IncrementalTranscripts(claudeCodeSource());
       const multiByte = fixture.findIndex((b) => b >= 0x80);
       assert.ok(multiByte > 0, "fixture needs a multi-byte character for this test");
       const cuts = [0, 1000, 1001, multiByte + 1, Math.floor(fixture.length / 2), fixture.length - 3, fixture.length].sort((a, b) => a - b);
@@ -96,7 +97,7 @@ suite("transcript reader — incremental reads", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ffe-transcript-"));
     const file = path.join(dir, "s.jsonl");
     try {
-      const store = new IncrementalTranscripts();
+      const store = new IncrementalTranscripts(claudeCodeSource());
       fs.writeFileSync(file, fixture);
       await store.read(file, fixture.length);
       const firstLines = fixture.subarray(0, fixture.indexOf(0x0a, 5000) + 1);
@@ -116,14 +117,14 @@ suite("transcript reader — incremental reads", () => {
       const toolUseId = parseTranscript(fixture.toString("utf8")).events[0].id.replace(/[~#]\d+$/, "");
       const cut = fixture.indexOf(0x0a, fixture.indexOf(Buffer.from(`"id":"${toolUseId}"`))) + 1;
       fs.writeFileSync(file, fixture.subarray(0, cut));
-      const first = new IncrementalTranscripts();
+      const first = new IncrementalTranscripts(claudeCodeSource());
       await first.read(file, cut);
       assert.ok(first.hasUnsavedChanges);
       const saved = JSON.parse(JSON.stringify(first.save()));
       assert.ok(!first.hasUnsavedChanges);
 
       fs.appendFileSync(file, fixture.subarray(cut));
-      const second = new IncrementalTranscripts();
+      const second = new IncrementalTranscripts(claudeCodeSource());
       assert.ok(second.restore(saved));
       assert.deepStrictEqual(await second.read(file, fixture.length), parseTranscript(fixture.toString("utf8")));
     } finally {
@@ -131,9 +132,12 @@ suite("transcript reader — incremental reads", () => {
     }
   });
 
-  test("state saved by another parser version is ignored", () => {
-    assert.ok(!new IncrementalTranscripts().restore({ version: -1, files: {} }));
-    assert.ok(!new IncrementalTranscripts().restore("garbage"));
+  test("state saved by another parser version, or another source, is ignored", () => {
+    const source = claudeCodeSource();
+    assert.ok(!new IncrementalTranscripts(source).restore({ source: source.id, version: -1, files: {} }));
+    assert.ok(!new IncrementalTranscripts(source).restore({ source: "other-agent", version: source.parserVersion, files: {} }));
+    assert.ok(new IncrementalTranscripts(source).restore({ source: source.id, version: source.parserVersion, files: {} }));
+    assert.ok(!new IncrementalTranscripts(claudeCodeSource()).restore("garbage"));
   });
 });
 
@@ -147,7 +151,9 @@ suite("transcript scanner — rescanning only changed transcripts", () => {
   test("reads the changed and new transcripts, and leaves the others as last read", async () => {
     const projectsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ffe-projects-"));
     const dir = path.join(projectsRoot, encodeProjectDir(root));
-    const opts = { homeDir: path.join(projectsRoot, "home"), projectsRoot };
+    const homeDir = path.join(projectsRoot, "home");
+    const opts = { homeDir };
+    const source = claudeCodeSource({ homeDir, projectsRoot });
     const a = path.join(dir, "a.jsonl");
     const b = path.join(dir, "b.jsonl");
     const c = path.join(dir, "c", "subagents", "agent-1.jsonl");
@@ -155,7 +161,7 @@ suite("transcript scanner — rescanning only changed transcripts", () => {
       fs.mkdirSync(path.dirname(c), { recursive: true });
       fs.writeFileSync(a, fixture.subarray(0, half));
       fs.writeFileSync(b, fixture.subarray(0, half));
-      const store = new IncrementalTranscripts();
+      const store = new IncrementalTranscripts(source);
       await scanRepoMedia([root], store, opts);
 
       fs.appendFileSync(a, fixture.subarray(half));
@@ -165,7 +171,7 @@ suite("transcript scanner — rescanning only changed transcripts", () => {
 
       // What a full scan would see if a.jsonl had not grown.
       fs.writeFileSync(a, fixture.subarray(0, half));
-      const expected = await scanRepoMedia([root], new IncrementalTranscripts(), opts);
+      const expected = await scanRepoMedia([root], new IncrementalTranscripts(source), opts);
       assert.ok(expected.items.some(i => i.transcript === c), "fixture needs media events for this test");
       assert.ok(parseTranscript(fixture.subarray(0, half).toString("utf8")).events.length < full.events.length,
         "fixture needs media events after the cut, or skipping a.jsonl would go unnoticed");

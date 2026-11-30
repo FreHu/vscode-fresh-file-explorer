@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import { suite, test } from "mocha";
-import { parseTranscript } from "../../agent-sessions/transcriptMedia";
+import { ClaudeCodeParser, parseTranscript } from "../../agent-sessions/claudeCodeParser";
 import { readTranscript } from "../../agent-sessions/transcriptReader";
 
 // Recorded from a Claude Code session following scripts/transcriptFixtures/SCRIPT.md in a throwaway
@@ -79,7 +79,7 @@ suite("transcript media — recorded lab session", () => {
   });
 
   test("streaming reader matches the in-memory parse, offsets included", async () => {
-    assert.deepStrictEqual(await readTranscript(sessionFile), summary);
+    assert.deepStrictEqual(await readTranscript(sessionFile, new ClaudeCodeParser()), summary);
   });
 
   test("subagent transcript: events marked as sidechain", () => {

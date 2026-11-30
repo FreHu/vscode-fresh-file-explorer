@@ -1,7 +1,7 @@
 // Turns a Claude Code transcript from a throwaway lab repo into a test fixture.
 //   node scripts/transcriptFixtures/extract.mjs <session.jsonl> <labRepoPath> <out.jsonl>
 //
-// Keeps only the fields transcriptMedia.ts reads (allowlist): system prompts, CLAUDE.md,
+// Keeps only the fields claudeCodeParser.ts reads (allowlist): system prompts, CLAUDE.md,
 // environment and prompt text never reach the fixture. Paths under the lab repo's parent
 // become D:\lab\…, and the claude.ai session id is replaced with a fixed fake.
 import fs from "node:fs";

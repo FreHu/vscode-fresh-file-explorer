@@ -10,11 +10,12 @@ import { performance } from "node:perf_hooks";
 const require = createRequire(import.meta.url);
 const { scanRepoMedia } = require("../out/agent-sessions/transcriptScanner.js");
 const { IncrementalTranscripts } = require("../out/agent-sessions/transcriptReader.js");
+const { claudeCodeSource } = require("../out/agent-sessions/claudeCodeSource.js");
 
 const roots = process.argv.slice(2);
 if (!roots.length) { console.error("usage: benchRepoMedia.mjs <root> [root...]"); process.exit(1); }
 
-let store = new IncrementalTranscripts();
+let store = new IncrementalTranscripts(claudeCodeSource());
 for (const label of ["first", "again", "restored"]) {
   if (label === "restored") {
     // A new session: the index is saved as JSON, then read back into a fresh store.
@@ -22,7 +23,7 @@ for (const label of ["first", "again", "restored"]) {
     const json = JSON.stringify(store.save());
     const tSave = performance.now() - t;
     const t1 = performance.now();
-    store = new IncrementalTranscripts();
+    store = new IncrementalTranscripts(claudeCodeSource());
     store.restore(JSON.parse(json));
     console.log(`index: ${(json.length / 1048576).toFixed(1)} MB, stringify ${tSave.toFixed(0)} ms, parse+restore ${(performance.now() - t1).toFixed(0)} ms`);
   }

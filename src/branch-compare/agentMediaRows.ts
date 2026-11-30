@@ -35,7 +35,7 @@ export class AgentMediaRows implements vscode.Disposable {
     private readonly comparisons: () => Iterable<MediaComparison>,
     private readonly onChanged: () => void,
   ) {
-    this.watcher = new TranscriptWatcher(changed => void this.refresh(changed));
+    this.watcher = new TranscriptWatcher(media.sources, changed => void this.refresh(changed));
   }
 
   private get enabled(): boolean {
@@ -43,7 +43,7 @@ export class AgentMediaRows implements vscode.Disposable {
   }
 
   /**
-   * Rescans Claude Code transcripts for the checkouts on screen; re-renders only when something changed.
+   * Rescans coding agents' transcripts for the checkouts on screen; re-renders only when something changed.
    * @param changedTranscripts limits the disk reads to these transcripts (from the watcher).
    */
   async refresh(changedTranscripts?: ReadonlySet<string>): Promise<void> {
