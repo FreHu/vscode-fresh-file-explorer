@@ -157,7 +157,7 @@ export class PinnedItemsProvider implements vscode.TreeDataProvider<FreshFilesTr
         const uri = vscode.Uri.file(filePath);
         const metadata = freshFiles.get(filePath);
         const isDir = isDirectory(filePath);
-        const listsHeadings = showHeadings && !pinnedItem.suggested && !isDir && outlineFormatFor(filePath) !== undefined;
+        const listsHeadings = showHeadings && !isDir && outlineFormatFor(filePath) !== undefined;
 
         const item = FreshFileItem.forFile(
           uri,
@@ -176,11 +176,10 @@ export class PinnedItemsProvider implements vscode.TreeDataProvider<FreshFilesTr
               : vscode.TreeItemCollapsibleState.Collapsed,
         );
 
-        // Distinct contextValue so the context menu shows "Unpin" rather than "Pin"
-        // (and suggestion-specific actions for machine-created entries).
+        // Distinct contextValue so the context menu shows "Unpin" rather than "Pin".
         item.contextValue = isDir
           ? TreeItemContextValues.PINNED_DIRECTORY
-          : withImageMark(pinnedItem.suggested ? TreeItemContextValues.SUGGESTED_FILE : TreeItemContextValues.PINNED_FILE, uri.fsPath);
+          : withImageMark(TreeItemContextValues.PINNED_FILE, uri.fsPath);
 
         // Stable ID that differs from the regular view so VS Code can track both independently
         item.id = createPinnedFileId(uri.fsPath);
@@ -208,14 +207,6 @@ export class PinnedItemsProvider implements vscode.TreeDataProvider<FreshFilesTr
           item.command = folder
             ? { command: "revealInExplorer", title: "Reveal in Explorer", arguments: [uri] }
             : { command: "revealFileInOS", title: "Reveal in File Explorer", arguments: [uri] };
-        }
-
-        if (pinnedItem.suggested) {
-          // Suggestions carry their evidence instead of the directory — the
-          // "why" is what makes a machine pin trustworthy.
-          item.iconPath = new vscode.ThemeIcon("lightbulb");
-          item.description = pinnedItem.data;
-          item.tooltip = `Suggested: ${pinnedItem.data}\n${filePath}`;
         }
 
         if (listsHeadings) { outlineItems.set(normalizePath(filePath), item); }

@@ -12,8 +12,6 @@ export const TreeItemContextValues = {
   WORKSPACE_FOLDER: "workspaceFolder",
   REPO_FOLDER: "repoFolder",
   PINNED_FILE: "pinnedFile",
-  /** Machine-created co-change suggestion in the pinned view. */
-  SUGGESTED_FILE: "suggestedFile",
   /** A folder pinned by the user. Click reveals it in the Explorer; the twistie lists its contents. */
   PINNED_DIRECTORY: "pinnedDirectory",
   /** A file or subfolder shown inside an expanded pinned folder. */
@@ -37,12 +35,11 @@ export const TreeItemContextValues = {
   SUBMODULE_ENTRY: "submoduleEntry",
 } as const;
 
-/** Tells whether a context value is a Pinned Items path row: a pinned file or folder, or a suggestion (image mark or not). */
+/** Tells whether a context value is a Pinned Items path row: a pinned file or folder (image mark or not). */
 export function isPinnedViewPath(contextValue: string | undefined): boolean {
   const base = baseContextValue(contextValue);
   return base === TreeItemContextValues.PINNED_FILE
-    || base === TreeItemContextValues.PINNED_DIRECTORY
-    || base === TreeItemContextValues.SUGGESTED_FILE;
+    || base === TreeItemContextValues.PINNED_DIRECTORY;
 }
 
 /** Tells whether a context value is a row inside a pinned folder (image mark or not). */

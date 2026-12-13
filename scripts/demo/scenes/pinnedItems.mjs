@@ -19,7 +19,7 @@ export default {
     const freshRow = name => page.locator('[id="workbench.view.explorer"] .monaco-list-row', { hasText: name }).first();
     for (const name of ["architecture.md", "payment.ts"]) {
       await freshRow(name).click({ button: "right" });
-      await pickContextMenu(page, "Pin File");
+      await pickContextMenu(page, "Pin");
     }
 
     await setPaneExpanded(page, "Fresh Files", false);

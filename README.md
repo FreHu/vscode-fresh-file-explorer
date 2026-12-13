@@ -142,8 +142,6 @@ Adds a special "pinned items" view. This is for files you want to keep handy ind
 
 The pins are stored per workspace.
 
-**Find Files Modified Together [experimental]** (right-click a file, or the Pinned Items toolbar) suggests files that usually change together with what you're working on, based on history, including across repos linked by ticket IDs in commit messages (`freshFileExplorer.cochange.*`). Suggestions show up here with the reason; keep them as pins or clear them.
-
 ## Context Menu Actions
 
 Routine file operations (copy / cut / paste / rename / create / delete, and path copying) work like File Explorer, with the standard keybindings. Beyond that:
@@ -159,8 +157,7 @@ Routine file operations (copy / cut / paste / rename / create / delete, and path
 - **Rename** (`F2`) — `git mv` by default, so the rename is staged (`freshFileExplorer.autoStageRename`).
 - **Discard Changes** (pending files) 
 - **Resurrect** (deleted files).
-- **Pin** 
-- **Find Files Modified Together** — see the [Pinned section](#pinned-section).
+- **Pin**
 
 ## CodeStonks
 

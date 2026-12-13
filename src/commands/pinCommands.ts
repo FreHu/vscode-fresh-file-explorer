@@ -61,7 +61,7 @@ export function handleUnpinFile(
 ): void {
   const items = selectedItems && selectedItems.length > 0 ? selectedItems : [item];
 
-  // Only handle pinned files — machine-created suggestions unpin (dismiss) the same way.
+  // Only handle pinned files and folders.
   const pinnedFiles = items.filter(i => isPinnedViewPath(i.contextValue));
 
   if (pinnedFiles.length === 0) {

@@ -76,7 +76,7 @@ function createHandleDrag() {
 // Pinned Items view — drag & drop handlers
 // ---------------------------------------------------------------------------
 
-/** Path rows in the Pinned Items view: pinned files, pinned folders and suggestions drag alike. */
+/** Path rows in the Pinned Items view: pinned files and pinned folders drag alike. */
 function isPinnedViewFile(item: FreshFileItem): boolean {
   return isPinnedViewPath(item.contextValue);
 }

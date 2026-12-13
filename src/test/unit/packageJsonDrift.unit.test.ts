@@ -234,7 +234,7 @@ suite("Tree contextValues (viewItem in when clauses) ↔ code", () => {
     // The rows withImageMark marks: without this, a menu entry would vanish on image files only.
     const markable = [
       TreeItemContextValues.FILE, TreeItemContextValues.PENDING_FILE, TreeItemContextValues.PINNED_FILE,
-      TreeItemContextValues.SUGGESTED_FILE, TreeItemContextValues.PINNED_CHILD_FILE,
+      TreeItemContextValues.PINNED_CHILD_FILE,
       BranchCompareContextValues.FILE, BranchCompareContextValues.AGENT_MEDIA_FILE,
     ];
     const tests = collectWhenClauses(manifest).flatMap(when => [

@@ -1,7 +1,7 @@
 import { annotate } from "../annotate.mjs";
 import { openFile, runCommand } from "../vscodeActions.mjs";
 
-const OURS = ["Line/Function History", "File History", "Search Diffs for Selection", "Diff with baseline…", "Find Files Modified Together"];
+const OURS = ["Line/Function History", "File History", "Search Diffs for Selection", "Diff with baseline…"];
 
 /** The editor's right-click menu with the extension's entries outlined → docs/img/history-options.png */
 export default {

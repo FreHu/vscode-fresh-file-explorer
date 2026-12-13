@@ -9,6 +9,10 @@
 - **Copy Image** on image files in Fresh Files, Pinned Items, Branch Compare (agent screenshots included), the Explorer and editor tabs: puts a PNG, JPEG, GIF or BMP on the clipboard as a picture.
 - **Compare Selected** in Branch Compare: select several file rows or agent screenshots (the view now allows selecting more than one) and diff them, as in Fresh Files.
 
+### Removed
+
+- **Find Files Modified Together**, with its `freshFileExplorer.cochange.*` settings. Suggestions it left in Pinned Items are cleared on the next start; your own pins stay.
+
 ### Fixes
 
 #### Branch Compare
