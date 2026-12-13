@@ -22,13 +22,13 @@ const sceneNames = args.length > 0
   ? args
   : readdirSync(join(here, "scenes")).filter(f => f.endsWith(".mjs")).map(f => basename(f, ".mjs"));
 
-if (!existsSync(join(repoRoot, "out/extension.js"))) {
-  console.error("out/extension.js missing: run `npm run compile` first.");
+if (!existsSync(join(repoRoot, "dist/extension.js"))) {
+  console.error("dist/extension.js missing: run `npm run compile` first.");
   process.exit(1);
 }
 
 mkdirSync(outDir, { recursive: true });
-let failed = 0;
+const failures = [];
 const summary = [];
 const seconds = ms => (ms / 1000).toFixed(1);
 const runStart = performance.now();
@@ -69,17 +69,20 @@ for (const name of sceneNames) {
     writeFileSync(file, bytes);
     console.log(`${name} → ${file} (${Math.round(bytes.length / 1024)} KB)`);
   } catch (err) {
-    failed++;
     status = "FAILED";
+    const message = (err instanceof Error ? err.message : String(err)).split("\n")[0];
+    failures.push({ name, message });
     console.error(`${name} failed: ${err instanceof Error ? err.message : String(err)}`);
+    lap("capture"); // up to the failure, so its timeout isn't counted as close
     console.error(await failureReport({ page, stateDir, name, diagnose: scene.diagnose }));
+    lap("report");
   } finally {
     await app.close();
     lap("close");
   }
   const total = Object.values(phases).reduce((a, b) => a + b, 0);
   const detail = Object.entries(phases).map(([p, ms]) => `${p} ${seconds(ms)}`).join(", ");
-  console.log(`  ${name}: ${seconds(total)} s (${detail})`);
+  console.log(`  ${name}: ${status === "ok" ? "" : `${status} `}${seconds(total)} s (${detail})`);
   summary.push({ name, status, total, detail });
 }
 
@@ -91,5 +94,10 @@ if (summary.length > 1) {
   }
   console.log(`  ${"total".padEnd(width)}  ${seconds(performance.now() - runStart).padStart(5)}`);
 }
-process.exit(failed > 0 ? 1 : 0);
+// Repeats the failures last: the report above ends in a log tail, so `| tail` would cut them.
+if (failures.length > 0) {
+  console.error(`\n${failures.length} of ${sceneNames.length} scenes FAILED (window screenshots and logs in ${stateDir}):`);
+  for (const f of failures) { console.error(`  ${f.name}: ${f.message}`); }
+}
+process.exit(failures.length > 0 ? 1 : 0);
 

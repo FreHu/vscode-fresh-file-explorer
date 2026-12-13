@@ -1,4 +1,4 @@
-// Launches VS Code with this extension loaded from out/, in an isolated profile,
+// Launches VS Code with this extension loaded from dist/, in an isolated profile,
 // and returns a Playwright handle to its window.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
