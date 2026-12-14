@@ -258,19 +258,51 @@ export function isPossibleToOpen(item: FreshFileItem) {
   return item && item.resourceUri && !item.isDirectory;
 }
 
-export function handleRevealInSourceControl(
+/**
+ * Asks git whether a file has uncommitted changes (staged, unstaged, untracked, or deleted).
+ * Returns undefined when git can't answer, e.g. the file isn't in a repository.
+ */
+async function hasUncommittedChanges(filePath: string): Promise<boolean | undefined> {
+  const exists = (p: string) => fs.promises.access(p).then(() => true, () => false);
+  // A deleted file's folder may be gone too: run git from the nearest folder that exists.
+  const cwd = await nearestExistingPath(path.dirname(filePath), exists);
+  if (!cwd) { return undefined; }
+  try {
+    const out = await execGitWithArgs(
+      ["status", "--porcelain=v1", "--untracked-files=all", "--", filePath],
+      cwd,
+      { timeout: ConfigService.getGitTimeoutMs() },
+    );
+    return out.trim().length > 0;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Shows a file in the Source Control view: focuses the view and opens the file, which the
+ * view's auto-reveal (`scm.autoReveal`) then selects. A file without changes isn't in that
+ * view, so it only says so instead of switching views.
+ */
+export async function handleRevealInSourceControl(
   arg?: FreshFileItem | vscode.Uri,
   selectedItems?: FreshFileItem[],
-): void {
+): Promise<void> {
   const targetUri = arg instanceof vscode.Uri
     ? arg
     : (arg ?? selectedItems?.[0])?.resourceUri;
   if (!targetUri) {
     return;
   }
-  log(`Revealing in source control: ${targetUri.fsPath}`);
-  vscode.commands.executeCommand("workbench.view.scm");
-  vscode.commands.executeCommand("git.openFile", targetUri);
+  const name = path.basename(targetUri.fsPath);
+  const changed = await hasUncommittedChanges(targetUri.fsPath);
+  if (changed === false) {
+    showInfo(`${name} has no uncommitted changes, so it isn't in the Source Control view.`);
+    return;
+  }
+  log(`Revealing in source control: ${targetUri.fsPath}${changed === undefined ? " (git couldn't tell whether it changed)" : ""}`);
+  await vscode.commands.executeCommand("workbench.view.scm");
+  await vscode.commands.executeCommand("git.openFile", targetUri);
 }
 
 export async function handleDeleteFile(

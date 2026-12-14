@@ -16,6 +16,8 @@
 
 ### Fixes
 
+- **Reveal in Source Control View** on a file with no uncommitted changes says so instead of switching to Source Control, where the file isn't listed.
+
 #### Branch Compare
 
 - Agent screenshots under a comparison whose source is a fixed commit (a SHA or tag) stop at that commit's time, instead of running to now. Such a source is no longer used as a branch name, which dropped the screenshots of sessions inside the checkout. A remote branch source (`origin/x`) now matches sessions on `x`.
