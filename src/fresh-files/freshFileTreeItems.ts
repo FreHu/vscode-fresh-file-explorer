@@ -5,7 +5,6 @@ import { formatRepoDescription, formatRepoTooltip } from "../utils/formatUtils";
 import { RepoKind, repoKindIcon, repoKindLabel } from "../git/repoKind";
 import { CommitHash } from "../types";
 import { TreeItemContextValues, createNoteId } from "./treeItemConstants";
-import { withImageMark } from "../utils/imageContextValue";
 import { OutlineHeading } from "./outline/headingTree";
 import { normalizePath } from "../utils";
 
@@ -54,9 +53,9 @@ constructor(
       if (isDirectory) {
         this.contextValue = TreeItemContextValues.FOLDER;
       } else if (isPending) {
-        this.contextValue = withImageMark(TreeItemContextValues.PENDING_FILE, resourceUri.fsPath);
+        this.contextValue = TreeItemContextValues.PENDING_FILE;
       } else {
-        this.contextValue = withImageMark(TreeItemContextValues.FILE, resourceUri.fsPath);
+        this.contextValue = TreeItemContextValues.FILE;
       }
 
       if (!isDirectory) {

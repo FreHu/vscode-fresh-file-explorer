@@ -4,7 +4,6 @@ import { FreshFileItem, FreshFilesTreeItem, MessageTreeItem } from "./freshFileT
 import { FilesExcludeFilter } from "./filesExcludeFilter";
 import { listPinnedFolder } from "./pinnedFolderListing";
 import { TreeItemContextValues, createPinnedFileId } from "./treeItemConstants";
-import { withImageMark } from "../utils/imageContextValue";
 import { ConfigKeys } from "../config/configKeyConstants";
 import { ConfigService } from "../config/configService";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
@@ -88,7 +87,7 @@ export class PinnedFolderContents implements vscode.Disposable {
           uri, openChangesMode, false, metadata?.commitHash, metadata?.isPending ?? false,
           metadata?.status, metadata?.renameSource, vscode.TreeItemCollapsibleState.None,
         );
-        child.contextValue = withImageMark(TreeItemContextValues.PINNED_CHILD_FILE, uri.fsPath);
+        child.contextValue = TreeItemContextValues.PINNED_CHILD_FILE;
       }
       // Scoped to the pinned folder: the same file can also be pinned on its own,
       // or sit under two pinned folders when one is inside the other.

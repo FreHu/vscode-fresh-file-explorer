@@ -1,4 +1,4 @@
-/** Maps the formats every platform's clipboard call can take. package.json's Copy Image `when` clauses must accept exactly these (imageClipboard.unit.test.ts checks). */
+/** Maps the formats every platform's clipboard call can take; Copy Contents copies these as pictures. */
 const MIME_BY_EXTENSION: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -6,9 +6,6 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   ".gif": "image/gif",
   ".bmp": "image/bmp",
 };
-
-/** Lists the extensions Copy Image takes, with the dot. */
-export const CLIPBOARD_IMAGE_EXTENSIONS = Object.keys(MIME_BY_EXTENSION);
 
 /** Names the environment variable the image's path travels in, so the path never becomes part of a script. */
 export const IMAGE_PATH_ENV = "FFE_CLIPBOARD_IMAGE";
@@ -38,7 +35,7 @@ const WINDOWS_SCRIPT = [
 const MAC_CLASS: Record<string, string> = { "image/png": "«class PNGf»", "image/jpeg": "JPEG picture", "image/gif": "GIF picture", "image/bmp": "«class BMP »" };
 
 /** Reads the MIME type of an image the clipboard can take, or undefined for any other file. */
-export function clipboardImageMime(filePath: string): string | undefined {
+function clipboardImageMime(filePath: string): string | undefined {
   const m = /\.[^./\\]+$/.exec(filePath);
   return m ? MIME_BY_EXTENSION[m[0].toLowerCase()] : undefined;
 }

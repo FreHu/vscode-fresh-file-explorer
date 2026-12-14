@@ -148,7 +148,7 @@ Routine file operations (copy / cut / paste / rename / create / delete, and path
 
 - **Open / Open to Side** — opens either the file or its diff. A toolbar button switches what a click does; Branch Compare has its own (defaulting to diffs).
 - **Open in Default App** — opens the file the way a double-click in your OS would, e.g. an `.xlsx` in Excel. Also added to VS Code's own Explorer and editor tab menus, which lack it.
-- **Copy Image** — puts a PNG, JPEG, GIF or BMP on the clipboard as a picture, ready to paste into a chat or an issue. On image files in Fresh Files, Pinned Items, Branch Compare (agent screenshots included), and in VS Code's Explorer and editor tab menus. On Linux it needs `wl-copy` (Wayland) or `xclip`.
+- **Copy Contents** — puts a file's contents on the clipboard, ready to paste into a chat or an issue: a PNG, JPEG, GIF or BMP as a picture, any text file as its text. Copy (Ctrl+C) copies the file itself, for pasting it elsewhere in the tree. On every file in Fresh Files, Pinned Items and Branch Compare (agent screenshots included), and in VS Code's Explorer and editor tab menus. Pictures on Linux need `wl-copy` (Wayland) or `xclip`.
 - **Copy Remote URL** — a browser link for the file at the current branch. Supports GitHub, GitLab, Bitbucket and Azure DevOps.
 - **Copy Subtree Structure** — the directory tree as text, for chat, docs and LLM prompts. When invoked from Fresh Files, it lists only those.
 - **Compare Selected** (`Ctrl+Alt+C`) — diff any two files, in Fresh Files, Pinned Items or Branch Compare (agent screenshots included); with 3+, all permutations or one vs. the rest. Two images open in VS Code's diff, where an image diff editor you have installed can take over.

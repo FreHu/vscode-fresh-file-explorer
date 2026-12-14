@@ -7,7 +7,6 @@ import { BranchCompareContextValues } from "./branchCompareConstants";
 import { Commands } from "../commands/commandConstants";
 import { collapseEpochSuffix } from "./branchCompareTreeItems";
 import { formatRelativeDate } from "../utils/formatUtils";
-import { withImageMark } from "../utils/imageContextValue";
 import { plural } from "../utils/plural";
 
 const VERBS: Record<AgentMediaFile["labelAction"], string> = { write: "written", read: "read", paste: "pasted" };
@@ -91,6 +90,6 @@ export class AgentMediaFileItem extends vscode.TreeItem {
     const md = new vscode.MarkdownString(lines.join("\n\n"));
     if (previewUri && isImage) { md.appendMarkdown(`\n\n![preview](${previewUri.toString()}|height=200)`); }
     this.tooltip = md;
-    this.contextValue = withImageMark(BranchCompareContextValues.AGENT_MEDIA_FILE, preview?.path);
+    this.contextValue = BranchCompareContextValues.AGENT_MEDIA_FILE;
   }
 }

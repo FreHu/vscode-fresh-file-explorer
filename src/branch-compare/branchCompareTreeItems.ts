@@ -5,7 +5,6 @@ import { ChangedFile, ChangeStatus, FolderNode } from "./branchCompareData";
 import { Commands } from "../commands/commandConstants";
 import { AbsolutePath } from "../pathTypes";
 import { BranchCompareContextValues, DEFAULT_FILE_ICON_STYLE, DiffMode, FileIconStyle } from "./branchCompareConstants";
-import { withImageMark } from "../utils/imageContextValue";
 import { changeTypeIcon } from "./changeTypeIcon";
 import { formatLineChanges } from "../utils/formatUtils";
 import { RepoKind, repoKindIcon, repoKindLabel } from "../git/repoKind";
@@ -245,7 +244,7 @@ export class BranchCompareFileItem extends vscode.TreeItem {
         arguments: [this],
       };
     } else {
-      this.contextValue = withImageMark(BranchCompareContextValues.FILE, file.absolutePath);
+      this.contextValue = BranchCompareContextValues.FILE;
       // Open mode decides the click target: the diff vs baseline, or the file.
       this.command = openChangesMode
         ? { command: Commands.BRANCH_COMPARE_OPEN, title: "Open Changes", arguments: [this] }

@@ -6,7 +6,6 @@ import { TreeItemContextValues } from "../../fresh-files/treeItemConstants";
 import { BranchCompareContextValues } from "../../branch-compare/branchCompareConstants";
 import { DiffSearchContextValues } from "../../diff-search/diffSearchConstants";
 import { DEFAULT_TIME_WINDOWS } from "../../fresh-files/timeWindowUtils";
-import { IMAGE_CONTEXT_SUFFIX } from "../../utils/imageContextValue";
 import * as fs from "fs";
 import * as path from "path";
 import {
@@ -19,7 +18,6 @@ import {
   valueMatchesType,
   referencedContextKeys,
   referencedViewItemContextValues,
-  collectWhenClauses,
   declaredSubmenuIds,
   referencedSubmenuIds,
   menuGroupKeys,
@@ -228,23 +226,6 @@ suite("Tree contextValues (viewItem in when clauses) ↔ code", () => {
       [],
       `when clause matches contextValue(s) the code never sets: ${unknown.join(", ")}`
     );
-  });
-
-  test("every viewItem test that matches an image-capable row also matches it with the image mark", () => {
-    // The rows withImageMark marks: without this, a menu entry would vanish on image files only.
-    const markable = [
-      TreeItemContextValues.FILE, TreeItemContextValues.PENDING_FILE, TreeItemContextValues.PINNED_FILE,
-      TreeItemContextValues.PINNED_CHILD_FILE,
-      BranchCompareContextValues.FILE, BranchCompareContextValues.AGENT_MEDIA_FILE,
-    ];
-    const tests = collectWhenClauses(manifest).flatMap(when => [
-      ...[...when.matchAll(/viewItem\s*==\s*'?([\w.]+)'?/g)].map(m => ({ when, matches: (v: string) => v === m[1] })),
-      ...[...when.matchAll(/viewItem\s*=~\s*\/([^/]+)\//g)].map(m => ({ when, matches: (v: string) => new RegExp(m[1]).test(v) })),
-    ]);
-    const missing = tests.flatMap(t => markable
-      .filter(v => t.matches(v) && !t.matches(v + IMAGE_CONTEXT_SUFFIX))
-      .map(v => `${v} in: ${t.when}`));
-    assert.deepStrictEqual(missing, [], "add (:image)? before the closing $ of these viewItem tests");
   });
 
   test("no duplicate values across the contextValue constant modules", () => {

@@ -108,7 +108,7 @@ Adding or changing a context menu item requires **both**:
 
 Missing either side will silently not work. Valid context values can be found in `treeItemConstants.ts`, `BranchCompareContextValues` and `DiffSearchContextValues`. `packageJsonDrift.unit.test.ts` now catches a `when` clause naming a context value nothing produces; the reverse is still silent.
 
-Tree-row menus see only `view` and `viewItem`, never the file's extension (`resourceExtname` works only in the Explorer and on tabs). So file rows for images Copy Image takes carry a mark: `file` becomes `file:image` ([`imageContextValue.ts`](src/utils/imageContextValue.ts)). Every `viewItem` test on a file row must allow it: `viewItem =~ /^(file|pendingFile)(:image)?$/`, not `viewItem == file`. Code comparing a row's value goes through `baseContextValue` (or `isPinnedViewPath`). The drift test fails on a test that forgets the mark.
+Tree-row menus see only `view` and `viewItem`, never the file's extension (`resourceExtname` works only in the Explorer and on tabs). A row menu entry for some file types only would need a mark in the row's context value, and every other `viewItem` test on file rows would have to allow it. Prefer a command that takes every file and decides inside, as Copy Contents does.
 
 ## Tree View — `collapsibleState` is sticky
 

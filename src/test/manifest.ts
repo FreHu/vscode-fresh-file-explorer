@@ -272,9 +272,7 @@ export function referencedViewItemContextValues(manifest: Manifest): string[] {
       values.add(m[1]);
     }
     for (const m of when.matchAll(/viewItem\s*=~\s*\/([^/]+)\//g)) {
-      // `(:image)?` admits the image mark on file rows (imageContextValue.ts); `/:image$/` names no value.
-      const body = m[1].replace(/\(:image\)\?(?=\$$)/, "");
-      if (body === ":image$") { continue; }
+      const body = m[1];
       // ^<prefix>(alt1|alt2|...)$ — prefix may be an escaped dotted string.
       const grouped = body.match(/^\^([^(]*)\(([^)]*)\)\$?$/);
       if (grouped) {

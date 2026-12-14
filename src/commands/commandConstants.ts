@@ -36,7 +36,7 @@ export const Commands = {
   REVEAL_IN_EXPLORER: "freshFileExplorer.revealInExplorer",
   REVEAL_FILE_IN_OS: "freshFileExplorer.revealFileInOS",
   OPEN_IN_DEFAULT_APP: "freshFileExplorer.openInDefaultApp",
-  COPY_IMAGE: "freshFileExplorer.copyImage",
+  COPY_CONTENTS: "freshFileExplorer.copyContents",
   TOGGLE_GENERATED_FILES: "freshFileExplorer.toggleGeneratedFiles",
   OPEN_FILE: "freshFileExplorer.openFile",
   OPEN_CHANGES: "freshFileExplorer.openChanges",
