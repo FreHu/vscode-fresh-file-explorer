@@ -25,6 +25,7 @@ GitLens companion or lean alternative. No telemetry. No AI buttons.
 | What's been touched recently? | [Time-window file tree](#fresh-files) |
 | What did *this branch* change vs main? | [Branch Compare](#branch-compare) + [blame heatmap — baseline mode](#heatmap-coloring) |
 | What are my agents doing in their worktrees? | [Branch Compare auto-follow](#branch-compare) |
+| What did my agent's screenshots show? | [Agent screenshots](#branch-compare) in each Branch Compare section |
 | Where's the file I deleted? | [Deleted files inline](#deleted-file-support) — one-click resurrect |
 | When was `x` added or removed across history? | [Diff search (pickaxe)](#search--history) |
 | Find `b` only in files containing `a`? | [Chained search](docs/search-and-history.md#search-in-found-files) |
@@ -57,6 +58,7 @@ Folder structure, flat list, author and commit hash, plus moon phase.
 Comprehensive comparison of branches, tags or arbitrary refs.
 - multiple concurrent comparisons
 - multi-repo
+- a single commit's own change, however old (**+ Add commit**)
 - manage and persist comparisons per workspace through their settings panel 
 
 | Settings panel | Tree view |
@@ -66,6 +68,10 @@ Comprehensive comparison of branches, tags or arbitrary refs.
 **Auto-follow diverged branches & worktrees** — tick it in the settings panel and comparisons appear on their own: every repo or worktree whose branch has diverged from its default branch gets a live section. Doesn't matter who is doing the work: you, or an LLM agent juggling 20 worktrees behind your back.
 
 ![auto-follow a worktree](docs/img/auto-follow-worktree.gif)
+
+**Agent screenshots** — each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout during the comparison's work, newest first, including images you pasted into a session. They come from Claude Code's session transcripts on your machine. A screenshot the agent looked at stays viewable after the file is overwritten or deleted.
+
+![Agent screenshots row in a Branch Compare section](docs/img/agent-screenshots.png)
 
 Details — refs you can compare, diff modes, external diff tools: [docs/branch-compare.md](docs/branch-compare.md).
 
