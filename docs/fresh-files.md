@@ -6,6 +6,10 @@ The Fresh Files view lists the files changed in your pending work and in a chose
 
 Switch between pending changes and files last modified in configurable time periods (`freshFileExplorer.timeWindows`). History for the longest window loads in one streaming pass and is cached, so switching to a shorter window needs no git call. See [Performance](../README.md#performance).
 
+## Agent screenshots
+
+Each repo starts with an **Agent screenshots** row: the images, SVG, HTML and video files Claude Code read or wrote in that checkout within the time window, on the repo's current branch. For **Pending changes**, the row covers the time since the repo's last commit. It works the way [Branch Compare's row](branch-compare.md#agent-screenshots) does, and both views share one scan of the transcripts. Turn it off with `freshFileExplorer.agentScreenshots`.
+
 ## Filtering
 
 - **Filter by Author**: hide files from specific authors

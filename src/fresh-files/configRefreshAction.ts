@@ -57,7 +57,7 @@ const CONFIG_ACTIONS: Record<keyof typeof ConfigKeys, RefreshAction> = {
   STATUS_BAR_HEATMAP:              "none",
   BRANCH_COMPARE_WORKING_TREE_SIDE: "none",
   BRANCH_COMPARE_FILE_ICONS:        "none", // Branch Compare re-renders itself (extension.ts config listener)
-  BRANCH_COMPARE_AGENT_SCREENSHOTS: "none", // Branch Compare rescans and re-renders itself (extension.ts config listener)
+  AGENT_SCREENSHOTS: "treeOnly", // the rows render from the shared scan; extension.ts also rescans and re-renders Branch Compare
   PINNED_HEADING_DEPTH:    "none", // Pinned Items view re-renders itself
   PINNED_HEADING_EXPAND_DEPTH:     "none", // Pinned Items view re-renders itself
   BULK_ACTION_CONFIRM_THRESHOLD:    "none",

@@ -33,7 +33,7 @@ An agent that takes screenshots while it works rarely commits them, and they are
 - When an agent looked at a screenshot (the Read tool), the transcript keeps the image. If the file was overwritten or deleted since, the row shows that last version, marked **snapshot**.
 - A file belongs to the checkout its path is in, so each linked worktree gets its own row. In a checkout that switches branches, a session's screenshots show under the branch it was on.
 - Sessions started in your home folder or a drive root are only picked up once they work inside the repo.
-- Turn it off with `freshFileExplorer.branchCompare.agentScreenshots`.
+- Turn it off with `freshFileExplorer.agentScreenshots`.
 
 ## What goes in source/target
 

@@ -3,11 +3,32 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pane, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { png, writeTranscript } from "../demo/scenes/agentScreenshots.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
 const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
+
+test("A4: Fresh Files lists a repo's agent screenshots under the repo, over the time window", async () => {
+  await withVSCode("a4-agent-screenshots-fresh-files", {
+    workspace({ stateDir, buildFixtureRepo }) {
+      const repo = buildFixtureRepo(join(stateDir, "orbit-shop"));
+      writeTranscript(join(stateDir, "claude"), repo, git(repo, "branch", "--show-current").trim());
+      return repo;
+    },
+  }, async page => {
+    for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
+      await setPaneExpanded(page, title, false);
+    }
+    await setPaneExpanded(page, "Fresh Files", true);
+    // Pending changes start at the HEAD commit, days before the screenshots.
+    await selectTimeWindow(page, "Pending changes");
+    const group = rowIn(page, "Fresh Files", "Agent screenshots");
+    await group.waitFor({ timeout: 30000 });
+    if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+    await rowIn(page, "Fresh Files", "cart-empty.png").waitFor({ timeout: 10000 });
+  });
+});
 
 test("A2: a screenshot outside every repo shows in the top row, from a session that started above the repo", async () => {
   await withVSCode("a2-agent-screenshots-outside-repos", {

@@ -1,41 +1,44 @@
 import * as vscode from "vscode";
 import * as path from "path";
 
-import { AgentMediaFile } from "../agent-sessions/agentMediaEntries";
-import { AgentMediaPreview } from "../agent-sessions/agentMediaService";
-import { BranchCompareContextValues } from "./branchCompareConstants";
+import { AgentMediaFile } from "./agentMediaEntries";
+import { AgentMediaPreview } from "./agentMediaService";
+import { BranchCompareContextValues } from "../branch-compare/branchCompareConstants";
 import { Commands } from "../commands/commandConstants";
-import { collapseEpochSuffix } from "./branchCompareTreeItems";
+import { collapseEpochSuffix } from "../branch-compare/branchCompareTreeItems";
 import { formatRelativeDate } from "../utils/formatUtils";
 import { plural } from "../utils/plural";
 
 const VERBS: Record<AgentMediaFile["labelAction"], string> = { write: "written", read: "read", paste: "pasted" };
 
-/** Stands in for a comparison id on the top row, which belongs to no comparison. */
-export const WORKSPACE_MEDIA_ID = "workspace";
+/** Says, for the row's tooltip, what its start and end times are (e.g. "this comparison's base commit"). */
+export interface MediaWindowLabels {
+  since: string;
+  until: string;
+}
 
 /**
- * "Agent screenshots" row: under a comparison section, media agents read or wrote in that checkout;
- * at the top (`outsideRepos`), media in the workspace folders outside every compared checkout.
+ * "Agent screenshots" row: under a Branch Compare section or a Fresh Files repo, media agents read or
+ * wrote in that checkout; at the top (`outsideRepos`), media in the workspace folders outside every shown checkout.
  */
 export class AgentMediaGroupItem extends vscode.TreeItem {
   readonly kind = "agentMediaGroup" as const;
+  /**
+   * @param comparisonId names the group within its view (a comparison id, or a Fresh Files repo); the Show More command routes by it.
+   */
   constructor(
     public readonly comparisonId: string,
     public readonly files: AgentMediaFile[],
-    { since, until, outsideRepos = false, collapseEpoch = 0 }: { since?: number; until?: number; outsideRepos?: boolean; collapseEpoch?: number } = {},
+    { since, until, labels, outsideRepos = false, collapseEpoch = 0 }:
+      { since?: number; until?: number; labels: MediaWindowLabels; outsideRepos?: boolean; collapseEpoch?: number },
   ) {
     super(outsideRepos ? "Agent screenshots outside repos" : "Agent screenshots", vscode.TreeItemCollapsibleState.Collapsed);
-    this.id = `branchCompare:agentMedia:${comparisonId}${collapseEpochSuffix(collapseEpoch)}`;
+    this.id = `agentMedia:${comparisonId}${collapseEpochSuffix(collapseEpoch)}`;
     this.description = `(${files.length})`;
     this.iconPath = new vscode.ThemeIcon("device-camera");
-    const where = outsideRepos ? "in the workspace folders but outside every compared repo" : "in this checkout";
-    const from = since === undefined
-      ? ""
-      : `, since ${new Date(since).toLocaleString()} (${outsideRepos ? "the oldest comparison's base commit" : "this comparison's base commit"})`;
-    const to = until === undefined
-      ? ""
-      : ` until ${new Date(until).toLocaleString()} (${outsideRepos ? "the newest comparison's source commit" : "this comparison's source commit"})`;
+    const where = outsideRepos ? "in the workspace folders but outside every repo shown" : "in this checkout";
+    const from = since === undefined ? "" : `, since ${new Date(since).toLocaleString()} (${labels.since})`;
+    const to = until === undefined ? "" : ` until ${new Date(until).toLocaleString()} (${labels.until})`;
     const agents = [...new Set(files.flatMap(f => f.sightings.map(s => s.agent)))].join(", ");
     this.tooltip = `${plural(files.length, "file")} ${agents} read or wrote ${where}${from}${to}. Images, SVG, HTML and video, newest first.`;
     this.contextValue = BranchCompareContextValues.AGENT_MEDIA_GROUP;
@@ -47,10 +50,10 @@ export class AgentMediaMoreItem extends vscode.TreeItem {
   readonly kind = "agentMediaMore" as const;
   constructor(comparisonId: string, shown: number, remaining: number, pageSize: number) {
     super(`Show ${Math.min(pageSize, remaining)} more`, vscode.TreeItemCollapsibleState.None);
-    this.id = `branchCompare:agentMediaMore:${comparisonId}:${shown}`;
+    this.id = `agentMediaMore:${comparisonId}:${shown}`;
     this.description = `${remaining} left`;
     this.iconPath = new vscode.ThemeIcon("ellipsis");
-    this.command = { command: Commands.BRANCH_COMPARE_SHOW_MORE_AGENT_SCREENSHOTS, title: "Show More", arguments: [comparisonId] };
+    this.command = { command: Commands.SHOW_MORE_AGENT_SCREENSHOTS, title: "Show More", arguments: [comparisonId] };
     this.contextValue = BranchCompareContextValues.MESSAGE;
   }
 }
@@ -64,7 +67,7 @@ export class AgentMediaFileItem extends vscode.TreeItem {
     preview: AgentMediaPreview | undefined,
   ) {
     super(file.name, vscode.TreeItemCollapsibleState.None);
-    this.id = `branchCompare:agentMediaFile:${comparisonId}:${file.key}`;
+    this.id = `agentMediaFile:${comparisonId}:${file.key}`;
     const seen = file.labelTime ? ` ${formatRelativeDate(new Date(file.labelTime))}` : "";
     const verb = VERBS[file.labelAction];
     // A paste only ever shows its snapshot: marking it would say nothing.

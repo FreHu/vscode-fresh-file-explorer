@@ -69,7 +69,7 @@ Comprehensive comparison of branches, tags or arbitrary refs.
 
 ![auto-follow a worktree](docs/img/auto-follow-worktree.gif)
 
-**Agent screenshots** — each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout during the comparison's work, newest first, including images you pasted into a session. They come from Claude Code's session transcripts on your machine. A screenshot the agent looked at stays viewable after the file is overwritten or deleted.
+**Agent screenshots** — each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout during the comparison's work, newest first, including images you pasted into a session. They come from Claude Code's session transcripts on your machine. A screenshot the agent looked at stays viewable after the file is overwritten or deleted. Fresh Files shows the same row under each repo, over its time window.
 
 ![Agent screenshots row in a Branch Compare section](docs/img/agent-screenshots.png)
 

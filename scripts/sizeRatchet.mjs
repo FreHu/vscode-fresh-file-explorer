@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 
 /** file path (repo-relative, POSIX) -> max allowed line count */
 const CEILINGS = {
-  "src/fresh-files/freshFileProvider.ts": 1200,
+  "src/fresh-files/freshFileProvider.ts": 1194,
   "src/heatmap/blameHeatmapController.ts": 950,
 };
 

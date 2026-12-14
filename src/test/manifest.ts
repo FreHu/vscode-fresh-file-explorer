@@ -273,12 +273,13 @@ export function referencedViewItemContextValues(manifest: Manifest): string[] {
     }
     for (const m of when.matchAll(/viewItem\s*=~\s*\/([^/]+)\//g)) {
       const body = m[1];
-      // ^<prefix>(alt1|alt2|...)$ — prefix may be an escaped dotted string.
+      // ^<prefix>(alt1|alt2|...)$ — prefix and alternatives may be escaped dotted strings.
       const grouped = body.match(/^\^([^(]*)\(([^)]*)\)\$?$/);
       if (grouped) {
-        const prefix = grouped[1].replace(/\\(.)/g, "$1");
+        const unescape = (s: string) => s.replace(/\\(.)/g, "$1");
+        const prefix = unescape(grouped[1]);
         for (const alt of grouped[2].split("|")) {
-          values.add(prefix + alt);
+          values.add(prefix + unescape(alt));
         }
         continue;
       }

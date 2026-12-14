@@ -671,7 +671,7 @@
         "icon": "$(refresh)"
       },
       {
-        "command": "freshFileExplorer.branchCompare.showMoreAgentScreenshots",
+        "command": "freshFileExplorer.showMoreAgentScreenshots",
         "title": "Show More Agent Screenshots",
         "category": "Fresh File Explorer"
       },
@@ -1315,7 +1315,7 @@
         },
         {
           "command": "freshFileExplorer.copyContents",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|freshFileExplorer\\.agentMediaFile)$/",
           "group": "3_reveal@1.7"
         },
         {
@@ -1520,7 +1520,7 @@
         },
         {
           "command": "freshFileExplorer.compareSelected",
-          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile)$/",
+          "when": "view == freshFileExplorer && viewItem =~ /^(file|pendingFile|freshFileExplorer\\.agentMediaFile)$/",
           "group": "1_open@4"
         },
         {
@@ -1580,12 +1580,12 @@
         },
         {
           "command": "freshFileExplorer.copyContents",
-          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|agentMediaFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && viewItem =~ /^(freshFileExplorer\\.branchCompare\\.file|freshFileExplorer\\.agentMediaFile)$/",
           "group": "3_reveal@1.7"
         },
         {
           "command": "freshFileExplorer.compareSelected",
-          "when": "view == freshFileExplorer.branchCompare && listMultiSelection && viewItem =~ /^freshFileExplorer\\.branchCompare\\.(file|agentMediaFile)$/",
+          "when": "view == freshFileExplorer.branchCompare && listMultiSelection && viewItem =~ /^(freshFileExplorer\\.branchCompare\\.file|freshFileExplorer\\.agentMediaFile)$/",
           "group": "1_open@4"
         },
         {
@@ -1839,7 +1839,7 @@
           "when": "false"
         },
         {
-          "command": "freshFileExplorer.branchCompare.showMoreAgentScreenshots",
+          "command": "freshFileExplorer.showMoreAgentScreenshots",
           "when": "false"
         },
         {
@@ -2668,10 +2668,10 @@
           ],
           "description": "Icons on Branch Compare file rows. Also settable from the Branch Compare panel."
         },
-        "freshFileExplorer.branchCompare.agentScreenshots": {
+        "freshFileExplorer.agentScreenshots": {
           "type": "boolean",
           "default": true,
-          "description": "Show an \"Agent screenshots\" row in each Branch Compare section: images, SVG, HTML and video files Claude Code read or wrote in that checkout, found in its session transcripts (~/.claude/projects, or $CLAUDE_CONFIG_DIR/projects). Screenshots an agent looked at stay viewable after the file is overwritten or deleted."
+          "description": "Show an \"Agent screenshots\" row under each repo in Fresh Files (over the time window) and in each Branch Compare section (over the comparison's work): images, SVG, HTML and video files Claude Code read or wrote in that checkout, found in its session transcripts (~/.claude/projects, or $CLAUDE_CONFIG_DIR/projects). Screenshots an agent looked at stay viewable after the file is overwritten or deleted."
         }
       }
     }

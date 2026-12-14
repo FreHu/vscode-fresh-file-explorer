@@ -7,6 +7,7 @@ import { CommitHash } from "../types";
 import { TreeItemContextValues, createNoteId } from "./treeItemConstants";
 import { OutlineHeading } from "./outline/headingTree";
 import { normalizePath } from "../utils";
+import type { AgentMediaFileItem, AgentMediaGroupItem, AgentMediaMoreItem } from "../agent-sessions/agentMediaTreeItems";
 
 /**
  * Tree item representing a file or directory in the Fresh File Explorer
@@ -211,6 +212,19 @@ export class MessageTreeItem extends vscode.TreeItem {
   }
 }
 
+/** Builds the ahead / behind warning rows shown at the top of the tree; each opens Source Control. */
+export function syncWarningItems(warnings: readonly string[]): MessageTreeItem[] {
+  return warnings.map(w => {
+    const item = new MessageTreeItem(w, "warning", {
+      command: Commands.BRANCH_COMPARE_FOCUS_SOURCE_CONTROL,
+      title: "Open Source Control",
+    });
+    item.contextValue = TreeItemContextValues.SYNC_WARNING;
+    item.tooltip = `${w}\nClick to open Source Control`;
+    return item;
+  });
+}
+
 /**
  * Tree item for displaying pinned notes (optionally as todo items with completed state)
  */
@@ -356,7 +370,10 @@ export type FreshFilesTreeItem =
   | OutlineHeadingItem
   | SubmoduleEntryItem
   | UninitializedSubmodulesGroupItem
-  | UninitializedSubmoduleItem;
+  | UninitializedSubmoduleItem
+  | AgentMediaGroupItem
+  | AgentMediaFileItem
+  | AgentMediaMoreItem;
 
 /** Type guards for specific FreshFileItem contextValue variants */
 export function isAuthorGroup(el: FreshFilesTreeItem): el is FreshFileItem {

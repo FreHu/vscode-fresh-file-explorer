@@ -21,17 +21,18 @@ import {
   SortOrder,
 } from "../types";
 import { buildTimeWindows, isPendingChangesMode, showsHistoryLoading, TimeWindow } from "./timeWindowUtils";
-import { AbsolutePath, asAbsolutePath } from "../pathTypes";
+import { AbsolutePath, asAbsolutePath, NormalizedRepoPath } from "../pathTypes";
 import { log, showWarning } from "../extension/logger";
 import { resolveCommitTooltip } from "../utils/lazyCommitTooltip";
-import { FreshFileItem, MessageTreeItem as MessageTreeItem, FreshFilesTreeItem, UninitializedSubmodulesGroupItem, UninitializedSubmoduleItem, isAuthorGroup, isCommitHashGroup, commitHashOfGroup, isPendingGroup, isMoonPhaseGroup } from "./freshFileTreeItems";
+import { FreshFileItem, MessageTreeItem, FreshFilesTreeItem, UninitializedSubmodulesGroupItem, UninitializedSubmoduleItem, isAuthorGroup, isCommitHashGroup, commitHashOfGroup, isPendingGroup, isMoonPhaseGroup, syncWarningItems } from "./freshFileTreeItems";
+import { AgentMediaGroupItem } from "../agent-sessions/agentMediaTreeItems";
+import type { FreshFilesAgentMedia } from "./freshFilesAgentMedia";
 import { normalizePath } from "../utils";
 import { GroupingMode, DEFAULT_GROUPING_MODE } from "./groupingMode";
 import { type MoonPhase } from "./moonPhase";
 import { FilterManager } from "./freshFileFilterManager";
 import { GroupingViewBuilder } from "./groupingViewBuilder";
 import { DataCollector, RepoInfo } from "./dataCollector";
-import { NormalizedRepoPath } from "../pathTypes";
 import { ContextManager } from "../extension/contextManager";
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
 import { FilesExcludeFilter } from "./filesExcludeFilter";
@@ -42,7 +43,6 @@ import { GeneratedFilesStore } from "./generatedFilesStore";
 import { RepoDiscovery } from "./repoDiscovery";
 import { LoadOrchestrator } from "./loadOrchestrator";
 import { Commands } from "../commands/commandConstants";
-import { TreeItemContextValues } from "./treeItemConstants";
 import { RepoKind, repoKindOf } from "../git/repoKind";
 import { plural } from "../utils/plural";
 
@@ -90,6 +90,8 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
   private fileIndex = new FileIndex();
   currentTimeWindow: TimeWindow;
   timeWindows: TimeWindow[];
+  /** Builds the "Agent screenshots" rows; set once at activation, absent in tests. */
+  agentMedia: FreshFilesAgentMedia | undefined;
   workspaceFolders: WorkspaceFolderInfo[] = [];
   /** Per repo, so one failing repo doesn't hide the others. */
   private readonly historyErrors = new Map<NormalizedRepoPath, string>();
@@ -677,21 +679,10 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
         return [];
       }
 
-      // Collect results: sync warnings, then files or empty message
-      const results: FreshFilesTreeItem[] = [];
-
-      // Always show sync warnings at the top
-      if (this.syncWarnings.length > 0) {
-        results.push(...this.syncWarnings.map(w => {
-          const item = new MessageTreeItem(w, "warning", {
-            command: Commands.BRANCH_COMPARE_FOCUS_SOURCE_CONTROL,
-            title: "Open Source Control",
-          });
-          item.contextValue = TreeItemContextValues.SYNC_WARNING;
-          item.tooltip = `${w}\nClick to open Source Control`;
-          return item;
-        }));
-      }
+      // Sync warnings at the top, then agent screenshots outside every repo, then the repos.
+      const results: FreshFilesTreeItem[] = syncWarningItems(this.syncWarnings);
+      const outside = this.agentMedia?.workspaceGroup();
+      if (outside) { results.push(outside); }
 
       // Show root folder node only if there is a single workspace folder and a single repo
       const contextValue = this.workspaceFolders.length === 1 && this.workspaceFolders[0].gitRepos.length === 1
@@ -710,6 +701,8 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       }
       return children;
     }
+
+    if (element instanceof AgentMediaGroupItem) { return this.agentMedia?.children(element) ?? []; }
 
     if (element instanceof UninitializedSubmodulesGroupItem) {
       return this.discovery.uninitializedSubmodules.map(
@@ -781,6 +774,8 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       )) {
         children.unshift(new MessageTreeItem("Loading history…", "loading~spin"));
       }
+      const media = isRepoNode ? await this.agentMedia?.repoGroup(element.resourceUri.fsPath) : undefined;
+      if (media) { children.unshift(media); }
       const historyError = isRepoNode ? this.historyErrors.get(normalizedPath) : undefined;
       if (historyError !== undefined) {
         const item = new MessageTreeItem(historyError, "error");

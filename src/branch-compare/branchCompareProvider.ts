@@ -49,10 +49,13 @@ import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
 import * as path from "path";
-import { AgentMediaService } from "../agent-sessions/agentMediaService";
+import { AgentMediaHub } from "../agent-sessions/agentMediaHub";
 import { comparisonDiffRefs, DiffRefs, groupDiffRefs } from "./groupDiffRefs";
-import { AgentMediaGroupItem, WORKSPACE_MEDIA_ID } from "./agentMediaTreeItems";
-import { AgentMediaRows } from "./agentMediaRows";
+import { AgentMediaGroupItem } from "../agent-sessions/agentMediaTreeItems";
+import { AgentMediaRows } from "../agent-sessions/agentMediaRows";
+
+/** Names the top "outside repos" row of Branch Compare; comparison ids never take this form. */
+const BRANCH_COMPARE_WORKSPACE_MEDIA_ID = "workspace";
 
 /**
  * In-memory state for one rendered comparison. Mirrors the persisted shape
@@ -186,11 +189,20 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     private readonly baselineService: BaselineService,
     private readonly freshFileProvider: FreshFileProvider,
     private readonly savedComparisons: SavedComparisonsService,
-    agentMedia?: AgentMediaService,
+    agentMedia?: AgentMediaHub,
   ) {
     ContextManager.setBranchCompareOpenChangesMode(this.openChangesMode);
     if (agentMedia) {
-      this.agentMediaRows = new AgentMediaRows(agentMedia, () => [...this.comparisons.values()].filter(c => c.files !== undefined && !c.invalidRef), () => this.fireChange());
+      this.agentMediaRows = new AgentMediaRows(
+        agentMedia,
+        () => [...this.comparisons.values()].filter(c => c.files !== undefined && !c.invalidRef),
+        () => this.fireChange(),
+        BRANCH_COMPARE_WORKSPACE_MEDIA_ID,
+        {
+          span: { since: "this comparison's base commit", until: "this comparison's source commit" },
+          outside: { since: "the oldest comparison's base commit", until: "the newest comparison's source commit" },
+        },
+      );
       this.subscriptions.push(this.agentMediaRows);
     }
 
@@ -381,13 +393,13 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     const branch = cmp.source === HEAD_SOURCE ? section.currentBranch : cmp.sourceBranch;
     // Until it loads, the base (and so the time bound) is unknown.
     if (cmp.files === undefined) { return undefined; }
-    return this.agentMediaRows?.sectionGroup(cmp, branch, this.collapseEpochs.get(cmp.id));
+    return this.agentMediaRows?.spanGroup(cmp, branch, this.collapseEpochs.get(cmp.id));
   }
 
   private async renderAgentMediaFiles(group: AgentMediaGroupItem): Promise<BranchCompareTreeItem[]> {
     const rows = this.agentMediaRows;
     if (!rows) { return []; }
-    return group.comparisonId === WORKSPACE_MEDIA_ID || this.comparisons.has(group.comparisonId) ? rows.children(group) : [];
+    return group.comparisonId === rows.workspaceId || this.comparisons.has(group.comparisonId) ? rows.children(group) : [];
   }
 
   /** Re-fetch a single comparison's diff. `markStale` shows a loading state first. */

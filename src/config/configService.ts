@@ -312,8 +312,8 @@ export class ConfigService {
   }
 
   /** Whether Branch Compare sections list media Claude Code read or wrote in their checkout. */
-  static getBranchCompareAgentScreenshots(): boolean {
-    return ConfigService.cfg().get<boolean>(ConfigKeys.BRANCH_COMPARE_AGENT_SCREENSHOTS, true);
+  static getAgentScreenshots(): boolean {
+    return ConfigService.cfg().get<boolean>(ConfigKeys.AGENT_SCREENSHOTS, true);
   }
 
   /** Whether the multi-file "Open in External Diff Tool" (`git difftool --dir-diff`) action is enabled. */
