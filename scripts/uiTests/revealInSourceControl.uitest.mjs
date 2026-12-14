@@ -15,7 +15,7 @@ async function reveal(page, paneTitle, fileName) {
   await page.getByRole("menuitem", { name: "Reveal in Source Control View" }).click();
 }
 
-test("R1: an unchanged file says so and stays in the Explorer; a changed one opens Source Control", async () => {
+test("SC1: an unchanged file says so and stays in the Explorer; a changed one opens Source Control", async () => {
   await withVSCode("r1-reveal-in-scm", {
     settings: {
       "freshFileExplorer.defaultGroupingMode": "Flat List",

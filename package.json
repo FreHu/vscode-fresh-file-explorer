@@ -16,7 +16,7 @@
     "url": "https://github.com/FreHu/vscode-fresh-file-explorer/issues"
   },
   "qna": false,
-  "version": "1.18.0",
+  "version": "1.19.0",
   "icon": "icons/extension.png",
   "engines": {
     "vscode": "^1.105.1"
@@ -53,8 +53,12 @@
     "languages": [
       {
         "id": "fresh-commit-message",
-        "aliases": ["Commit Message (read-only)"],
-        "filenames": ["Commit message"]
+        "aliases": [
+          "Commit Message (read-only)"
+        ],
+        "filenames": [
+          "Commit message"
+        ]
       }
     ],
     "grammars": [

@@ -17,7 +17,7 @@ async function treeAndPanel(page) {
   return openComparisonsPanel(page);
 }
 
-test("S1: Show Branch Compare tree, with the tree already open, selects and focuses a comparison", async () => {
+test("BS1: Show Branch Compare tree, with the tree already open, selects and focuses a comparison", async () => {
   await withVSCode("s1-show-tree", {
     settings: { "freshFileExplorer.branchCompare.autoFollow": false },
   }, async page => {
@@ -32,7 +32,7 @@ test("S1: Show Branch Compare tree, with the tree already open, selects and focu
   });
 });
 
-test("A1: Add commit on the first commit adds <sha> vs <sha>^ and lists the files it added", async () => {
+test("BS2: Add commit on the first commit adds <sha> vs <sha>^ and lists the files it added", async () => {
   await withVSCode("a1-add-commit", {
     settings: { "freshFileExplorer.branchCompare.autoFollow": false },
   }, async page => {
