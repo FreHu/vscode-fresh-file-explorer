@@ -64,6 +64,11 @@ export class AgentMediaRows implements AgentMediaConsumer, vscode.Disposable {
     return this.hub.refresh();
   }
 
+  /** Tells whether agents read or wrote anything in this checkout, at any time on any branch. */
+  hasMedia(repoFullPath: string): boolean {
+    return this.hub.enabled && this.hub.media.filesFor(repoFullPath, undefined).length > 0;
+  }
+
   /** Builds the row for one span, or undefined when it would be empty. */
   spanGroup(span: MediaSpan, branch: string | undefined, collapseEpoch?: number): AgentMediaGroupItem | undefined {
     if (!this.hub.enabled) { return undefined; }

@@ -48,8 +48,9 @@ export class FreshFilesAgentMedia implements vscode.Disposable {
   /** Builds the row under one repo node, or undefined when it would be empty. */
   async repoGroup(repoFsPath: string): Promise<AgentMediaGroupItem | undefined> {
     const repo = normalizePath(repoFsPath) as NormalizedRepoPath;
-    const tw = this.source.currentTimeWindow;
-    if (tw.type === "pending") { await this.refreshHeadTime(repoFsPath); }
+    // Without any agent media in the checkout (no transcripts at all, for most), skip the git call for HEAD.
+    if (!this.rows.hasMedia(repoFsPath)) { return undefined; }
+    if (this.source.currentTimeWindow.type === "pending") { await this.refreshHeadTime(repoFsPath); }
     return this.rows.spanGroup(this.span(repoFsPath), this.source.getRepoBranch(repo));
   }
 
