@@ -248,7 +248,6 @@ export function getBranchCompareSettingsHtml(
       color: var(--vscode-descriptionForeground);
       font-size: 0.85em;
     }
-    .table-toolbar select { width: auto; min-width: 110px; }
     .dup-warning {
       display: none;
       align-items: center;
@@ -367,15 +366,12 @@ ${raw(webviewHead({ cspSource, nonce, styles, title: "Branch Compare", codiconCs
     </button>
     <span class="spacer"></span>
     <span class="toolbar-field">
-      <label for="fileIcons">File icons:</label>
-      <select id="fileIcons" title="Icons on Branch Compare file rows (all comparisons)">
-        <option value="fileType">File type</option>
-        <option value="changeType">Change type</option>
-      </select>
+      <label id="fileIconsLabel">File icons:</label>
+      <span id="fileIcons" aria-labelledby="fileIconsLabel"></span>
     </span>
     <span class="toolbar-field">
-      <label for="batchGrouping">Grouping for all:</label>
-      <select id="batchGrouping" title="Apply a grouping mode to every comparison at once"></select>
+      <label id="batchGroupingLabel">Grouping for all:</label>
+      <span id="batchGrouping" aria-labelledby="batchGroupingLabel"></span>
     </span>
     <button class="icon-btn" id="refreshBtn" title="Re-fetch branches (pick up refs created since the panel was opened)">
       <i class="codicon codicon-refresh"></i>

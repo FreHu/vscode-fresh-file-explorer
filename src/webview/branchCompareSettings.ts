@@ -9,7 +9,7 @@ import type {
 import { enableListDragDrop } from "./listDragDrop";
 import { GROUPING_MODE_OPTIONS } from "../fresh-files/groupingMode";
 import type { GroupingMode } from "../fresh-files/groupingMode";
-import type { DiffMode } from "../branch-compare/branchCompareConstants";
+import type { DiffMode, FileIconStyle } from "../branch-compare/branchCompareConstants";
 import { defaultComparisonLabel } from "../branch-compare/comparisonLabel";
 
 const vscode = acquireVsCodeApi();
@@ -46,36 +46,30 @@ const addCommitBtn = document.getElementById("addCommitBtn") as HTMLButtonElemen
 const refreshBtn = document.getElementById("refreshBtn") as HTMLButtonElement;
 const dupWarning = document.getElementById("dupWarning") as HTMLElement;
 const dupWarningText = document.getElementById("dupWarningText") as HTMLElement;
-const batchGrouping = document.getElementById("batchGrouping") as HTMLSelectElement;
-
-// Sentinel option value used when comparisons don't all share one grouping mode.
-const MIXED_GROUPING = "__mixed__";
-
-// Populate the batch select once: a "(mixed)" placeholder plus one option per
-// grouping mode. Labels are plain text — codicon `$(...)` markup doesn't render
-// inside <option>.
-batchGrouping.appendChild(new Option("(mixed)", MIXED_GROUPING));
-for (const opt of GROUPING_MODE_OPTIONS) {
-  batchGrouping.appendChild(new Option(opt.label, opt.mode));
-}
-batchGrouping.addEventListener("change", () => {
-  const mode = batchGrouping.value;
-  if (mode === MIXED_GROUPING) { return; }
-  send({ command: "setAllGroupingMode", mode: mode as GroupingMode });
-});
+const batchGrouping = document.getElementById("batchGrouping") as HTMLElement;
+const fileIcons = document.getElementById("fileIcons") as HTMLElement;
 
 document.getElementById("showTreeBtn")!.addEventListener("click", () => send({ command: "showTree" }));
 
-const fileIcons = document.getElementById("fileIcons") as HTMLSelectElement;
-fileIcons.addEventListener("change", () => {
-  send({ command: "setFileIcons", style: fileIcons.value === "changeType" ? "changeType" : "fileType" });
-});
+const FILE_ICON_OPTIONS = [
+  { value: "fileType", icon: "file-code", title: "File type: the icon theme's icon for each file" },
+  { value: "changeType", icon: "diff-modified", title: "Change type: added, modified, deleted or renamed" },
+] as const satisfies readonly IconToggleOption<FileIconStyle>[];
+
+/** Shows the file-icon style shared by every comparison's file rows. */
+function renderFileIcons(current: FileIconStyle): void {
+  fileIcons.replaceChildren(iconToggle(FILE_ICON_OPTIONS, current, style => send({ command: "setFileIcons", style })));
+}
 
 /**
  * Build a per-row grouping icon toggle.
  * `onChange` omitted renders a disabled toggle (draft rows).
  */
-function groupingToggle(current: GroupingMode | undefined, onChange?: (mode: GroupingMode) => void): HTMLElement {
+function groupingToggle(
+  current: GroupingMode | undefined,
+  onChange?: (mode: GroupingMode) => void,
+  disabledTitle?: string,
+): HTMLElement {
   return iconToggle(
     GROUPING_MODE_OPTIONS.map(o => ({
       value: o.mode,
@@ -85,6 +79,7 @@ function groupingToggle(current: GroupingMode | undefined, onChange?: (mode: Gro
     })),
     current,
     onChange,
+    disabledTitle,
   );
 }
 
@@ -136,11 +131,13 @@ function diffToggle(current: DiffMode, onChange?: (mode: DiffMode) => void): HTM
   return iconToggle(DIFF_MODE_OPTIONS, current, onChange);
 }
 
-/** Reflect the comparisons' shared grouping mode in the batch select, or "(mixed)". */
+/** Shows the grouping mode every comparison shares; none is lit when they differ. */
 function syncBatchGrouping(): void {
   const modes = new Set(comparisons.map(c => c.groupingMode));
-  batchGrouping.value = modes.size === 1 ? (comparisons[0]?.groupingMode ?? MIXED_GROUPING) : MIXED_GROUPING;
-  batchGrouping.disabled = comparisons.length === 0;
+  const shared = modes.size === 1 ? comparisons[0]?.groupingMode : undefined;
+  batchGrouping.replaceChildren(comparisons.length === 0
+    ? groupingToggle(undefined, undefined, "Add a comparison first")
+    : groupingToggle(shared, mode => send({ command: "setAllGroupingMode", mode })));
 }
 
 // ── Heatmap settings section ──────────────────────────────────────────────
@@ -214,7 +211,7 @@ window.addEventListener("message", (event: MessageEvent<BranchCompareSettingsToW
       repos = msg.repos;
       comparisons = msg.comparisons;
       autoFollow.checked = msg.autoFollow;
-      fileIcons.value = msg.fileIcons;
+      renderFileIcons(msg.fileIcons);
       render();
       updateBranchHint();
       break;
