@@ -29,13 +29,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Gate the release toolchain on new critical advisories. All current
-      # vulns are devDependencies (build host / CI only, no runtime egress);
-      # the residual highs are non-applicable transitive dev tooling with no
-      # clean forward fix (serialize-javascript via mocha; esbuild's dev-server
-      # advisory, and we only use esbuild as a CLI bundler). Gating at
-      # `critical` blocks a genuinely new critical from shipping unflagged
-      # without going perpetually red on the accepted dev-only set.
+      # Gates on critical advisories only. Every dependency is a devDependency
+      # (the bundle ships none), so a lower advisory in dev tooling waits for its
+      # upstream fix instead of blocking a release. package.json `overrides`
+      # pull fixed minimatch and glob majors into the test tooling, which still
+      # asks for vulnerable ones.
       - name: Audit dependencies
         run: npm audit --audit-level=critical
 
