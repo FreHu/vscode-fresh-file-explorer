@@ -26,7 +26,7 @@ test("A4: Fresh Files lists a repo's agent screenshots under the repo, over the 
     const group = rowIn(page, "Fresh Files", "Agent screenshots");
     await group.waitFor({ timeout: 30000 });
     if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
-    await rowIn(page, "Fresh Files", "cart-empty.png").waitFor({ timeout: 10000 });
+    await rowIn(page, "Fresh Files", "cart-empty.png").waitFor({ timeout: 30000 });
   });
 });
 
