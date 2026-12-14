@@ -23,6 +23,12 @@ export interface AgentMediaFile {
   labelAction: "read" | "write" | "paste";
 }
 
+/** Bounds (ms, inclusive) on when a sighting happened; an undefined end is open. */
+export interface MediaTimeWindow {
+  since?: number;
+  until?: number;
+}
+
 /**
  * Media for one checkout on one branch, one entry per file, newest first.
  *
@@ -35,22 +41,25 @@ export interface AgentMediaFile {
  * shell command only counts if the file was modified around that command (else it was merely
  * named: `ls`, an input). A file that is gone and has no snapshot has nothing to show and is left out.
  *
- * `since` (ms) drops sightings from before it: a comparison's base commit, so the list covers the
- * work the comparison covers. Undefined keeps every sighting.
+ * `window` (ms) drops sightings outside it, so the list covers the work the comparison covers:
+ * `since` is its base commit, `until` its source commit when that is fixed (a SHA or tag, not a
+ * branch). An undefined end leaves that side open.
  */
 export function agentMediaForCheckout(
   items: readonly RepoMediaItem[],
   root: string,
   branch: string | undefined,
   mtimeOf: (path: string) => number | undefined,
-  since?: number,
+  window: MediaTimeWindow = {},
 ): AgentMediaFile[] {
+  const { since, until } = window;
   const rootKey = comparablePath(root);
   const byPath = new Map<string, RepoMediaItem[]>();
   for (const item of items) {
     const { path } = item.event;
     if (comparablePath(item.root) !== rootKey || (!path && !item.event.image)) { continue; }
     if (since !== undefined && time(item) < since) { continue; }
+    if (until !== undefined && time(item) > until) { continue; }
     const { cwd, gitBranch } = item.event;
     if (branch && gitBranch && cwd && isSameOrInside(cwd, root) && gitBranch !== branch) { continue; }
     if (!isPlausibleCommandOutput(item.event, path ? mtimeOf(path) : undefined)) { continue; }

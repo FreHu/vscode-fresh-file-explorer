@@ -23,7 +23,8 @@ Saved branch-to-branch comparisons, each a live section in the Branch Compare tr
 An agent that takes screenshots while it works rarely commits them, and they are usually what you want to see first. Each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout, in an **Agent screenshots** row, newest first. The icon is the image itself; click to open it.
 
 - A section shows the screenshots from its comparison's work: those since its base commit. For `last 10 commits` that's the oldest of the ten's parent, for `vs main` the merge-base (or `main` itself in full mode). Two comparisons of one repo can list different files.
-- Screenshots in your workspace folders but outside every compared repo, such as a `.scratch` folder next to the repos, show in **Agent screenshots outside repos** at the top. It covers the time since the oldest comparison's base.
+- When the source is a fixed commit (a SHA or tag, such as a row from **+ Add commit**), the list also ends at that commit's time. A branch or `HEAD` source runs to now.
+- Screenshots in your workspace folders but outside every compared repo, such as a `.scratch` folder next to the repos, show in **Agent screenshots outside repos** at the top. It covers the time from the oldest comparison's base to the newest one's end.
 - They come from Claude Code's session transcripts (`~/.claude/projects`, or `$CLAUDE_CONFIG_DIR/projects`). Nothing is uploaded or sent anywhere.
 - New screenshots appear while a session runs, within a couple of seconds of the agent writing or reading them. A file you delete outside a session disappears on the next Branch Compare refresh.
 - Images you pasted into a session show too, as **pasted image N** (the number Claude Code gave the paste). They have no file, so they go under the checkout the session was working in.

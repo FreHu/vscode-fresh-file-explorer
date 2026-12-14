@@ -1,7 +1,7 @@
 import { log } from "../extension/logger";
 import { ConfigService } from "../config/configService";
 import { execGitWithArgs, execGitWithArgsBuffer, gitProbeSucceeds } from "./gitOperations";
-import { parseAncestorRef } from "./refSyntax";
+import { branchOfFullRef, parseAncestorRef } from "./refSyntax";
 import { DiffStatus, toDiffStatus } from "./diffStatus";
 
 /**
@@ -128,6 +128,29 @@ export async function getCommitParent(repoFullPath: string, commitHash: string):
     // Root commit has no parent - rev-parse will fail
     return undefined;
   }
+}
+
+/** What a comparison's source ref is: a branch, which can still move, or a fixed commit, which ends the work it covers. */
+export type SourceRefKind = { branch: string } | { fixedAt: number | undefined };
+
+/** Tells a branch (local or remote-tracking, by its branch name) from a fixed commit: a tag, a SHA, `X~2`. */
+export async function describeSourceRef(repoFullPath: string, ref: string): Promise<SourceRefKind> {
+  let fullName = "";
+  // Without `--verify`, rev-parse echoes `--end-of-options` back instead of honouring it,
+  // so a ref that would read as a flag is skipped here: git rejects it as a ref anyway.
+  if (!ref.startsWith("-")) {
+    try {
+      fullName = await execGitWithArgs(
+        ["rev-parse", "--symbolic-full-name", ref],
+        repoFullPath,
+        { timeout: ConfigService.getGitTimeoutMs() },
+      );
+    } catch {
+      // Not a ref at all: the diff itself reports that.
+    }
+  }
+  const branch = branchOfFullRef(fullName);
+  return branch !== undefined ? { branch } : { fixedAt: await getCommitTime(repoFullPath, ref) };
 }
 
 /** Reads a commit's committer time in ms, or undefined when `ref` isn't a commit (e.g. the empty tree). */

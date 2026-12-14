@@ -1,7 +1,7 @@
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
-import { agentMediaForCheckout, AgentMediaFile } from "./agentMediaEntries";
+import { agentMediaForCheckout, AgentMediaFile, MediaTimeWindow } from "./agentMediaEntries";
 import { claudeCodeSource } from "./claudeCodeSource";
 import { IncrementalTranscripts, readEmbeddedImage } from "./transcriptReader";
 import { RepoMediaItem, scanRepoMedia } from "./transcriptScanner";
@@ -101,9 +101,9 @@ export class AgentMediaService {
     }));
   }
 
-  /** Lists the media in one checkout (see `agentMediaForCheckout` for `branch` and `since`). */
-  filesFor(root: string, branch: string | undefined, since?: number): AgentMediaFile[] {
-    return agentMediaForCheckout(this.items, root, branch, (p) => this.mtimes.get(p), since);
+  /** Lists the media in one checkout (see `agentMediaForCheckout` for `branch` and `window`). */
+  filesFor(root: string, branch: string | undefined, window?: MediaTimeWindow): AgentMediaFile[] {
+    return agentMediaForCheckout(this.items, root, branch, (p) => this.mtimes.get(p), window);
   }
 
   async preview(file: AgentMediaFile): Promise<AgentMediaPreview | undefined> {

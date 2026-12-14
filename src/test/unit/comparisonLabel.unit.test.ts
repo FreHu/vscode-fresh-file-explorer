@@ -1,6 +1,6 @@
 import * as assert from "assert";
 import { defaultComparisonLabel, emptyComparisonMessage, shortHistoryWarning } from "../../branch-compare/comparisonLabel";
-import { isSingleCommitComparison, parseAncestorRef, parseHeadOffset } from "../../git/refSyntax";
+import { branchOfFullRef, isSingleCommitComparison, parseAncestorRef, parseHeadOffset } from "../../git/refSyntax";
 
 suite("comparisonLabel", () => {
   test("parseHeadOffset reads HEAD~N and bare HEAD~", () => {
@@ -25,6 +25,14 @@ suite("comparisonLabel", () => {
   test("parseAncestorRef ignores refs that aren't an N-th first-parent ancestor", () => {
     for (const ref of ["HEAD", "main", "abc^2", "~3", "^", ""]) {
       assert.strictEqual(parseAncestorRef(ref), undefined, ref);
+    }
+  });
+
+  test("branchOfFullRef names local and remote-tracking branches, nothing else", () => {
+    assert.strictEqual(branchOfFullRef("refs/heads/feature/x\n"), "feature/x");
+    assert.strictEqual(branchOfFullRef("refs/remotes/origin/feature/x"), "feature/x");
+    for (const name of ["refs/tags/v1.0.0", "refs/remotes/origin/HEAD", "", "\n"]) {
+      assert.strictEqual(branchOfFullRef(name), undefined, JSON.stringify(name));
     }
   });
 

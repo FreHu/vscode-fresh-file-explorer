@@ -18,6 +18,7 @@
 
 #### Branch Compare
 
+- Agent screenshots under a comparison whose source is a fixed commit (a SHA or tag) stop at that commit's time, instead of running to now. Such a source is no longer used as a branch name, which dropped the screenshots of sessions inside the checkout. A remote branch source (`origin/x`) now matches sessions on `x`.
 - **Show Branch Compare tree** in the settings panel now visibly does something when the tree is already open: it moves focus into the tree and selects the first comparison, or keeps your current selection.
 - Grouped by commit hash, a file opens the change its commit made (that commit against its parent) instead of the whole comparison. Files in the Pending group open your uncommitted change against HEAD. Open Beside, the external diff tool, Open at Baseline and Restore follow the same refs.
 

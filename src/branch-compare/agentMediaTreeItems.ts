@@ -24,7 +24,7 @@ export class AgentMediaGroupItem extends vscode.TreeItem {
   constructor(
     public readonly comparisonId: string,
     public readonly files: AgentMediaFile[],
-    { since, outsideRepos = false, collapseEpoch = 0 }: { since?: number; outsideRepos?: boolean; collapseEpoch?: number } = {},
+    { since, until, outsideRepos = false, collapseEpoch = 0 }: { since?: number; until?: number; outsideRepos?: boolean; collapseEpoch?: number } = {},
   ) {
     super(outsideRepos ? "Agent screenshots outside repos" : "Agent screenshots", vscode.TreeItemCollapsibleState.Collapsed);
     this.id = `branchCompare:agentMedia:${comparisonId}${collapseEpochSuffix(collapseEpoch)}`;
@@ -34,8 +34,11 @@ export class AgentMediaGroupItem extends vscode.TreeItem {
     const from = since === undefined
       ? ""
       : `, since ${new Date(since).toLocaleString()} (${outsideRepos ? "the oldest comparison's base commit" : "this comparison's base commit"})`;
+    const to = until === undefined
+      ? ""
+      : ` until ${new Date(until).toLocaleString()} (${outsideRepos ? "the newest comparison's source commit" : "this comparison's source commit"})`;
     const agents = [...new Set(files.flatMap(f => f.sightings.map(s => s.agent)))].join(", ");
-    this.tooltip = `${plural(files.length, "file")} ${agents} read or wrote ${where}${from}. Images, SVG, HTML and video, newest first.`;
+    this.tooltip = `${plural(files.length, "file")} ${agents} read or wrote ${where}${from}${to}. Images, SVG, HTML and video, newest first.`;
     this.contextValue = BranchCompareContextValues.AGENT_MEDIA_GROUP;
   }
 }

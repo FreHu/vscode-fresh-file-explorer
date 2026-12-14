@@ -86,8 +86,17 @@ suite("agent media — per checkout", () => {
       item("D:\\lab\\repo\\both.png", 1),
       item("D:\\lab\\repo\\both.png", 4),
       item("D:\\lab\\repo\\new.png", 5),
-    ], ROOT, "feature", present, at(3));
+    ], ROOT, "feature", present, { since: at(3) });
     assert.deepStrictEqual(files.map(f => [f.path, f.sightings.length]), [["D:\\lab\\repo\\new.png", 1], ["D:\\lab\\repo\\both.png", 1]]);
+  });
+
+  test("until drops sightings after it: a fixed commit's work ends at its commit time", () => {
+    const files = agentMediaForCheckout([
+      item("D:\\lab\\repo\\before.png", 1),
+      item("D:\\lab\\repo\\during.png", 3),
+      item("D:\\lab\\repo\\after.png", 5),
+    ], ROOT, undefined, present, { since: at(2), until: at(4) });
+    assert.deepStrictEqual(files.map(f => f.path), ["D:\\lab\\repo\\during.png"]);
   });
 
   test("a session that recorded no branch is kept", () => {

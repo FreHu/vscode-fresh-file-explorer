@@ -16,6 +16,8 @@ export interface MediaComparison {
   repoFullPath: string;
   /** The comparison's base commit time (ms); undefined when the base isn't a commit. */
   baseTime: number | undefined;
+  /** The source commit's time (ms) when the source is fixed (a SHA or tag); undefined for HEAD or a branch, which can still move. */
+  sourceTime: number | undefined;
 }
 
 /**
@@ -68,18 +70,20 @@ export class AgentMediaRows implements vscode.Disposable {
   /** Builds the row under one comparison section, or undefined when it would be empty. */
   sectionGroup(cmp: MediaComparison, branch: string | undefined, collapseEpoch?: number): AgentMediaGroupItem | undefined {
     if (!this.enabled) { return undefined; }
-    const files = this.media.filesFor(cmp.repoFullPath, branch, cmp.baseTime);
-    return files.length ? new AgentMediaGroupItem(cmp.id, files, { since: cmp.baseTime, collapseEpoch }) : undefined;
+    const window = { since: cmp.baseTime, until: cmp.sourceTime };
+    const files = this.media.filesFor(cmp.repoFullPath, branch, window);
+    return files.length ? new AgentMediaGroupItem(cmp.id, files, { ...window, collapseEpoch }) : undefined;
   }
 
-  /** Builds the top row for files outside every compared checkout, from the oldest base on screen on. */
+  /** Builds the top row for files outside every compared checkout, over the time every comparison on screen covers. */
   workspaceGroup(): AgentMediaGroupItem | undefined {
     if (!this.enabled || this.workspaceRoots.length === 0) { return undefined; }
-    const since = oldestBase([...this.comparisons()]);
+    const comparisons = [...this.comparisons()];
+    const window = { since: oldestBase(comparisons), until: newestEnd(comparisons) };
     const files = this.workspaceRoots
-      .flatMap(root => this.media.filesFor(root, undefined, since))
+      .flatMap(root => this.media.filesFor(root, undefined, window))
       .sort((a, b) => seenAt(b) - seenAt(a));
-    return files.length ? new AgentMediaGroupItem(WORKSPACE_MEDIA_ID, files, { since, outsideRepos: true }) : undefined;
+    return files.length ? new AgentMediaGroupItem(WORKSPACE_MEDIA_ID, files, { ...window, outsideRepos: true }) : undefined;
   }
 
   /** Newest first, a page at a time: each row resolves a preview, which can mean copying a snapshot out of a transcript. */
@@ -109,6 +113,12 @@ export class AgentMediaRows implements vscode.Disposable {
 function oldestBase(comparisons: readonly MediaComparison[]): number | undefined {
   if (comparisons.length === 0 || comparisons.some(c => c.baseTime === undefined)) { return undefined; }
   return Math.min(...comparisons.map(c => c.baseTime!));
+}
+
+/** Picks the latest end among comparisons; undefined (no bound) when any runs to now. */
+function newestEnd(comparisons: readonly MediaComparison[]): number | undefined {
+  if (comparisons.length === 0 || comparisons.some(c => c.sourceTime === undefined)) { return undefined; }
+  return Math.max(...comparisons.map(c => c.sourceTime!));
 }
 
 function seenAt(file: AgentMediaFile): number {

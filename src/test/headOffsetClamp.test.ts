@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 
-import { clampAncestorRef, getMergeBase } from "../git/gitCommitQueries";
+import { clampAncestorRef, describeSourceRef, getMergeBase } from "../git/gitCommitQueries";
 import { fetchCommittedDiff } from "../branch-compare/branchCompareData";
 import { createTempRepo, TempGitRepo } from "./helpers/tempGitRepo";
 
@@ -42,6 +42,17 @@ suite("HEAD~N past the root commit", () => {
     const base = await getMergeBase(tmpDir, root, `${root}^`);
     const files = (await fetchCommittedDiff(tmpDir, base, root)).map(f => `${f.status} ${f.pathInRepo}`);
     assert.deepStrictEqual(files, ["A f1.txt"]);
+  });
+
+  test("describeSourceRef: a branch by name, a SHA, tag or X~N as a fixed commit with its time", async () => {
+    repo.git("branch", "feat");
+    repo.git("tag", "v1", "HEAD~1");
+    assert.deepStrictEqual(await describeSourceRef(tmpDir, "feat"), { branch: "feat" });
+    const time = Number(repo.git("log", "-1", "--format=%ct", "HEAD~1").trim()) * 1000;
+    const sha = repo.git("rev-parse", "HEAD~1").trim();
+    for (const ref of [sha, sha.slice(0, 7), "v1", "HEAD~1"]) {
+      assert.deepStrictEqual(await describeSourceRef(tmpDir, ref), { fixedAt: time }, ref);
+    }
   });
 
   test("merge-base and diff against a clamped ref cover every commit", async () => {

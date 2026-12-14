@@ -44,7 +44,7 @@ import { GroupingMode } from "../fresh-files/groupingMode";
 import { DiffMode } from "./branchCompareConstants";
 import { defaultComparisonLabel, displayRef, emptyComparisonMessage } from "./comparisonLabel";
 import { isSingleCommitComparison } from "../git/refSyntax";
-import { clampAncestorRef, getCommitTime } from "../git/gitCommitQueries";
+import { clampAncestorRef, describeSourceRef, getCommitTime } from "../git/gitCommitQueries";
 import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
@@ -94,6 +94,10 @@ interface ResolvedComparison {
   availableCommits?: number;
   /** Committer time (ms) of the base the diff runs against; undefined while loading, or when the base is the empty tree. */
   baseTime: number | undefined;
+  /** Commit time (ms) of a fixed source (a SHA or tag), which ends the work the comparison covers; undefined for HEAD or a branch. */
+  sourceTime: number | undefined;
+  /** Branch name of a branch source (`origin/x` gives `x`); undefined for HEAD, whose branch comes from the repo, or a fixed commit. */
+  sourceBranch: string | undefined;
   /** Per-comparison grouping mode, resolved from the saved record (default applied). */
   groupingMode: GroupingMode;
   /** Per-comparison diff mode — `merge` (vs merge-base) or `full` (vs target ref). */
@@ -373,7 +377,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   }
 
   private agentMediaGroup(cmp: ResolvedComparison, section: RepoSectionItem): AgentMediaGroupItem | undefined {
-    const branch = cmp.source === HEAD_SOURCE ? section.currentBranch : cmp.source;
+    // A fixed source has no branch: its window is the time between base and source commit instead.
+    const branch = cmp.source === HEAD_SOURCE ? section.currentBranch : cmp.sourceBranch;
     // Until it loads, the base (and so the time bound) is unknown.
     if (cmp.files === undefined) { return undefined; }
     return this.agentMediaRows?.sectionGroup(cmp, branch, this.collapseEpochs.get(cmp.id));
@@ -427,7 +432,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       const includeWorkingTree = sourceRef === HEAD_SOURCE;
       const wantsCommitInfo = this.needsCommitInfo(cmp.groupingMode);
 
-      const [committed, workingTree, workingTreeNumstat, commitInfo, mergeCone, baseTime] = await Promise.all([
+      const [committed, workingTree, workingTreeNumstat, commitInfo, mergeCone, baseTime, sourceKind] = await Promise.all([
         fetchCommittedDiff(cmp.repoFullPath, base, sourceRef),
         includeWorkingTree
           ? fetchWorkingTreeStatus(cmp.repoFullPath)
@@ -448,6 +453,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
         fetchMergeConeStats(cmp.repoFullPath, base, sourceRef),
         // Bounds the agent screenshots row to the work this comparison covers.
         getCommitTime(cmp.repoFullPath, base),
+        // A fixed source also ends that time span; a branch source filters by its name.
+        includeWorkingTree ? Promise.resolve(undefined) : describeSourceRef(cmp.repoFullPath, sourceRef),
       ]);
       if (this.loadingTokens.get(id) !== myToken) return;
 
@@ -471,6 +478,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       // A root commit's own change also diffs against the empty tree, but that is the whole request, not a shortfall.
       cmp.availableCommits = isSingleCommitComparison(cmp.source, cmp.target) ? undefined : clamped.availableCommits;
       cmp.baseTime = baseTime;
+      cmp.sourceTime = sourceKind && "fixedAt" in sourceKind ? sourceKind.fixedAt : undefined;
+      cmp.sourceBranch = sourceKind && "branch" in sourceKind ? sourceKind.branch : undefined;
       cmp.hasCommitInfo = wantsCommitInfo;
       // Drop review marks for files no longer in the diff, and (HEAD-source
       // only) for files edited again since being marked reviewed.
@@ -486,6 +495,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       cmp.targetOnlyCommits = undefined;
       cmp.availableCommits = undefined;
       cmp.baseTime = undefined;
+      cmp.sourceTime = undefined;
+      cmp.sourceBranch = undefined;
       cmp.hasCommitInfo = false;
       log(`branchCompare: failed to load comparison ${id} (${cmp.source}..${cmp.target} in ${cmp.repoFullPath}) — ${err}`, "warn");
     }
@@ -828,6 +839,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
           diffMode: sc.diffMode,
           hasCommitInfo: false,
           baseTime: undefined,
+          sourceTime: undefined,
+          sourceBranch: undefined,
           auto: sc.auto ?? false,
           hideReviewed: sc.hideReviewed ?? false,
         });
