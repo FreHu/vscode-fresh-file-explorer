@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pane, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, runMenuItem, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
 const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
@@ -36,9 +36,7 @@ test("C1: grouped by commit, a file opens its commit's diff against the commit's
 
     await section.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Group By" }).click();
-    // A mouse click inside the submenu doesn't register here; hovering focuses the entry, Enter runs it.
-    await page.getByRole("menuitem", { name: "Commit Hash" }).hover();
-    await page.keyboard.press("Enter");
+    await runMenuItem(page, "Commit Hash");
     await rowIn(page, "Branch Compare", "Second README change").waitFor({ timeout: 20000 });
 
     await rowIn(page, "Branch Compare", "README.md").click();

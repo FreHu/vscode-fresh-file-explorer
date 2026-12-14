@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pane, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
@@ -12,7 +12,7 @@ async function reveal(page, paneTitle, fileName) {
   const row = rowIn(page, paneTitle, fileName);
   await row.waitFor({ timeout: 20000 });
   await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Reveal in Source Control View" }).click();
+  await runMenuItem(page, "Reveal in Source Control View");
 }
 
 test("SC1: an unchanged file says so and stays in the Explorer; a changed one opens Source Control", async () => {

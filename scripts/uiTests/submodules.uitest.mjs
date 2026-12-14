@@ -64,6 +64,8 @@ test("S2: a submodule that isn't checked out is listed, never scanned", async ()
     await group.waitFor({ timeout: 20000 });
     if ((await group.getAttribute("aria-expanded")) !== "true") { await group.click(); }
     await rowIn(page, "not checked out").waitFor();
+    // The group can render before the parent repo's files have loaded.
+    await rowIn(page, "search.ts").waitFor({ timeout: 20000 });
 
     const rows = await treeRows(page, "Fresh Files");
     assert.ok(!rows.some(r => r.level === 1 && r.label === "vendor/analytics"), "no repo node for it");

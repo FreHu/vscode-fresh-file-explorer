@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pane, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { png, writeTranscript } from "../demo/scenes/agentScreenshots.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
@@ -93,8 +93,7 @@ test("A3: two selected agent screenshots open side by side with Compare Selected
     await after.click();
     await empty.click({ modifiers: ["Control"] });
     await empty.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Compare Selected" }).hover();
-    await page.keyboard.press("Enter");
+    await runMenuItem(page, "Compare Selected");
     await page.locator(".tabs-container .tab.active", { hasText: "↔" }).waitFor({ timeout: 10000 });
   });
 });

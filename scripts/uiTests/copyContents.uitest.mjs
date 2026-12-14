@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { png } from "../demo/scenes/agentScreenshots.mjs";
-import { pane, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
@@ -50,7 +50,7 @@ test("CC2: Copy Contents on a text file puts its text on the clipboard", async (
     const row = rowIn(page, "Fresh Files", "notes.md");
     await row.waitFor({ timeout: 20000 });
     await row.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Copy Contents" }).click();
+    await runMenuItem(page, "Copy Contents");
     await page.waitForTimeout(500);
 
     // Paste into a new untitled editor and read it back.

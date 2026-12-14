@@ -55,6 +55,15 @@ export async function runInTerminal(page, command) {
   await page.keyboard.press("Enter");
 }
 
+/**
+ * Runs the entry `name` of the open context menu. A mouse click on a menu entry doesn't register
+ * on Linux (xvfb, CI); hovering focuses the entry and Enter runs it, on every platform.
+ */
+export async function runMenuItem(page, name) {
+  await page.getByRole("menuitem", { name }).hover();
+  await page.keyboard.press("Enter");
+}
+
 /** Clicks the row of the open quick pick whose label is exactly `label` (descriptions can mention other labels). */
 export async function pickQuickInput(page, label) {
   await page.locator(".quick-input-widget .monaco-list-row", { has: page.getByText(label, { exact: true }) }).first().click();
