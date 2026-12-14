@@ -37,6 +37,7 @@ An agent that takes screenshots while it works rarely commits them, and they are
 - **Branches and tags** — `main`, `origin/release-q4`, `v1.2.0`. Autocomplete lists what's available.
 - **`HEAD` as source** — tracks your current branch. Only HEAD-source comparisons include working-tree changes; uncommitted files appear with a `•` marker.
 - **`HEAD~N` as target** — a quick "what did I change in my last N commits" view. It also works if your repo doesn't have N commits yet.
+- **One commit** — **+ Add commit** opens a picker over your branch's history. Search by message, author or SHA, or paste any SHA. It adds a row with the commit as source and its parent (`<sha>^`) as target, so the tree shows that commit's own change. Typing `<sha>` and `<sha>^` by hand does the same; for the first commit, the parent side is an empty tree.
 - **Any git-resolvable ref** — commit SHAs, `origin/main^`, etc. The green check next to the input confirms the ref resolves.
 
 ## Multiple comparisons

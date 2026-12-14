@@ -1,6 +1,6 @@
 import * as assert from "assert";
-import { defaultComparisonLabel, emptyComparisonMessage } from "../../branch-compare/comparisonLabel";
-import { parseHeadOffset } from "../../git/refSyntax";
+import { defaultComparisonLabel, emptyComparisonMessage, shortHistoryWarning } from "../../branch-compare/comparisonLabel";
+import { isSingleCommitComparison, parseAncestorRef, parseHeadOffset } from "../../git/refSyntax";
 
 suite("comparisonLabel", () => {
   test("parseHeadOffset reads HEAD~N and bare HEAD~", () => {
@@ -13,6 +13,36 @@ suite("comparisonLabel", () => {
     for (const ref of ["HEAD", "main", "HEAD^", "HEAD~2^", "origin/HEAD~2", "head~2", ""]) {
       assert.strictEqual(parseHeadOffset(ref), undefined, ref);
     }
+  });
+
+  test("parseAncestorRef reads X~N, X~ and X^ for any base", () => {
+    assert.deepStrictEqual(parseAncestorRef("HEAD~10"), { base: "HEAD", offset: 10 });
+    assert.deepStrictEqual(parseAncestorRef("4a5b452^"), { base: "4a5b452", offset: 1 });
+    assert.deepStrictEqual(parseAncestorRef("origin/main~"), { base: "origin/main", offset: 1 });
+    assert.deepStrictEqual(parseAncestorRef("HEAD~2^"), { base: "HEAD~2", offset: 1 });
+  });
+
+  test("parseAncestorRef ignores refs that aren't an N-th first-parent ancestor", () => {
+    for (const ref of ["HEAD", "main", "abc^2", "~3", "^", ""]) {
+      assert.strictEqual(parseAncestorRef(ref), undefined, ref);
+    }
+  });
+
+  test("a commit against its first parent is a single-commit comparison", () => {
+    assert.ok(isSingleCommitComparison("4a5b452", "4a5b452^"));
+    assert.ok(isSingleCommitComparison("4a5b452", "4a5b452~1"));
+    assert.ok(!isSingleCommitComparison("4a5b452", "4a5b452~2"));
+    assert.ok(!isSingleCommitComparison("main", "4a5b452^"));
+  });
+
+  test("a single commit is named after the commit", () => {
+    assert.strictEqual(defaultComparisonLabel("repo", "4a5b452", "4a5b452^"), "repo · commit 4a5b452");
+  });
+
+  test("shortHistoryWarning: HEAD keeps 'so far', a first commit says what it shows", () => {
+    assert.strictEqual(shortHistoryWarning("HEAD~10", 3), "Only 3 commits so far — the comparison shows all of them");
+    assert.strictEqual(shortHistoryWarning("abc^", 1), "abc is the first commit — the comparison shows everything it added");
+    assert.strictEqual(shortHistoryWarning("abc~5", 2), "abc has only 2 commits of history — the comparison shows all of them");
   });
 
   test("HEAD vs HEAD~N is named after the commit count", () => {

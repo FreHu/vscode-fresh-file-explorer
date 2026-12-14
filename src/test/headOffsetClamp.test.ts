@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 
-import { clampHeadOffsetRef, getMergeBase } from "../git/gitCommitQueries";
+import { clampAncestorRef, getMergeBase } from "../git/gitCommitQueries";
 import { fetchCommittedDiff } from "../branch-compare/branchCompareData";
 import { createTempRepo, TempGitRepo } from "./helpers/tempGitRepo";
 
@@ -27,13 +27,21 @@ suite("HEAD~N past the root commit", () => {
   suiteTeardown(() => repo.dispose());
 
   test("HEAD~N beyond the root clamps to the empty tree", async () => {
-    assert.deepStrictEqual(await clampHeadOffsetRef(tmpDir, "HEAD~10"), { ref: EMPTY_TREE_SHA1, availableCommits: 3 });
-    assert.deepStrictEqual(await clampHeadOffsetRef(tmpDir, "HEAD~3"), { ref: EMPTY_TREE_SHA1, availableCommits: 3 });
+    assert.deepStrictEqual(await clampAncestorRef(tmpDir, "HEAD~10"), { ref: EMPTY_TREE_SHA1, availableCommits: 3 });
+    assert.deepStrictEqual(await clampAncestorRef(tmpDir, "HEAD~3"), { ref: EMPTY_TREE_SHA1, availableCommits: 3 });
   });
 
   test("a HEAD~N that resolves, and other refs, are left alone", async () => {
-    assert.deepStrictEqual(await clampHeadOffsetRef(tmpDir, "HEAD~2"), { ref: "HEAD~2" });
-    assert.deepStrictEqual(await clampHeadOffsetRef(tmpDir, "no-such-branch"), { ref: "no-such-branch" });
+    assert.deepStrictEqual(await clampAncestorRef(tmpDir, "HEAD~2"), { ref: "HEAD~2" });
+    assert.deepStrictEqual(await clampAncestorRef(tmpDir, "no-such-branch"), { ref: "no-such-branch" });
+  });
+
+  test("the root commit's parent clamps to the empty tree, so its own change shows", async () => {
+    const root = repo.git("rev-list", "--max-parents=0", "HEAD").trim();
+    assert.deepStrictEqual(await clampAncestorRef(tmpDir, `${root}^`), { ref: EMPTY_TREE_SHA1, availableCommits: 1 });
+    const base = await getMergeBase(tmpDir, root, `${root}^`);
+    const files = (await fetchCommittedDiff(tmpDir, base, root)).map(f => `${f.status} ${f.pathInRepo}`);
+    assert.deepStrictEqual(files, ["A f1.txt"]);
   });
 
   test("merge-base and diff against a clamped ref cover every commit", async () => {

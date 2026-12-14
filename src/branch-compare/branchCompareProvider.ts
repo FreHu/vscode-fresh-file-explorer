@@ -43,7 +43,8 @@ import { listWorkspaceRepos } from "../utils/pathUtils";
 import { GroupingMode } from "../fresh-files/groupingMode";
 import { DiffMode } from "./branchCompareConstants";
 import { defaultComparisonLabel, displayRef, emptyComparisonMessage } from "./comparisonLabel";
-import { clampHeadOffsetRef, getCommitTime } from "../git/gitCommitQueries";
+import { isSingleCommitComparison } from "../git/refSyntax";
+import { clampAncestorRef, getCommitTime } from "../git/gitCommitQueries";
 import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
@@ -89,7 +90,7 @@ interface ResolvedComparison {
   mergeCone: { total: number; firstParent: number } | undefined;
   /** Commits on target but not source; fetched only when the diff is empty, for its message. */
   targetOnlyCommits: number | undefined;
-  /** Set when the target is a `HEAD~N` past the root commit: the commits that exist (the diff covers all of them). */
+  /** Set when the target is an `X~N` past the root commit: the commits that exist (the diff covers all of them). */
   availableCommits?: number;
   /** Committer time (ms) of the base the diff runs against; undefined while loading, or when the base is the empty tree. */
   baseTime: number | undefined;
@@ -404,9 +405,9 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       // The base everything diffs against. `full` mode diffs the target ref
       // directly (exact target..source delta); `merge` mode diffs against the
       // merge-base (PR-style — what source adds since diverging). Full mode
-      // needs no merge-base, saving a git call. A HEAD~N past the root commit
+      // needs no merge-base, saving a git call. An `X~N` past the root commit
       // diffs against the empty tree in either mode.
-      const clamped = await clampHeadOffsetRef(cmp.repoFullPath, cmp.target);
+      const clamped = await clampAncestorRef(cmp.repoFullPath, cmp.target);
       const base = cmp.diffMode === "full" || clamped.availableCommits !== undefined
         ? clamped.ref
         : await this.baselineService.getMergeBase(cmp.repoFullPath, cmp.target, sourceRef);
@@ -458,7 +459,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       cmp.error = undefined;
       cmp.mergeCone = mergeCone;
       cmp.targetOnlyCommits = targetOnlyCommits;
-      cmp.availableCommits = clamped.availableCommits;
+      // A root commit's own change also diffs against the empty tree, but that is the whole request, not a shortfall.
+      cmp.availableCommits = isSingleCommitComparison(cmp.source, cmp.target) ? undefined : clamped.availableCommits;
       cmp.baseTime = baseTime;
       cmp.hasCommitInfo = wantsCommitInfo;
       // Drop review marks for files no longer in the diff, and (HEAD-source

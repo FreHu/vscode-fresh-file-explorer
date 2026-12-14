@@ -405,6 +405,7 @@ ${raw(webviewHead({ cspSource, nonce, styles, title: "Branch Compare", codiconCs
 
   <div class="add-row">
     <button class="add-btn" id="addBtn">+ Add comparison</button>
+    <button class="add-btn" id="addCommitBtn" title="Pick a commit and compare it with its parent: that commit's own change">+ Add commit</button>
     <span class="dup-warning" id="dupWarning">
       <i class="codicon codicon-warning"></i>
       <span id="dupWarningText">Duplicate active comparisons detected — the tree renders only one.</span>
@@ -455,6 +456,7 @@ ${raw(webviewHead({ cspSource, nonce, styles, title: "Branch Compare", codiconCs
       <li>The autocomplete lists branches and tags, but the input accepts any ref git understands — commit SHAs, <code>HEAD~N</code>, <code>origin/main^</code>, etc. Type freely; the green check confirms it resolves.</li>
       <li>Use <code>HEAD</code> as source to track your current branch dynamically. Only HEAD-source comparisons can drive the blame heatmap or include working-tree changes.</li>
       <li>Use <code>HEAD~N</code> as target to compare against your last <em>N</em> commits on this branch — e.g. <code>HEAD~5</code> shows what changed in your five most recent first-parent commits.</li>
+      <li><strong>+ Add commit</strong> picks one commit, however old, and compares it with its parent (<code>&lt;sha&gt;</code> vs <code>&lt;sha&gt;^</code>): that commit's own change.</li>
     </ul>
   </div>
 

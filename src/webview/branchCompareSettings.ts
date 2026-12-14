@@ -42,6 +42,7 @@ const VALIDATION_DEBOUNCE_MS = 400;
 
 const tableBody = document.getElementById("comparisonsBody") as HTMLTableSectionElement;
 const addBtn = document.getElementById("addBtn") as HTMLButtonElement;
+const addCommitBtn = document.getElementById("addCommitBtn") as HTMLButtonElement;
 const refreshBtn = document.getElementById("refreshBtn") as HTMLButtonElement;
 const dupWarning = document.getElementById("dupWarning") as HTMLElement;
 const dupWarningText = document.getElementById("dupWarningText") as HTMLElement;
@@ -331,6 +332,8 @@ addBtn.addEventListener("click", () => {
   );
   lastTargetInput?.focus();
 });
+
+addCommitBtn.addEventListener("click", () => send({ command: "addCommit" }));
 
 send({ command: "ready" });
 

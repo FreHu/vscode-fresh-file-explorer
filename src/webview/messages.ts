@@ -52,7 +52,7 @@ export interface RefValidationResult {
   resolvedSha?: string;
   /** When invalid: the stderr line from `git rev-parse`. */
   message?: string;
-  /** When valid but degraded, e.g. a `HEAD~N` past the first commit that falls back to all of history. */
+  /** When valid but degraded, e.g. an `X~N` past the first commit that falls back to all of history. */
   warning?: string;
 }
 
@@ -88,6 +88,7 @@ export type BranchCompareSettingsFromWebview =
       target: string;
       label?: string;
     }
+  | { command: "addCommit" }
   | {
       command: "update";
       id: string;

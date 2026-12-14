@@ -1,7 +1,7 @@
 import { log } from "../extension/logger";
 import { ConfigService } from "../config/configService";
 import { execGitWithArgs, execGitWithArgsBuffer, gitProbeSucceeds } from "./gitOperations";
-import { parseHeadOffset } from "./refSyntax";
+import { parseAncestorRef } from "./refSyntax";
 import { DiffStatus, toDiffStatus } from "./diffStatus";
 
 /**
@@ -164,49 +164,50 @@ const EMPTY_TREE: Record<string, string> = {
 };
 
 export interface ClampedRef {
-  /** The ref to diff against: the input, or the empty tree when `HEAD~N` reaches past the root commit. */
+  /** The ref to diff against: the input, or the empty tree when `X~N` reaches past the root commit. */
   ref: string;
-  /** Set only when clamped: how many first-parent commits HEAD actually has. */
+  /** Set only when clamped: how many first-parent commits `X` actually has, itself included. */
   availableCommits?: number;
 }
 
 /**
- * Make `HEAD~N` usable in a repo with N or fewer commits: it then means "all
- * of history", so return the empty tree, which `git diff` and `git rev-list`
- * accept as a base. Any other ref, or a `HEAD~N` that resolves, comes back
- * unchanged. `merge-base` and `show <tree>:<path>` reject the empty tree, so
+ * Makes `X~N` (or `X^`) usable when `X` has N or fewer first-parent commits: it
+ * then means "all of history up to X", so return the empty tree, which `git diff`
+ * and `git rev-list` accept as a base. This covers `HEAD~N` in a young repo and
+ * `<root commit>^` in a single-commit comparison. Any other ref, or one that
+ * resolves, comes back unchanged. `merge-base` and `show <tree>:<path>` reject the empty tree, so
  * callers must skip the merge-base step for a clamped ref.
  */
-export async function clampHeadOffsetRef(repoFullPath: string, ref: string): Promise<ClampedRef> {
-  const offset = parseHeadOffset(ref);
-  if (offset === undefined) { return { ref }; }
+export async function clampAncestorRef(repoFullPath: string, ref: string): Promise<ClampedRef> {
+  const ancestor = parseAncestorRef(ref);
+  if (ancestor === undefined) { return { ref }; }
   if (await gitProbeSucceeds(["rev-parse", "--verify", "-q", `${ref.trim()}^{commit}`], repoFullPath)) {
     return { ref };
   }
   try {
     const opts = { timeout: ConfigService.getGitTimeoutMs() };
     const [count, format] = await Promise.all([
-      execGitWithArgs(["rev-list", "--count", "--first-parent", "HEAD"], repoFullPath, opts),
+      execGitWithArgs(["rev-list", "--count", "--first-parent", "--end-of-options", ancestor.base], repoFullPath, opts),
       execGitWithArgs(["rev-parse", "--show-object-format"], repoFullPath, opts),
     ]);
     const available = parseInt(count.trim(), 10);
     const emptyTree = EMPTY_TREE[format.trim()];
-    if (emptyTree && !Number.isNaN(available) && offset >= available) {
+    if (emptyTree && !Number.isNaN(available) && ancestor.offset >= available) {
       return { ref: emptyTree, availableCommits: available };
     }
   } catch {
-    // Unborn HEAD or unknown format: leave the ref for the caller's git call to report.
+    // Unknown base, unborn HEAD or unknown format: leave the ref for the caller's git call to report.
   }
   return { ref };
 }
 
 /**
- * Get the merge-base commit (common ancestor) between two refs. A `HEAD~N`
- * past the root commit yields the empty tree (see {@link clampHeadOffsetRef}).
+ * Get the merge-base commit (common ancestor) between two refs. An `X~N`
+ * past the root commit yields the empty tree (see {@link clampAncestorRef}).
  */
 export async function getMergeBase(repoFullPath: string, ref1: string, ref2: string): Promise<string> {
   for (const ref of [ref1, ref2]) {
-    const clamped = await clampHeadOffsetRef(repoFullPath, ref);
+    const clamped = await clampAncestorRef(repoFullPath, ref);
     if (clamped.availableCommits !== undefined) { return clamped.ref; }
   }
   const output = await execGitWithArgs(["merge-base", ref1, ref2], repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });

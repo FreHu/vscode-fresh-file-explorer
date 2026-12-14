@@ -16,7 +16,7 @@ import { DiffMode } from "./branchCompareConstants";
 import { comparisonDiffRefs, groupDiffRefs } from "./groupDiffRefs";
 import { openCommitByHash, openPendingChangesMultiDiff } from "../commands/openCommitCommand";
 import { execGitWithArgs, gitUri } from "../git/gitOperations";
-import { clampHeadOffsetRef, fileExistsAtRef, getAvailableBranches, getMergeBase } from "../git/gitCommitQueries";
+import { clampAncestorRef, fileExistsAtRef, getAvailableBranches, getMergeBase } from "../git/gitCommitQueries";
 import { openDiff, normalizePath } from "../utils";
 import { toRelativePaths, listWorkspaceRepos } from "../utils/pathUtils";
 import { log, showError, showInfo } from "../extension/logger";
@@ -166,7 +166,7 @@ async function resolveDiffBase(
   diffMode: DiffMode,
   callerLabel: string,
 ): Promise<string | undefined> {
-  if (diffMode === "full") { return (await clampHeadOffsetRef(repoFullPath, baseRef)).ref; }
+  if (diffMode === "full") { return (await clampAncestorRef(repoFullPath, baseRef)).ref; }
   try {
     return await getMergeBase(repoFullPath, sourceRef, baseRef);
   } catch (err) {
@@ -513,7 +513,7 @@ export async function handleSetBaseline(
     repoFullPath = arg.repoFullPath;
     comparisonId = arg.comparisonId;
   } else {
-    repoFullPath = await pickRepoForBaseline(freshFileProvider);
+    repoFullPath = await pickWorkspaceRepo(freshFileProvider);
     if (!repoFullPath) { return; }
   }
 
@@ -577,7 +577,7 @@ export async function handleClearBaseline(
   if (arg instanceof RepoSectionItem) {
     repoFullPath = arg.repoFullPath;
   } else {
-    repoFullPath = await pickRepoForBaseline(freshFileProvider, /*onlyWithBaseline*/ true, baselineService);
+    repoFullPath = await pickWorkspaceRepo(freshFileProvider, /*onlyWithBaseline*/ true, baselineService);
     if (!repoFullPath) { return; }
   }
   baselineService.clearBaseRef(repoFullPath);
@@ -858,11 +858,11 @@ export async function handleBranchCompareOpenDirDifftool(
 }
 
 /**
- * Quick-pick a repo from the workspace. Used when the user invokes set/clear
- * baseline without right-clicking on a section (e.g. from the Command Palette
- * or the view title button when no row is selected).
+ * Quick-picks a repo from the workspace, skipping the question when there is only one.
+ * Used where no section names the repo: set/clear baseline from the Command Palette
+ * or the view title, and the settings panel's Add commit.
  */
-async function pickRepoForBaseline(
+export async function pickWorkspaceRepo(
   freshFileProvider: FreshFileProvider,
   onlyWithBaseline = false,
   baselineService?: BaselineService,

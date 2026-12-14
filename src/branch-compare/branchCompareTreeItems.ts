@@ -76,7 +76,7 @@ export class RepoSectionItem extends vscode.TreeItem {
     reviewedCount = 0,
     /** Plain repo / linked worktree / submodule — picks the icon the Source Control view uses. */
     kind: RepoKind = "repo",
-    /** Set when a `HEAD~N` target reaches past the root commit: how many commits the diff covers instead. */
+    /** Set when an `X~N` target reaches past the root commit: how many commits the diff covers instead. */
     availableCommits?: number,
   ) {
     // Always expandable — even an empty section renders a "No changes / Loading…"

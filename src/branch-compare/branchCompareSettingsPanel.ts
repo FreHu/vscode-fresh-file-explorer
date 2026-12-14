@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 import { SavedComparisonsService } from "./savedComparisonsService";
 import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { execGitWithArgs } from "../git/gitOperations";
-import { clampHeadOffsetRef, getAvailableBranches } from "../git/gitCommitQueries";
+import { clampAncestorRef, getAvailableBranches } from "../git/gitCommitQueries";
 import { ConfigService } from "../config/configService";
 import { log } from "../extension/logger";
 import { normalizePath } from "../utils";
@@ -20,7 +20,9 @@ import {
   SavedComparisonDTO,
 } from "../webview/messages";
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
-import { plural } from "../utils/plural";
+import { shortHistoryWarning } from "./comparisonLabel";
+import { addCommitComparison } from "./addCommitComparison";
+import { parseAncestorRef } from "../git/refSyntax";
 
 /**
  * Webview view (bottom panel) for managing the saved branch comparisons.
@@ -158,6 +160,9 @@ export class BranchCompareSettingsPanel implements vscode.WebviewViewProvider, v
           label: msg.label,
         });
         break;
+      case "addCommit":
+        await addCommitComparison(this.freshFileProvider, this.service);
+        break;
       case "update":
         // The DTO's `repoFullPath` is a plain string; the service expects a
         // branded NormalizedRepoPath but does the asNormalizedRepoPath cast
@@ -268,10 +273,11 @@ export class BranchCompareSettingsPanel implements vscode.WebviewViewProvider, v
         const sha = out.trim();
         return { valid: true, resolvedSha: sha.slice(0, 7) };
       } catch (err) {
-        const clamped = await clampHeadOffsetRef(repoFullPath, ref);
+        const clamped = await clampAncestorRef(repoFullPath, ref);
         if (clamped.availableCommits !== undefined) {
-          const n = clamped.availableCommits;
-          return { valid: true, warning: `Only ${plural(n, "commit")} so far — the comparison shows all of them` };
+          // `<first commit>^`: an empty tree is what a single-commit comparison of it asks for, nothing to warn about.
+          if (parseAncestorRef(ref)?.offset === 1) { return { valid: true }; }
+          return { valid: true, warning: shortHistoryWarning(ref, clamped.availableCommits) };
         }
         const message = String(err).split("\n").find(line => line.trim().length > 0) ?? "Invalid ref";
         return { valid: false, message: message.trim() };
