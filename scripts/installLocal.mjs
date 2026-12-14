@@ -18,6 +18,6 @@ function run(commandLine) {
 }
 
 mkdirSync(outDir, { recursive: true });
-run(`npx --yes @vscode/vsce@4.1.0 package --out "${vsix}"`);
+run(`npx --yes @vscode/vsce@4.1.1 package --out "${vsix}"`);
 run(`code --install-extension "${vsix}" --force`);
 console.log(`Installed ${vsix}. Run "Developer: Reload Window" in open VS Code windows to use it.`);

@@ -26,6 +26,11 @@ jobs:
     environment: marketplace
     permissions:
       contents: write # create the GitHub Release
+      # Trusted publishing: the Marketplace and Open VSX take the job's OIDC token, so no
+      # publishing token is stored. Both trust this repository, release.yml and the
+      # `marketplace` environment by name (a policy on publisher `frehu`, a trusted
+      # publisher on the extension at open-vsx.org).
+      id-token: write
 
     steps:
       - name: Assert dispatched from a v* tag
@@ -60,7 +65,7 @@ jobs:
         run: npm ci
 
       - name: Install vsce and ovsx
-        run: npm install -g @vscode/vsce@4.1.0 ovsx@1.3.0
+        run: npm install -g @vscode/vsce@4.1.1 ovsx@1.4.0
 
       # Build the VSIX once, in this job, and use the SAME file for the GitHub
       # Release and both publishes — no cross-job artifact hand-off, so what's
@@ -84,12 +89,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # --skip-duplicate lets a re-run of the same tag pass a store that already has the version.
+      # The Marketplace stopped taking Azure DevOps global tokens on 2026-12-01, which the old
+      # VSCE_PAT secret was.
       - name: Publish to VS Code Marketplace
-        run: vsce publish --packagePath ./*.vsix
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: vsce publish --oidc --skip-duplicate --packagePath ./*.vsix
 
+      # `if: !cancelled()`: one store refusing doesn't keep the version from the other.
       - name: Publish to Open VSX
-        run: ovsx publish ./*.vsix
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        if: ${{ !cancelled() }}
+        run: ovsx publish --trusted-publishing --skip-duplicate ./*.vsix
