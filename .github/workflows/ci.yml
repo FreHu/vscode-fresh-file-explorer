@@ -4,16 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
-  # The release workflow runs this as its gate before a publish.
-  workflow_call:
 
 permissions:
   contents: read
 
+# A newer push supersedes a running check. The release workflow requires a passing run
+# for the tag's commit, so tag the commit whose run finished.
 concurrency:
   group: ci-${{ github.ref }}
-  # Cancel superseded runs on branches, never a release gate (those run on tags).
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: true
 
 jobs:
   test:
