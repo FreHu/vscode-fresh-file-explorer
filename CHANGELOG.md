@@ -4,12 +4,14 @@
 
 ### New
 
-- **Agent screenshots in Branch Compare.** Each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout since the comparison's base commit, newest first, and updates while a session runs. Files outside every compared repo, such as a scratch folder next to the repos, get their own row at the top. Images you pasted into a session show there too. Screenshots an agent looked at stay viewable after the file is overwritten or deleted. Turn it off with `freshFileExplorer.agentScreenshots`. ([docs](docs/branch-compare.md#agent-screenshots))
-
-- **Agent screenshots in Fresh Files.** Each repo lists the same agent screenshots over the time window; for Pending changes, since the repo's last commit. Fresh Files and Branch Compare share one scan of the transcripts.
+- **Agent screenshots.** An "Agent screenshots" row lists the images, SVG, HTML and video files Claude Code read or wrote in a checkout, newest first, and updates while a session runs. Images you pasted into a session show there too, and screenshots an agent looked at stay viewable after the file is overwritten or deleted.
+  - In Fresh Files, each repo has the row for the time window; for Pending changes, since the repo's last commit.
+  - In Branch Compare, each section has the row for the comparison's work: from its base commit, and up to its source commit when that's a SHA or tag.
+  - Folders outside every repo get their own row at the top. Copy Contents and Compare Selected work on the rows.
+  - Turn it off with `freshFileExplorer.agentScreenshots`. ([docs](docs/branch-compare.md#agent-screenshots))
 - **Copy Contents** on any file puts its contents on the clipboard: a PNG, JPEG, GIF or BMP as a picture, a text file as its text.
-- **Add commit** in the Branch Compare settings: pick any commit (search the history or paste a SHA) to see its own change as a comparison row. `<sha>^` as a target also works for a repository's first commit now. ([docs](docs/branch-compare.md#what-goes-in-sourcetarget))
-- **Compare Selected** in Branch Compare: select several file rows or agent screenshots (the view now allows selecting more than one) and diff them, as in Fresh Files.
+- **Add commit** in the Branch Compare settings: pick any commit (search the history or paste a SHA) to see its own change as a comparison row. This was always possible to do but the `<sha>^` shorhand is probably not that well known. It also works for a repository's first commit which has no ancestor. ([docs](docs/branch-compare.md#what-goes-in-sourcetarget))
+- **Compare Selected** in Branch Compare: select several rows (the view now allows selecting more than one) and diff them, as in Fresh Files.
 
 ### Removed
 
@@ -21,9 +23,8 @@
 
 #### Branch Compare
 
-- Agent screenshots under a comparison whose source is a fixed commit (a SHA or tag) stop at that commit's time, instead of running to now. Such a source is no longer used as a branch name, which dropped the screenshots of sessions inside the checkout. A remote branch source (`origin/x`) now matches sessions on `x`.
 - **Show Branch Compare tree** in the settings panel now visibly does something when the tree is already open: it moves focus into the tree and selects the first comparison, or keeps your current selection.
-- Grouped by commit hash, a file opens the change its commit made (that commit against its parent) instead of the whole comparison. Files in the Pending group open your uncommitted change against HEAD. Open Beside, the external diff tool, Open at Baseline and Restore follow the same refs.
+- In a branch comparison grouped by commit, a file opens the change its commit made (that commit against its parent) instead of the whole comparison. Files in the Pending group open your uncommitted change against HEAD. Open Beside, the external diff tool, Open at Baseline and Restore follow the same refs.
 
 ## [1.18.0]
 
