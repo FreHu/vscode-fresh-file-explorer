@@ -1,22 +1,42 @@
-// Branch Compare's "+ Add commit": pick one commit, however old, and see its own change.
+// The Branch Compare settings panel: its buttons, as they act on the tree.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pane, setPaneExpanded } from "../demo/vscodeActions.mjs";
-import { openComparisonsPanel } from "../demo/scenes/branchCompareSettings.mjs";
+import { addComparisons, openComparisonsPanel } from "../demo/scenes/branchCompareSettings.mjs";
 import { withVSCode } from "./harness.mjs";
 
 const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
+
+/** Shows only the Branch Compare tree in the side bar, then opens the settings panel; returns its frame. */
+async function treeAndPanel(page) {
+  for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
+    await setPaneExpanded(page, title, false);
+  }
+  await setPaneExpanded(page, "Branch Compare", true);
+  return openComparisonsPanel(page);
+}
+
+test("S1: Show Branch Compare tree, with the tree already open, selects and focuses a comparison", async () => {
+  await withVSCode("s1-show-tree", {
+    settings: { "freshFileExplorer.branchCompare.autoFollow": false },
+  }, async page => {
+    const frame = await treeAndPanel(page);
+    await addComparisons(page, frame, ["v1.0.0"]);
+    const section = rowIn(page, "Branch Compare", "v1.0.0");
+    await section.waitFor({ timeout: 20000 });
+    assert.doesNotMatch(await section.getAttribute("class"), /\bselected\b/);
+
+    await frame.locator("#showTreeBtn").click();
+    await pane(page, "Branch Compare").locator(".monaco-list-row.selected.focused", { hasText: "v1.0.0" }).waitFor({ timeout: 5000 });
+  });
+});
 
 test("A1: Add commit on the first commit adds <sha> vs <sha>^ and lists the files it added", async () => {
   await withVSCode("a1-add-commit", {
     settings: { "freshFileExplorer.branchCompare.autoFollow": false },
   }, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
-    const frame = await openComparisonsPanel(page);
+    const frame = await treeAndPanel(page);
 
     await frame.locator("#addCommitBtn").click();
     const quickInput = page.locator(".quick-input-widget");

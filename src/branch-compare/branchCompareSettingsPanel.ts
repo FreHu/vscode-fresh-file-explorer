@@ -50,8 +50,10 @@ export class BranchCompareSettingsPanel implements vscode.WebviewViewProvider, v
     freshFileProvider: FreshFileProvider,
     /** Bring open editors in line with a new line-heatmap default (Off / Age / Baseline). */
     applyHeatmapDefault: (autoApply: boolean) => Promise<void>,
+    /** Bring the Branch Compare tree on screen, visibly even when it already is. */
+    showTree: () => Promise<void>,
   ): vscode.Disposable {
-    const provider = new BranchCompareSettingsPanel(extensionUri, service, freshFileProvider, applyHeatmapDefault);
+    const provider = new BranchCompareSettingsPanel(extensionUri, service, freshFileProvider, applyHeatmapDefault, showTree);
     const registration = vscode.window.registerWebviewViewProvider(
       BranchCompareSettingsPanel.viewId,
       provider,
@@ -69,6 +71,7 @@ export class BranchCompareSettingsPanel implements vscode.WebviewViewProvider, v
     private readonly service: SavedComparisonsService,
     private readonly freshFileProvider: FreshFileProvider,
     private readonly applyHeatmapDefault: (autoApply: boolean) => Promise<void>,
+    private readonly showTree: () => Promise<void>,
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -191,8 +194,7 @@ export class BranchCompareSettingsPanel implements vscode.WebviewViewProvider, v
         this.service.setAllGroupingModes(msg.mode);
         break;
       case "showTree":
-        // `<viewId>.focus` reveals the view, opening the Explorer side bar if needed.
-        void vscode.commands.executeCommand("freshFileExplorer.branchCompare.focus");
+        await this.showTree();
         break;
       case "keepAutoFollow":
         this.service.keepAutoFollow(msg.id);

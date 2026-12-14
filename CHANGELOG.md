@@ -18,6 +18,7 @@
 
 #### Branch Compare
 
+- **Show Branch Compare tree** in the settings panel now visibly does something when the tree is already open: it moves focus into the tree and selects the first comparison, or keeps your current selection.
 - Grouped by commit hash, a file opens the change its commit made (that commit against its parent) instead of the whole comparison. Files in the Pending group open your uncommitted change against HEAD. Open Beside, the external diff tool, Open at Baseline and Restore follow the same refs.
 
 ## [1.18.0]

@@ -299,6 +299,15 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     return resolveCommitTooltip(item, element instanceof BranchCompareGroupItem ? element.repoFullPath : undefined);
   }
 
+  /**
+   * Answers only for top-level rows, which have no parent. `TreeView.reveal` needs this
+   * method to exist; it asks only about elements it hasn't cached, and a row already
+   * shown (a selection) is cached with its parents.
+   */
+  getParent(_element: BranchCompareTreeItem): undefined {
+    return undefined;
+  }
+
   async getChildren(element?: BranchCompareTreeItem): Promise<BranchCompareTreeItem[]> {
     if (!element) {
       const sections = this.buildRootSections();

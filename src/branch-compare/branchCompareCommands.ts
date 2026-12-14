@@ -584,6 +584,26 @@ export async function handleClearBaseline(
   log(`branchCompare: baseline cleared for ${repoFullPath}`);
 }
 
+/**
+ * Opens the Branch Compare tree and moves keyboard focus into it. Revealing a row
+ * makes that visible even when the tree was already on screen: the current selection
+ * if there is one (left as is), otherwise the first comparison, selected.
+ */
+export async function handleShowBranchCompareTree(
+  treeView: vscode.TreeView<vscode.TreeItem>,
+  provider: BranchCompareProvider,
+): Promise<void> {
+  await vscode.commands.executeCommand("freshFileExplorer.branchCompare.focus");
+  const selected = treeView.selection[0];
+  const target = selected ?? (await provider.getChildren()).find(item => item instanceof RepoSectionItem);
+  if (!target) { return; }
+  try {
+    await treeView.reveal(target, { select: !selected, focus: true });
+  } catch (err) {
+    log(`branchCompare: reveal on Show tree failed — ${err instanceof Error ? err.message : String(err)}`, "warn");
+  }
+}
+
 /** Manual refresh — re-runs the diff for every section. */
 export async function handleBranchCompareRefresh(provider: BranchCompareProvider): Promise<void> {
   await provider.refreshAll();

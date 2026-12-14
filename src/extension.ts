@@ -87,6 +87,7 @@ import {
   handleBranchCompareOpenToSide,
   handleBranchCompareOpenAtBaseline,
   handleBranchCompareRefresh,
+  handleShowBranchCompareTree,
   handleBranchCompareFocusSourceControl,
   handleBranchCompareOpenCommit,
   handleBranchCompareOpenPendingChanges,
@@ -729,6 +730,7 @@ function registerCommands(
     BranchCompareSettingsPanel.register(
       context.extensionUri, savedComparisons, freshFileProvider,
       autoApply => blameHeatmapController.applyDefaultToOpenEditors(autoApply),
+      () => handleShowBranchCompareTree(branchCompareTreeView, branchCompareProvider),
     ),
   );
   register(Commands.BRANCH_COMPARE_OPEN_SETTINGS, () => BranchCompareSettingsPanel.show());
