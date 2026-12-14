@@ -61,6 +61,8 @@ export async function runInTerminal(page, command) {
  */
 export async function runMenuItem(page, name) {
   await page.getByRole("menuitem", { name }).hover();
+  // Enter runs the focused entry: on a slow runner the hover can land after the key press.
+  await page.locator(".action-item.focused").getByRole("menuitem", { name }).waitFor({ timeout: 5000 });
   await page.keyboard.press("Enter");
 }
 
