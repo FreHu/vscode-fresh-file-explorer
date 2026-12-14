@@ -835,27 +835,31 @@
       {
         "command": "freshFileExplorer.deleteFile",
         "key": "Delete",
-        "when": "focusedView == freshFileExplorer"
+        "mac": "cmd+backspace",
+        "when": "focusedView == freshFileExplorer && !inputFocus"
       },
       {
         "command": "freshFileExplorer.renameFile",
         "key": "F2",
-        "when": "focusedView == freshFileExplorer"
+        "when": "focusedView == freshFileExplorer && !inputFocus"
       },
       {
         "command": "freshFileExplorer.copyFile",
         "key": "ctrl+c",
-        "when": "focusedView == freshFileExplorer"
+        "mac": "cmd+c",
+        "when": "focusedView == freshFileExplorer && !inputFocus"
       },
       {
         "command": "freshFileExplorer.cutFile",
         "key": "ctrl+x",
-        "when": "focusedView == freshFileExplorer"
+        "mac": "cmd+x",
+        "when": "focusedView == freshFileExplorer && !inputFocus"
       },
       {
         "command": "freshFileExplorer.pasteFile",
         "key": "ctrl+v",
-        "when": "focusedView == freshFileExplorer && freshFileExplorer.hasClipboard"
+        "mac": "cmd+v",
+        "when": "focusedView == freshFileExplorer && freshFileExplorer.hasClipboard && !inputFocus"
       },
       {
         "command": "freshFileExplorer.compareSelected",
