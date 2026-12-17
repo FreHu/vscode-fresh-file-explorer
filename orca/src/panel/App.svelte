@@ -58,6 +58,8 @@
   $effect(() => localStorage.setItem('ffe.window', currentWindow.label))
 
   let workspaceName = $state<string | null>(null)
+  /** Names the branch the workspace has checked out, beside its name; unset when it has no one branch. */
+  let workspaceBranch = $state<string | undefined>()
   let freshLoad = $state<Load>({ state: 'idle' })
   /** Holds each comparison's files by its id. */
   let compareLoads = $state<Record<string, Load>>({})
@@ -179,6 +181,7 @@
       return
     }
     workspaceName = answer.name
+    workspaceBranch = answer.branch
     stale.compare = true
     stale.fresh = true
     await loaders[tab](false)
@@ -447,7 +450,8 @@
     const workspace = orca.on('workspace.changed', () => { forgetRefs(); void loadWorkspace() })
     void readSettings()
     const settings = orca.settings.onDidChange(() => void readSettings())
-    const changes = orca.plugin.on('repos.changed', () => {
+    const changes = orca.plugin.on('repos.changed', change => {
+      if (change.head) workspaceBranch = change.branch
       stale[tab === 'compare' ? 'fresh' : 'compare'] = true
       void loaders[tab](true)
     })
@@ -475,7 +479,14 @@
 
 <div class="panel">
   <header>
-    {#if workspaceName}<div class="workspace">{workspaceName}</div>{/if}
+    {#if workspaceName}
+      <div class="workspace">
+        <span class="name" title={workspaceName}><i class="codicon codicon-repo"></i><span class="text">{workspaceName}</span></span>
+        {#if workspaceBranch}
+          <span class="branch" title="Checked out: {workspaceBranch}"><i class="codicon codicon-git-branch"></i><span class="text">{workspaceBranch}</span></span>
+        {/if}
+      </div>
+    {/if}
     <div class="tabs" role="tablist">
       <button role="tab" class:active={tab === 'compare'} aria-selected={tab === 'compare'} onclick={() => showTab('compare')}>
         <i class="codicon codicon-git-compare"></i> Compare
@@ -650,12 +661,29 @@
     gap: 6px;
     border-bottom: 1px solid var(--vscode-panel-border);
   }
+  /* The workspace's name on the left, its branch on the right; either shortens with an ellipsis. */
   .workspace {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
     color: var(--vscode-descriptionForeground);
     font-size: 12px;
+    white-space: nowrap;
+  }
+  .workspace .name,
+  .workspace .branch {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .workspace .text {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+  .workspace .codicon {
+    flex: 0 0 auto;
+    font-size: 14px;
   }
   .tabs {
     display: flex;
@@ -684,6 +712,7 @@
   .controls {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 4px;
   }
   .controls label {
@@ -723,6 +752,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
     height: 24px;
     padding: 0 8px;
     border: none;

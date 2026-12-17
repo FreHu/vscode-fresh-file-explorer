@@ -6,6 +6,7 @@ import * as path from 'node:path'
 import './protocol'
 
 import { log, setLogSink } from '../../src/utils/log'
+import { getCurrentBranch } from '../../src/git/gitCommitQueries'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
@@ -44,13 +45,21 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
   }
   const root = asAbsolutePath(row.path)
   const repos = await discoverRepos(root, row.name)
-  // A worktree workspace's own name is its branch; the folder says which checkout it is.
-  const folder = path.posix.basename(root)
-  const name = row.kind === 'worktree' && row.branch ? `${folder} · ${row.branch}` : row.name
+  // A worktree workspace's own name is its branch, which the panel shows apart; the folder says which checkout it is.
+  const name = row.kind === 'worktree' ? path.posix.basename(root) : row.name
   const workspace: Workspace = { id: context.workspaceId, name, root, repos }
   discovered.set(workspace.id, workspace)
   await ensureWatch(orca, workspace, true)
   return workspace
+}
+
+/**
+ * Reads the branch the workspace has checked out: its root repo's, or its only repo's. A folder
+ * of several checkouts has no one branch, and a detached HEAD none at all.
+ */
+async function workspaceBranch(ws: Workspace): Promise<string | undefined> {
+  const repo = ws.repos.find(r => repoKey(r) === '') ?? (ws.repos.length === 1 ? ws.repos[0] : undefined)
+  return repo ? getCurrentBranch(repo.repoFullPath) : undefined
 }
 
 /** Watches only the focused workspace; the panel shows nothing else. */
@@ -64,7 +73,12 @@ async function ensureWatch(orca: OrcaWorkerApi, ws: Workspace, restart: boolean)
   watch?.dispose()
   watch = await WorkspaceWatch.start(ws.id, ws.repos, change => {
     log(`Repos changed${change.head ? ' (HEAD moved)' : ''}, telling the panel`)
-    orca.panels.post('repos.changed', change)
+    // A checkout moves HEAD: send the branch along, so the panel's header follows it.
+    if (!change.head) {
+      orca.panels.post('repos.changed', change)
+      return
+    }
+    void workspaceBranch(ws).then(branch => orca.panels.post('repos.changed', plainJson({ ...change, branch })))
   })
 }
 
@@ -92,7 +106,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if ('error' in ws) {
       return ws
     }
-    return { name: ws.name, root: ws.root, repos: ws.repos.map(repoKey) }
+    return plainJson({ name: ws.name, branch: await workspaceBranch(ws), root: ws.root, repos: ws.repos.map(repoKey) })
   })
 
   orca.panels.handle('history.open', async ({ repo, path: filePath }) => {

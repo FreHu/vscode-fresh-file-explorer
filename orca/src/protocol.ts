@@ -66,7 +66,8 @@ declare module 'orca' {
     'file.act': { input: FileAct; output: { ok: boolean; reason?: string; absolute?: string; relative?: string; url?: string } }
     /** The focused workspace and the git repos found in it. */
     'workspace.current': {
-      output: { name: string; root: string; repos: string[] } | { error: string }
+      /** `branch` is the root repo's (or the only repo's) checked-out branch; unset when detached or there's no one repo. */
+      output: { name: string; branch?: string; root: string; repos: string[] } | { error: string }
     }
     /** Files changed between `target` and HEAD, plus pending changes, per repo. */
     /** `source` defaults to HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. */
@@ -96,8 +97,11 @@ declare module 'orca' {
   }
 
   interface PluginPanelEvents {
-    /** A watched repo's files or HEAD changed; `head` when a commit, checkout or reset moved it. */
-    'repos.changed': { head: boolean }
+    /**
+     * A watched repo's files or HEAD changed; `head` when a commit, checkout or reset moved it, and
+     * then `branch` is the workspace's branch, as `workspace.current` gives it.
+     */
+    'repos.changed': { head: boolean; branch?: string }
     /** The shared diff tab of the repo at `scope` should show `request` now. */
     'diff.shared': { scope: string; request: DiffRequest }
   }
