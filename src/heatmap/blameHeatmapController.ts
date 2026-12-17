@@ -29,7 +29,7 @@ import { log, showInfo, showError } from "../extension/logger";
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
 import { normalizePath } from "../utils";
 import { BlameHeatmapStatusBar } from "./blameHeatmapStatusBar";
-import { gitUri } from "../git/gitOperations";
+import { gitUri } from "../git/gitUri";
 import { openDiff } from "../utils";
 import { BaselineService } from "../baseline/baselineService";
 import { ContextManager } from "../extension/contextManager";

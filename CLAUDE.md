@@ -134,6 +134,7 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 ## Configuration
 
 - All settings access goes through [ConfigService](src/config/configService.ts). Never read `vscode.workspace.getConfiguration` directly elsewhere — a `no-restricted-syntax` ESLint rule enforces this (configService.ts and tests excepted).
+- The git and data core (`src/git/`, `branchCompareData.ts`, `dataCollector.ts` and what they import) also runs in the Orca plugin's worker, so it must not import `vscode`, directly or through another module. It reads its few settings from [coreSettings](src/config/coreSettings.ts), which `activate()` fills from ConfigService, and logs through `src/utils/log.ts`. A core module that needs a new setting adds it to `CoreSettings`, not a `ConfigService` import.
 
 ### `ConfigService` reads — keep scoped reads out of hot loops
 

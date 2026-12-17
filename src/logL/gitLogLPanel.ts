@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "path";
-import { execGitWithArgs, gitUri } from "../git/gitOperations";
+import { execGitWithArgs } from "../git/gitOperations";
+import { gitUri } from "../git/gitUri";
 import { getCommitParent, getCommitChanges } from "../git/gitCommitQueries";
 import { openCommitByHash } from "../commands/openCommitCommand";
 import { GitLogLCommit } from "../git/gitLogLParser";

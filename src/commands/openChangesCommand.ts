@@ -3,7 +3,7 @@ import * as path from "path";
 
 import { FreshFileItem } from "../fresh-files/freshFileTreeItems";
 import { log } from "../extension/logger";
-import { gitUri } from "../git/gitOperations";
+import { gitUri } from "../git/gitUri";
 import { openDiff } from "../utils";
 import { shortSha } from "../utils/formatUtils";
 import { resolveCommandSelection } from "./commandUtils";

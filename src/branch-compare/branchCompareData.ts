@@ -4,9 +4,9 @@ import * as fs from "fs";
 import { execGitWithArgs } from "../git/gitOperations";
 import { parseStatusZ, STATUS_Z_ARGS } from "../git/statusPorcelainZ";
 import { COMMIT_NAME_STATUS_PRETTY, streamGitDiffNumstat, streamGitLogNameStatus } from "../git/gitLogStream";
-import { ConfigService } from "../config/configService";
+import { coreSettings } from "../config/coreSettings";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
-import { normalizePath } from "../utils";
+import { normalizePath } from "../pathTypes";
 import { CommitData } from "../types";
 
 /**
@@ -176,7 +176,7 @@ export async function fetchCommittedDiff(
   source: string = "HEAD",
 ): Promise<Array<{ status: ChangeStatus; pathInRepo: string; renameSource?: string }>> {
   const args = ["diff", "--name-status", "-z", `${mergeBaseSha}..${source}`];
-  const out = await execGitWithArgs(args, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  const out = await execGitWithArgs(args, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   return parseDiffNameStatusZ(out);
 }
 
@@ -213,7 +213,7 @@ export async function countCommits(
 ): Promise<number | undefined> {
   try {
     const args = ["rev-list", "--count", ...(opts.firstParent ? ["--first-parent"] : []), range];
-    const count = parseInt((await execGitWithArgs(args, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() })).trim(), 10);
+    const count = parseInt((await execGitWithArgs(args, repoFullPath, { timeout: coreSettings().gitTimeoutMs() })).trim(), 10);
     return Number.isNaN(count) ? undefined : count;
   } catch {
     return undefined;
@@ -230,7 +230,7 @@ export async function fetchWorkingTreeStatus(
   // With it, a surviving trailing-slash `??` entry is unambiguously a boundary
   // and parseStatusPorcelainZ drops it (see there) — otherwise a worktree nested
   // in the repo shows up as a phantom changed "file".
-  const out = await execGitWithArgs(STATUS_Z_ARGS, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  const out = await execGitWithArgs(STATUS_Z_ARGS, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   return parseStatusPorcelainZ(out);
 }
 
@@ -246,7 +246,7 @@ export async function fetchWorkingTreeNumstat(
   const raw = await streamGitDiffNumstat(
     ["diff", "--numstat", "HEAD"],
     repoFullPath,
-    ConfigService.getGitTimeoutMs(),
+    coreSettings().gitTimeoutMs(),
   );
   // Normalize keys so they match ChangedFile.pathInRepo lookups.
   const normalized = new Map<string, { added: number; deleted: number }>();
@@ -281,9 +281,9 @@ export async function fetchCommitInfoInRange(
     args,
     repoFullPath,
     "",
-    ConfigService.getGitTimeoutMs(),
+    coreSettings().gitTimeoutMs(),
     undefined,
-    ConfigService.getAiCoAuthorEmails(),
+    coreSettings().aiCoAuthorEmails(),
   );
   // streamGitLogNameStatus already keeps the first occurrence per file (newest
   // commit, since git log streams newest-first), which is what we want.

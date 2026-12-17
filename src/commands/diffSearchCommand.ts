@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import * as path from "path";
 import { DiffSearchResultProvider } from "../diff-search/diffSearchResultProvider";
 import { DiffSearchMatchItem, DiffSearchCommitItem, DiffSearchFileItem, DiffSearchRepoItem, DiffSearchTreeItem } from "../diff-search/diffSearchTreeItems";
-import { gitUri } from "../git/gitOperations";
+import { gitUri } from "../git/gitUri";
 import { DiffSearchPanel } from "../diff-search/diffSearchPanel";
 import { showError, showInfo } from "../extension/logger";
 import { shortSha } from "../utils/formatUtils";

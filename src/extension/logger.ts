@@ -1,21 +1,16 @@
 import * as vscode from "vscode";
-import { DeltaTracker, formatDelta } from "./deltaTimer";
+import { log, setLogSink } from "../utils/log";
+
+export { log };
 
 let outputChannel: vscode.LogOutputChannel | undefined;
-const deltas = new DeltaTracker();
 
 export function initializeLogger(context: vscode.ExtensionContext): void {
-  outputChannel = vscode.window.createOutputChannel("Fresh File Explorer", { log: true });
-  context.subscriptions.push(outputChannel);
-}
-
-export function log(message: string, level: "info" | "warn" | "error" = "info", now: number = Date.now()): void {
-  if (!outputChannel) {
-    return; // Guard against early calls before activation
-  }
-  const delta = deltas.tick(now);
+  const channel = vscode.window.createOutputChannel("Fresh File Explorer", { log: true });
+  outputChannel = channel;
+  context.subscriptions.push(channel);
   // channel.info / .warn / .error — the channel prepends local time + level.
-  outputChannel[level](`(${formatDelta(delta)}) ${message}`);
+  setLogSink((level, line) => channel[level](line));
 }
 
 export function showOutputChannel(): void {

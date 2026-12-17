@@ -1,8 +1,8 @@
 import * as path from "path";
 
-import { log } from "../extension/logger";
+import { log } from "../utils/log";
 import { CommitData, CommitStats, DatedFileMetadata, asCommitAuthor, asCommitHash, asCommitMessage } from "../types";
-import { ConfigService } from "../config/configService";
+import { coreSettings } from "../config/coreSettings";
 import { parseCommitDate } from "./gitDateUtils";
 import { detectAiCoAuthors } from "../fresh-files/aiCoAuthor";
 import { decodeGitPath, fileExists } from "./gitOperations";
@@ -346,12 +346,12 @@ export async function collectHistoricalChanges(
   const statusArgs = ["log", `--since=${sinceDate}`, "--author-date-order", "--name-status", COMMIT_NAME_STATUS_PRETTY, ...pathspecSuffix];
   log(`Executing git command for status in ${repoRelativePath || "root"}: git ${statusArgs.join(" ")}`);
 
-  const aiCoAuthorEmails = ConfigService.getAiCoAuthorEmails();
+  const aiCoAuthorEmails = coreSettings().aiCoAuthorEmails();
 
   let fileStatusMap: Map<string, { status: string; commit: CommitData }>;
   if (thresholds && thresholds.length > 0 && onThresholdCrossed) {
     fileStatusMap = await streamGitLogNameStatusWithProgress(
-      statusArgs, repoFullPath, repoRelativePath, ConfigService.getGitTimeoutMs(),
+      statusArgs, repoFullPath, repoRelativePath, coreSettings().gitTimeoutMs(),
       thresholds, now,
       (thresholdDays, snapshot) => {
         // Fire-and-forget: build FileMetadata for the snapshot and call the outer callback.
@@ -363,7 +363,7 @@ export async function collectHistoricalChanges(
       aiCoAuthorEmails,
     );
   } else {
-    fileStatusMap = await streamGitLogNameStatus(statusArgs, repoFullPath, repoRelativePath, ConfigService.getGitTimeoutMs(), commitStatsMap, aiCoAuthorEmails);
+    fileStatusMap = await streamGitLogNameStatus(statusArgs, repoFullPath, repoRelativePath, coreSettings().gitTimeoutMs(), commitStatsMap, aiCoAuthorEmails);
   }
 
   // Step 2: Merge status into FileMetadata (exists-check + historical-delete handling).

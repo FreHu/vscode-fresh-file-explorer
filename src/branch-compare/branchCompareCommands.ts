@@ -15,7 +15,8 @@ import { HEAD_SOURCE, SavedComparisonsService } from "./savedComparisonsService"
 import { DiffMode } from "./branchCompareConstants";
 import { comparisonDiffRefs, groupDiffRefs } from "./groupDiffRefs";
 import { openCommitByHash, openPendingChangesMultiDiff } from "../commands/openCommitCommand";
-import { execGitWithArgs, gitUri } from "../git/gitOperations";
+import { execGitWithArgs } from "../git/gitOperations";
+import { gitUri } from "../git/gitUri";
 import { clampAncestorRef, fileExistsAtRef, getAvailableBranches, getMergeBase } from "../git/gitCommitQueries";
 import { openDiff, normalizePath } from "../utils";
 import { toRelativePaths, listWorkspaceRepos } from "../utils/pathUtils";

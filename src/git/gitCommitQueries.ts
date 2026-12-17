@@ -1,5 +1,5 @@
-import { log } from "../extension/logger";
-import { ConfigService } from "../config/configService";
+import { log } from "../utils/log";
+import { coreSettings } from "../config/coreSettings";
 import { execGitWithArgs, execGitWithArgsBuffer, gitProbeSucceeds } from "./gitOperations";
 import { branchOfFullRef, parseAncestorRef } from "./refSyntax";
 import { DiffStatus, toDiffStatus } from "./diffStatus";
@@ -21,7 +21,7 @@ export async function getFileFromHistoryAsBuffer(
   const args = ["show", `${ref}:${filePath}`];
   log(`Exhuming file from history (binary): git ${args.join(" ")}`);
 
-  return await execGitWithArgsBuffer(args, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  return await execGitWithArgsBuffer(args, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
 }
 
 /**
@@ -67,7 +67,7 @@ export async function getCommitChanges(repoFullPath: string, commitHash: string)
   const args = ["diff-tree", "-r", "-M", "--no-commit-id", "--name-status", "--root", "-z", commitHash];
   log(`Getting commit changes: git ${args.join(" ")}`);
 
-  const output = await execGitWithArgs(args, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  const output = await execGitWithArgs(args, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   if (!output.trim()) {
     return [];
   }
@@ -143,7 +143,7 @@ export async function describeSourceRef(repoFullPath: string, ref: string): Prom
       fullName = await execGitWithArgs(
         ["rev-parse", "--symbolic-full-name", ref],
         repoFullPath,
-        { timeout: ConfigService.getGitTimeoutMs() },
+        { timeout: coreSettings().gitTimeoutMs() },
       );
     } catch {
       // Not a ref at all: the diff itself reports that.
@@ -156,7 +156,7 @@ export async function describeSourceRef(repoFullPath: string, ref: string): Prom
 /** Reads a commit's committer time in ms, or undefined when `ref` isn't a commit (e.g. the empty tree). */
 export async function getCommitTime(repoFullPath: string, ref: string): Promise<number | undefined> {
   try {
-    const output = await execGitWithArgs(["log", "-1", "--format=%ct", ref, "--"], repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+    const output = await execGitWithArgs(["log", "-1", "--format=%ct", ref, "--"], repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
     const seconds = parseInt(output.trim(), 10);
     return Number.isNaN(seconds) ? undefined : seconds * 1000;
   } catch {
@@ -169,14 +169,14 @@ export async function getCommitTime(repoFullPath: string, ref: string): Promise<
  */
 export async function getCommitSubject(repoFullPath: string, commitHash: string): Promise<string> {
   const args = ["log", "-1", "--format=%s", commitHash];
-  const output = await execGitWithArgs(args, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  const output = await execGitWithArgs(args, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   return output.trim();
 }
 
 /** Full commit message: subject, body and trailers. */
 export async function getCommitMessage(repoFullPath: string, commitHash: string): Promise<string> {
   const args = ["log", "-1", "--format=%B", commitHash];
-  const output = await execGitWithArgs(args, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  const output = await execGitWithArgs(args, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   return output.trim();
 }
 
@@ -208,7 +208,7 @@ export async function clampAncestorRef(repoFullPath: string, ref: string): Promi
     return { ref };
   }
   try {
-    const opts = { timeout: ConfigService.getGitTimeoutMs() };
+    const opts = { timeout: coreSettings().gitTimeoutMs() };
     const [count, format] = await Promise.all([
       execGitWithArgs(["rev-list", "--count", "--first-parent", "--end-of-options", ancestor.base], repoFullPath, opts),
       execGitWithArgs(["rev-parse", "--show-object-format"], repoFullPath, opts),
@@ -233,7 +233,7 @@ export async function getMergeBase(repoFullPath: string, ref1: string, ref2: str
     const clamped = await clampAncestorRef(repoFullPath, ref);
     if (clamped.availableCommits !== undefined) { return clamped.ref; }
   }
-  const output = await execGitWithArgs(["merge-base", ref1, ref2], repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  const output = await execGitWithArgs(["merge-base", ref1, ref2], repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   return output.trim();
 }
 
@@ -247,7 +247,7 @@ export async function getCurrentBranch(repoFullPath: string): Promise<string | u
     const out = await execGitWithArgs(
       ["rev-parse", "--abbrev-ref", "HEAD"],
       repoFullPath,
-      { timeout: ConfigService.getGitTimeoutMs() },
+      { timeout: coreSettings().gitTimeoutMs() },
     );
     const name = out.trim();
     return name && name !== "HEAD" ? name : undefined; // "HEAD" means detached
@@ -271,7 +271,7 @@ export async function getDefaultBranch(repoFullPath: string): Promise<string | u
     const out = await execGitWithArgs(
       ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
       repoFullPath,
-      { timeout: ConfigService.getGitTimeoutMs() },
+      { timeout: coreSettings().gitTimeoutMs() },
     );
     const ref = out.trim();
     if (ref) { return ref; } // e.g. "origin/main"
@@ -282,7 +282,7 @@ export async function getDefaultBranch(repoFullPath: string): Promise<string | u
       await execGitWithArgs(
         ["rev-parse", "--verify", "--quiet", `refs/heads/${candidate}`],
         repoFullPath,
-        { timeout: ConfigService.getGitTimeoutMs() },
+        { timeout: coreSettings().gitTimeoutMs() },
       );
       return candidate;
     } catch { /* not present — try the next candidate */ }
@@ -315,7 +315,7 @@ export async function getRefDistancesFromHead(
         ...extraRefs.map(r => `refs/remotes/${r}`),
       ],
       repoFullPath,
-      { timeout: ConfigService.getGitTimeoutMs() },
+      { timeout: coreSettings().gitTimeoutMs() },
     );
     const rows: RefDistance[] = [];
     for (const line of out.split("\n")) {
@@ -337,7 +337,7 @@ export async function getCommitSHAsInRange(repoFullPath: string, fromExclusive: 
   const output = await execGitWithArgs(
     ["log", "--format=%H", `${fromExclusive}..${toInclusive}`],
     repoFullPath,
-    { timeout: ConfigService.getGitTimeoutMs() },
+    { timeout: coreSettings().gitTimeoutMs() },
   );
   return new Set(output.split("\n").map(s => s.trim()).filter(Boolean));
 }
@@ -369,7 +369,7 @@ export async function getBranchFileDeletedHunks(repoFullPath: string, mergeBaseS
     return await execGitWithArgs(
       ["diff", "--unified=0", mergeBaseSha, "--", fileRelativePath],
       repoFullPath,
-      { timeout: ConfigService.getGitTimeoutMs() },
+      { timeout: coreSettings().gitTimeoutMs() },
     );
   } catch {
     // File didn't exist at mergeBase or other benign error — treat as no hunks.
@@ -386,7 +386,7 @@ export async function getAvailableBranches(repoFullPath: string): Promise<Branch
   const output = await execGitWithArgs(
     ["for-each-ref", "--sort=-committerdate", "--format=%(refname:short)\t%(refname)\t%(committerdate:relative)", "refs/heads", "refs/remotes", "refs/tags"],
     repoFullPath,
-    { timeout: ConfigService.getGitTimeoutMs() },
+    { timeout: coreSettings().gitTimeoutMs() },
   );
   return output
     .split("\n")
@@ -418,7 +418,7 @@ export async function runGitBlamePorcelain(repoFullPath: string, filePathInRepo:
   return execGitWithArgs(
     ["blame", "--porcelain", "--", filePathInRepo],
     repoFullPath,
-    { timeout: ConfigService.getGitTimeoutMs() },
+    { timeout: coreSettings().gitTimeoutMs() },
   );
 }
 

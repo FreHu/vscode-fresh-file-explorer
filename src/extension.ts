@@ -70,6 +70,7 @@ import { PerfBenchmarkPanel } from "./benchmark/perfBenchmarkPanel";
 import { StonksPanel } from "./stonks/stonksPanel";
 import { PinnedItemsProvider } from "./fresh-files/pinnedItemsProvider";
 import { ConfigService } from "./config/configService";
+import { setCoreSettings } from "./config/coreSettings";
 import { checkForUpdate } from "./extension/updateNotifier";
 import { BaselineService } from "./baseline/baselineService";
 import { SavedComparisonsService } from "./branch-compare/savedComparisonsService";
@@ -114,6 +115,11 @@ import { AutoFollowController } from "./branch-compare/autoFollowController";
 
 export async function activate(context: vscode.ExtensionContext) {
   initializeLogger(context);
+  setCoreSettings({
+    gitTimeoutMs: () => ConfigService.getGitTimeoutMs(),
+    aiCoAuthorEmails: () => ConfigService.getAiCoAuthorEmails(),
+    showLineChanges: () => ConfigService.getDescriptionFormat().showLineChanges,
+  });
   log("Fresh File Explorer activating");
   void checkForUpdate(context);
 

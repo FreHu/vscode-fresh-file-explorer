@@ -1,8 +1,8 @@
 import * as path from "path";
 import { AbsolutePath, asAbsolutePath, NormalizedRepoPath, asNormalizedRepoPath } from "../pathTypes";
 import { CommitStats, DatedFileMetadata, FileMetadata, WorkspaceFolderInfo } from "../types";
-import { normalizePath } from "../utils";
-import { log } from "../extension/logger";
+import { normalizePath } from "../pathTypes";
+import { log } from "../utils/log";
 import { collectHistoricalChanges } from "../git/gitLogStream";
 import { collectPendingChanges } from "../git/gitPendingChanges";
 import { discoverGitReposInSubdirs, isGitRepository, isGitRepositoryRoot, probeGitDirs, readGitModulesSubmodulePaths } from "../git/gitRepoDiscovery";

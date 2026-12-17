@@ -1,9 +1,9 @@
 import * as path from "path";
 import * as fs from "fs";
 
-import { log } from "../extension/logger";
+import { log } from "../utils/log";
 import { FileMetadata, asCommitAuthor } from "../types";
-import { ConfigService } from "../config/configService";
+import { coreSettings } from "../config/coreSettings";
 import { execGitWithArgs, fileExists } from "./gitOperations";
 import { parseStatusZ, STATUS_Z_ARGS } from "./statusPorcelainZ";
 import { streamGitDiffNumstat } from "./gitLogStream";
@@ -41,7 +41,7 @@ export async function collectPendingChanges(
 
   log(`Executing git status in ${repoRelativePath || "root"}`);
 
-  const output = await execGitWithArgs(STATUS_Z_ARGS, repoFullPath, { timeout: ConfigService.getGitTimeoutMs() });
+  const output = await execGitWithArgs(STATUS_Z_ARGS, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   const now = new Date();
 
   // Collect all tracked file paths (non-untracked, non-deleted) for batch diff
@@ -90,13 +90,13 @@ export async function collectPendingChanges(
   }
 
   // Get line statistics for all tracked changes in one command (only if feature is enabled)
-  const showLineChanges = ConfigService.getDescriptionFormat().showLineChanges;
+  const showLineChanges = coreSettings().showLineChanges();
   let numstatMap = new Map<string, { added: number; deleted: number }>();
 
   if (showLineChanges && trackedFiles.length > 0) {
     try {
       log(`Getting numstat for pending changes in ${repoRelativePath || "root"}`);
-      numstatMap = await streamGitDiffNumstat(["diff", "--numstat", "HEAD"], repoFullPath, ConfigService.getGitTimeoutMs());
+      numstatMap = await streamGitDiffNumstat(["diff", "--numstat", "HEAD"], repoFullPath, coreSettings().gitTimeoutMs());
     } catch (error) {
       log(`Could not get numstat for pending changes: ${error}`, "warn");
     }

@@ -1,7 +1,6 @@
 import * as fs from "fs";
-import * as vscode from "vscode";
 
-import { ConfigService } from "../config/configService";
+import { coreSettings } from "../config/coreSettings";
 import { spawnGitSettled } from "./gitSpawn";
 
 const gitPathDecoder = new TextDecoder("utf-8");
@@ -98,7 +97,7 @@ export function decodeGitPath(gitPath: string): string {
 /** Run a git command purely to probe success: `true` if it exits 0, `false` if it throws. */
 export async function gitProbeSucceeds(args: string[], cwd: string): Promise<boolean> {
   try {
-    await execGitWithArgs(args, cwd, { timeout: ConfigService.getGitTimeoutMs() });
+    await execGitWithArgs(args, cwd, { timeout: coreSettings().gitTimeoutMs() });
     return true;
   } catch {
     return false;
@@ -113,15 +112,5 @@ export function fileExists(filePath: string): Promise<boolean> {
     fs.access(filePath, fs.constants.F_OK, err => {
       resolve(!err);
     });
-  });
-}
-
-/**
- * Create git URIs using the same format as VS Code's git extension
- */
-export function gitUri(uri: vscode.Uri, ref: string) {
-  return uri.with({
-    scheme: "git",
-    query: JSON.stringify({ path: uri.fsPath, ref: ref }),
   });
 }

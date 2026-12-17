@@ -1,12 +1,10 @@
 import * as path from "path";
 import * as fs from "fs";
-import * as vscode from "vscode";
 
-import { log } from "../extension/logger";
-import { AbsolutePath, asAbsolutePath } from "../pathTypes";
-import { normalizePath } from "../utils";
+import { log } from "../utils/log";
+import { AbsolutePath, asAbsolutePath, normalizePath } from "../pathTypes";
 import { execGitWithArgs, gitProbeSucceeds, fileExists } from "./gitOperations";
-import { ConfigService } from "../config/configService";
+import { coreSettings } from "../config/coreSettings";
 import { plural } from "../utils/plural";
 
 /**
@@ -32,7 +30,7 @@ export async function isGitRepository(dirPath: string): Promise<boolean> {
  */
 export async function isGitRepositoryRoot(dirPath: string): Promise<boolean> {
   try {
-    const prefix = await execGitWithArgs(["rev-parse", "--show-prefix"], dirPath, { timeout: ConfigService.getGitTimeoutMs() });
+    const prefix = await execGitWithArgs(["rev-parse", "--show-prefix"], dirPath, { timeout: coreSettings().gitTimeoutMs() });
     return prefix.trim() === "";
   } catch {
     return false;
@@ -196,7 +194,7 @@ export async function probeGitDirs(dirPath: string): Promise<{ isWorktree: boole
     const out = await execGitWithArgs(
       ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
       dirPath,
-      { timeout: ConfigService.getGitTimeoutMs() },
+      { timeout: coreSettings().gitTimeoutMs() },
     );
     const dirs = parseGitDirsProbe(out);
     return dirs && { isWorktree: dirs.gitDir !== dirs.commonDir, ...dirs };
@@ -217,13 +215,19 @@ export interface RepoInfo {
   isWorktree?: boolean;
 }
 
+/** Names the parts of a workspace folder repo discovery reads, so a host without `vscode` can pass its own. */
+export interface WorkspaceFolderLike {
+  readonly name: string;
+  readonly uri: { readonly fsPath: string };
+}
+
 /**
  * Expand a list of workspace folders into the actual git repositories they
  * contain. If the folder root itself is a git repo it is used directly;
  * otherwise subdirectories are scanned recursively.
  */
 export async function discoverReposInWorkspace(
-  folders: readonly vscode.WorkspaceFolder[],
+  folders: readonly WorkspaceFolderLike[],
   totalFolders: number,
 ): Promise<RepoInfo[]> {
   const repos: RepoInfo[] = [];

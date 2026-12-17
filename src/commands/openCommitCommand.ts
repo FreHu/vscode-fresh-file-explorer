@@ -4,7 +4,7 @@ import * as path from "path";
 import { FreshFileItem, commitHashOfGroup } from "../fresh-files/freshFileTreeItems";
 import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { log, showError, showInfo } from "../extension/logger";
-import { gitUri } from "../git/gitOperations";
+import { gitUri } from "../git/gitUri";
 import { getCommitChanges, getCommitParent, getCommitSubject } from "../git/gitCommitQueries";
 import { asAbsolutePath } from "../pathTypes";
 import { findRepoForFile } from "../utils/pathUtils";
