@@ -3,10 +3,36 @@
   "id": "fresh-file-explorer",
   "name": "Fresh File Explorer",
   "version": "0.1.0",
-  "description": "What changed lately: files changed since any ref (HEAD~10, a branch, a commit) and files changed in the last days, across every git repository inside the workspace folder.",
+  "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref, files changed in the last hours or days, and each file's history.",
   "license": "MIT",
-  "author": { "name": "Frederik Hudák" },
-  "repository": "https://github.com/FreHu/fresh-file-explorer",
+  "author": {
+    "name": "Frederik Hudák",
+    "url": "https://github.com/FreHu"
+  },
+  "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer",
+  "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Fresh File Explorer: what changed lately, across every repo in your workspace folder, beside the panel listing changed files coloured by age"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-1.png",
+      "alt": "The Compare panel lists files changed against HEAD~4 in each repo, by folder, beside File History of payment.ts with a change open",
+      "caption": "Any ref against any ref, every repo"
+    },
+    {
+      "path": "assets/screenshot-2.png",
+      "alt": "The Fresh panel lists the files changed in the last week, grouped by commit with pending changes first and names coloured by age",
+      "caption": "Recent files, grouped by commit"
+    },
+    {
+      "path": "assets/screenshot-3.png",
+      "alt": "The Fresh panel grouped by author, with exact dates and times on each file",
+      "caption": "By author, with exact times"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.291"
   },
@@ -41,8 +67,14 @@
         "description": "How dates of changes and commits show in the panel and File History. Hover shows both.",
         "type": "string",
         "default": "relative",
-        "enum": ["relative", "exact"],
-        "enumLabels": ["Relative dates: 5m, 2h, 3d", "Exact dates: 2026-12-14 14:47"]
+        "enum": [
+          "relative",
+          "exact"
+        ],
+        "enumLabels": [
+          "Relative dates: 5m, 2h, 3d",
+          "Exact dates: 2026-12-14 14:47"
+        ]
       },
       {
         "key": "showDate",
@@ -69,7 +101,9 @@
       {
         "id": "file-history",
         "title": "File History",
-        "extensions": [".ffehistory"],
+        "extensions": [
+          ".ffehistory"
+        ],
         "entry": "dist/history.html",
         "priority": "default",
         "frame": "isolated"
@@ -77,8 +111,14 @@
     ]
   },
   "capabilities": [
-    { "kind": "workspace:read" },
-    { "kind": "workspace:write" },
-    { "kind": "settings:own" }
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "settings:own"
+    }
   ]
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_TIME_WINDOWS } from '../../src/fresh-files/timeWindowUtils'
-import manifest from '../orca-plugin.json' with { type: 'json' }
+import manifest from '../plugin-source.json' with { type: 'json' }
 import { displayOptions, timeWindows } from './displaySettings'
 
 test('time windows parse like the extension setting, pending first, shortest next', () => {

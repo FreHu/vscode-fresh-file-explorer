@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const out = join(here, "dist", "test");
+const out = join(here, "build-tests");
 const tests = readdirSync(join(here, "src"), { recursive: true })
   .map(String)
   .filter(file => file.endsWith(".test.ts"))

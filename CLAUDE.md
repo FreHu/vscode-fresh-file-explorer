@@ -168,7 +168,7 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 
 ## Orca plugin
 
-`orca/` is a second host for the same core: an [Orca](https://github.com/stablyai/orca) plugin with an HTML panel in Svelte (`orca/src/panel/`) and a Node worker (`orca/src/worker.ts`) bundled with the vscode-free core into `orca/dist/worker.mjs`. [orca/README.md](orca/README.md) has the commands to build, load, call and screenshot it.
+`orca/` is a second host for the same core: an [Orca](https://github.com/stablyai/orca) plugin with an HTML panel in Svelte (`orca/src/panel/`) and a Node worker (`orca/src/worker.ts`) bundled with the vscode-free core into `orca/build/`. [orca/DEVELOP.md](orca/DEVELOP.md) has the commands to build, load, preview, test and release it; [orca/README.md](orca/README.md) is its page in Orca's directory.
 
 - `npm run compile` builds it, so a `vscode` import that reaches the core fails the build and the pre-push hook.
 - To look at a panel state yourself (a tab, a grouping, a setting), use `orca/preview.mjs`: the built panel in headless Edge with a stand-in `window.orca`, answering from saved `orca plugin dev request --json` output. `orca plugin shot --act` only works while Orca's window is hidden.
@@ -177,7 +177,8 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 - File History is the extension's own history page (`src/webview/gitLogLPanel.ts`, `gitLogLPanelUI.ts`) as an Orca custom editor: `orca/src/history/shim.ts` stands in for `acquireVsCodeApi`, `orca-theme.css` maps Orca's colours onto `--vscode-*`. A change to that page shows in both hosts. Orca opens a plugin editor only on a file, so the worker writes `{ repo, path }` to `<git dir>/fresh-file-explorer/<id>/<name>.ffehistory`, opens it, and deletes it 2 s after the editor read it: the open tab keeps its content in Orca's buffer.
 - Live updates use the extension's `classifyRepoChange`, but a working-tree event reaches the panel only when `git status` reads differently: most writes are to ignored files.
 - Orca refuses a worker answer that holds an `undefined` field as not JSON; handlers return through `plainJson()`.
-- Orca gives a plugin no editor selection, no decorations and no diff tab, so line history, the heatmap and diffs don't carry over yet.
+- Orca gives a plugin no editor selection, no decorations and no diff tab, so line history, the blame heatmap and diffs don't carry over yet. The panel's age heatmap colours its own rows.
+- `orca/plugin/` and `orca-catalog.json` are release output: `npm run release:orca -- <version>` writes and commits them, and Orca's directory installs from them. Never edit either by hand. The listing images come from the fixture workspace (`orca/listing/listing.mjs`), never a real repo.
 
 ## Installing a dev build
 

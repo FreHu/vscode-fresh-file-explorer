@@ -2732,6 +2732,7 @@
     "test": "npm run test:unit && npm run test:host",
     "test:unit": "mocha --ui tdd --require out/test/isolateGitEnv.js \"out/test/**/*.unit.test.js\" && npm run test:orca",
     "test:orca": "node orca/test.mjs",
+    "release:orca": "node orca/release.mjs",
     "test:host": "vscode-test --ignore \"out/test/**/*.unit.test.js\"",
     "test:coverage": "vscode-test --coverage --ignore \"out/test/**/*.unit.test.js\"",
     "test:ui": "npm run compile && npm run compile:webview && node --test --test-concurrency=1 \"scripts/uiTests/*.uitest.mjs\"",

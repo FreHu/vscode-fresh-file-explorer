@@ -1,4 +1,4 @@
-// Reads the plugin's display settings (orca-plugin.json `contributes.settings`) into the shape the
+// Reads the plugin's display settings (plugin-source.json `contributes.settings`) into the shape the
 // extension's pages take, so the panel and File History follow the same four settings.
 import type { CommitDisplayOptions } from '../../src/webview/messages'
 import { buildTimeWindows, DEFAULT_TIME_WINDOWS, type TimeWindow } from '../../src/fresh-files/timeWindowUtils'

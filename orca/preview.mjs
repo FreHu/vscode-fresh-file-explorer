@@ -1,4 +1,4 @@
-// Screenshots the built panel (dist/panel.html) in headless Edge, with a stand-in window.orca that
+// Screenshots the built panel (build/dist/panel.html) in headless Edge, with a stand-in window.orca that
 // answers each request from a JSON file. Use it to look at panel states Orca's own `plugin shot`
 // can't reach while its window is on screen: other tabs, groupings, settings.
 //
@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { installStubOrca } from "./listing/stubOrca.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -53,38 +54,9 @@ const browser = await chromium.launch({ channel: "msedge", headless: true });
 const page = await browser.newPage({ viewport: { width: Number(values.width), height: Number(values.height) } });
 page.on("pageerror", error => console.error(`page error: ${error.message}`));
 page.on("console", message => { if (message.type() === "error" || message.type() === "warning") console.error(`console ${message.type()}: ${message.text()}`); });
-await page.addInitScript(({ answers, settings, storage }) => {
-  for (const [key, value] of Object.entries(storage)) localStorage.setItem(`ffe.${key}`, value);
-  // Orca's frame shell sets these; the values approximate its default dark theme.
-  document.addEventListener("DOMContentLoaded", () => {
-    document.documentElement.classList.add("dark");
-    const style = document.createElement("style");
-    style.textContent = `:root {
-      --orca-background: #0a0a0a; --orca-foreground: #e5e5e5; --orca-card: #171717;
-      --orca-muted: #262626; --orca-muted-foreground: #a3a3a3; --orca-accent: #262626;
-      --orca-border: #262626; --orca-input: #333333; --orca-ring: #737373;
-      --orca-secondary: #262626; --orca-secondary-foreground: #e5e5e5;
-      --orca-primary: #e5e5e5; --orca-primary-foreground: #171717;
-      --orca-font-sans: "Segoe UI", system-ui, sans-serif; --orca-font-mono: Consolas, monospace;
-    }`;
-    document.head.prepend(style);
-  });
-  const disposable = { dispose() {} };
-  window.orca = {
-    plugin: {
-      request: async name => {
-        if (!(name in answers) || answers[name] === undefined) throw new Error(`preview has no answer for ${name}`);
-        return answers[name];
-      },
-      on: () => disposable,
-    },
-    // Orca sends the current context to each new subscriber right away.
-    on: (event, handler) => { if (event === "workspace.changed") setTimeout(() => handler({ context: {} }), 0); return disposable; },
-    settings: { get: async () => settings, onDidChange: () => disposable },
-  };
-}, { answers, settings, storage });
+await page.addInitScript(installStubOrca, { answers, settings, storage });
 
-await page.goto(pathToFileURL(join(here, "dist", "panel.html")).href);
+await page.goto(pathToFileURL(join(here, "build", "dist", "panel.html")).href);
 await page.waitForFunction(() => !document.body.innerText.includes("Reading git"), undefined, { timeout: 5000 }).catch(() => undefined);
 await page.screenshot({ path: values.out });
 await browser.close();

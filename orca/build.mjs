@@ -1,48 +1,59 @@
-// Builds the plugin's dist/ from the extension's own code:
-// - worker.mjs: the worker with the git core it imports from ../src (the manifest's `main`)
-// - history.html, history.js, codicon.css/.ttf, orca-theme.css: the File History editor, which is
-//   the extension's history page with a shim for VS Code's webview API
-// - panel.html, panel.js: the sidebar panel, a Svelte app compiled and bundled here
+// Builds the installable plugin folder, orca/build/, from the extension's own code:
+// - orca-plugin.json (from plugin-source.json), README.md, LICENSE, THIRD-PARTY-NOTICES.txt, assets/
+// - dist/worker.mjs: the worker with the git core it imports from ../src (the manifest's `main`)
+// - dist/panel.html, panel.js: the sidebar panel, a Svelte app compiled and bundled here
+// - dist/history.html, history.js: File History, the extension's history page with a shim for VS
+//   Code's webview API; codicon.css/.ttf and orca-theme.css serve both pages
 // Nothing is external, so a `vscode` import anywhere in the core fails this build.
+// `npm run release:orca` copies this folder to orca/plugin/, which Orca installs from.
 import * as esbuild from "esbuild";
 import sveltePlugin from "esbuild-svelte";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { copyFile, cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const dist = `${here}dist`;
-const codicons = `${here}../node_modules/@vscode/codicons/dist`;
+const repoRoot = join(here, "..");
+const build = join(here, "build");
+const dist = join(build, "dist");
+const codicons = join(repoRoot, "node_modules", "@vscode", "codicons");
 
 const worker = {
-  entryPoints: [`${here}src/worker.ts`],
+  entryPoints: [join(here, "src", "worker.ts")],
   bundle: true,
-  outfile: `${dist}/worker.mjs`,
+  outfile: join(dist, "worker.mjs"),
   platform: "node",
   format: "esm",
   target: "node22",
+  // Maps stack traces to the TypeScript lines without shipping the sources a second time.
   sourcemap: "inline",
+  sourcesContent: false,
+  metafile: true,
   logLevel: "warning",
 };
 
 const historyScript = {
-  entryPoints: [`${here}src/history/main.ts`],
+  entryPoints: [join(here, "src", "history", "main.ts")],
   bundle: true,
-  outfile: `${dist}/history.js`,
+  outfile: join(dist, "history.js"),
   platform: "browser",
   format: "iife",
+  metafile: true,
   logLevel: "warning",
 };
 
 const panelScript = {
-  entryPoints: [`${here}src/panel/main.ts`],
+  entryPoints: [join(here, "src", "panel", "main.ts")],
   bundle: true,
-  outfile: `${dist}/panel.js`,
+  outfile: join(dist, "panel.js"),
   platform: "browser",
   format: "iife",
   mainFields: ["svelte", "browser", "module", "main"],
   // `production` picks Svelte's production build; without it esm-env falls back to dev checks.
   conditions: ["svelte", "browser", "production"],
   minify: true,
+  metafile: true,
   plugins: [sveltePlugin({ compilerOptions: { css: "injected", dev: false } })],
   logLevel: "warning",
 };
@@ -50,7 +61,7 @@ const panelScript = {
 /** Renders the page from the extension's template, which is TypeScript: bundled to a module and imported. */
 async function writeHistoryPage() {
   const { outputFiles } = await esbuild.build({
-    entryPoints: [`${here}src/history/page.ts`],
+    entryPoints: [join(here, "src", "history", "page.ts")],
     bundle: true,
     write: false,
     platform: "node",
@@ -58,28 +69,72 @@ async function writeHistoryPage() {
     logLevel: "warning",
   });
   const module = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
-  await writeFile(`${dist}/history.html`, module.historyPageHtml());
+  await writeFile(join(dist, "history.html"), module.historyPageHtml());
 }
 
-async function copyAssets() {
-  await copyFile(`${codicons}/codicon.css`, `${dist}/codicon.css`);
-  await copyFile(`${codicons}/codicon.ttf`, `${dist}/codicon.ttf`);
-  await copyFile(`${here}src/orca-theme.css`, `${dist}/orca-theme.css`);
-  await copyFile(`${here}src/panel/panel.html`, `${dist}/panel.html`);
+async function copyFiles() {
+  await copyFile(join(here, "plugin-source.json"), join(build, "orca-plugin.json"));
+  await copyFile(join(here, "README.md"), join(build, "README.md"));
+  await copyFile(join(repoRoot, "LICENSE"), join(build, "LICENSE"));
+  await cp(join(here, "assets"), join(build, "assets"), { recursive: true });
+  await copyFile(join(codicons, "dist", "codicon.css"), join(dist, "codicon.css"));
+  await copyFile(join(codicons, "dist", "codicon.ttf"), join(dist, "codicon.ttf"));
+  await copyFile(join(here, "src", "orca-theme.css"), join(dist, "orca-theme.css"));
+  await copyFile(join(here, "src", "panel", "panel.html"), join(dist, "panel.html"));
 }
 
+/** Finds the package folder a bundled input comes from: the deepest `node_modules/<name>` in its path. */
+function packageDirOf(input) {
+  const parts = input.split(/[\\/]/);
+  const at = parts.lastIndexOf("node_modules");
+  if (at === -1) return undefined;
+  const nameParts = parts[at + 1]?.startsWith("@") ? 2 : 1;
+  return join(repoRoot, ...parts.slice(0, at + 1 + nameParts));
+}
+
+/** Reads a package's licence texts: every LICENSE* or LICENCE* file at its root. */
+function licenceTexts(dir) {
+  return readdirSync(dir)
+    .filter(name => /^licen[cs]e/i.test(name))
+    .sort()
+    .map(name => readFileSync(join(dir, name), "utf8").trim());
+}
+
+/**
+ * Writes THIRD-PARTY-NOTICES.txt from what the bundles actually contain, plus the codicon font the
+ * build copies, so the notices can't fall behind the dependencies.
+ */
+async function writeNotices(metafiles) {
+  const dirs = new Set([codicons]);
+  for (const metafile of metafiles) {
+    for (const input of Object.keys(metafile.inputs)) {
+      const dir = packageDirOf(input);
+      if (dir) dirs.add(dir);
+    }
+  }
+  const sections = [...dirs]
+    .map(dir => ({ dir, pkg: JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) }))
+    .sort((a, b) => a.pkg.name.localeCompare(b.pkg.name))
+    .map(({ dir, pkg }) => [
+      `${pkg.name} ${pkg.version} (${pkg.license})`,
+      typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url ?? pkg.homepage ?? "",
+      "",
+      ...licenceTexts(dir),
+    ].join("\n"));
+  const header = "Fresh File Explorer for Orca bundles the following packages. Their licences follow.";
+  await writeFile(join(build, "THIRD-PARTY-NOTICES.txt"), [header, ...sections].join(`\n\n${"-".repeat(72)}\n\n`) + "\n");
+}
+
+await rm(build, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 if (process.argv.includes("--watch")) {
-  await Promise.all([writeHistoryPage(), copyAssets()]);
+  await Promise.all([writeHistoryPage(), copyFiles()]);
   for (const options of [worker, historyScript, panelScript]) {
     await (await esbuild.context(options)).watch();
   }
 } else {
-  await Promise.all([
-    esbuild.build(worker),
-    esbuild.build(historyScript),
-    esbuild.build(panelScript),
-    writeHistoryPage(),
-    copyAssets(),
-  ]);
+  const [w, h, p] = await Promise.all([esbuild.build(worker), esbuild.build(historyScript), esbuild.build(panelScript), writeHistoryPage(), copyFiles()]);
+  await writeNotices([w.metafile, h.metafile, p.metafile]);
+  if (!existsSync(join(build, "orca-plugin.json"))) throw new Error("build has no manifest");
+  console.log(`Built ${relative(repoRoot, build)}`);
 }

@@ -1,0 +1,41 @@
+// Stands in for Orca's frame shell in a plain browser: window.orca answers each request from saved
+// data, and the --orca-* colours approximate Orca's default dark theme. Shared by preview.mjs and
+// listing.mjs; passed to Playwright's addInitScript, so it runs in every frame of the page.
+
+/**
+ * Installs window.orca in this frame. `data.answers` maps request names to answers; a File History
+ * frame also gets `data.historyRequest` as its document. Runs inside the page, so it must be
+ * self-contained.
+ */
+export function installStubOrca(data) {
+  for (const [key, value] of Object.entries(data.storage ?? {})) localStorage.setItem(`ffe.${key}`, value);
+  document.addEventListener("DOMContentLoaded", () => {
+    document.documentElement.classList.add("dark");
+    const style = document.createElement("style");
+    style.textContent = `:root {
+      --orca-background: #0a0a0a; --orca-foreground: #e5e5e5; --orca-card: #171717;
+      --orca-muted: #262626; --orca-muted-foreground: #a3a3a3; --orca-accent: #262626;
+      --orca-border: #262626; --orca-input: #333333; --orca-ring: #737373;
+      --orca-secondary: #262626; --orca-secondary-foreground: #e5e5e5;
+      --orca-primary: #e5e5e5; --orca-primary-foreground: #171717;
+      --orca-font-sans: "Segoe UI", system-ui, sans-serif; --orca-font-mono: Consolas, monospace;
+    }`;
+    document.head.prepend(style);
+  });
+  const disposable = { dispose() {} };
+  window.orca = {
+    plugin: {
+      request: async name => {
+        if (!(name in data.answers) || data.answers[name] === undefined) throw new Error(`stub has no answer for ${name}`);
+        return data.answers[name];
+      },
+      on: () => disposable,
+    },
+    // Orca sends the current context to each new subscriber right away.
+    on: (event, handler) => { if (event === "workspace.changed") setTimeout(() => handler({ context: {} }), 0); return disposable; },
+    settings: { get: async () => data.settings ?? {}, onDidChange: () => disposable },
+    document: data.historyRequest
+      ? { get: async () => ({ version: 1, readOnly: true, content: { kind: "text", text: JSON.stringify(data.historyRequest) } }) }
+      : undefined,
+  };
+}
