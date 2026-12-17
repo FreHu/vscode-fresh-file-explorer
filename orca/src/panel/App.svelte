@@ -14,7 +14,7 @@
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
   import { filterRepos, searchTerms } from './search'
-  import { commitComparison, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
+  import { commitComparison, comparisonsKey, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
 
   type TabName = 'compare' | 'fresh'
   type Load = { state: 'idle' } | { state: 'loading' } | { state: 'done'; repos: RepoFiles[] } | { state: 'failed'; message: string }
@@ -43,8 +43,15 @@
   let heatmap = $state(saved('heatmap', 'false') === 'true')
   $effect(() => localStorage.setItem('ffe.heatmap', String(heatmap)))
   /** Lists the Compare tab's comparisons; an earlier version saved one as `source` and `target`. */
-  let comparisons = $state<Comparison[]>(readComparisons(localStorage.getItem('ffe.comparisons'), { source: saved('source', ''), target: saved('target', 'HEAD~10') }))
-  $effect(() => localStorage.setItem('ffe.comparisons', JSON.stringify(comparisons)))
+  /** Names the focused workspace's folder: each keeps its own comparisons, saved under it. */
+  let workspaceRoot = $state<string | null>(null)
+  /** Reads a workspace's saved comparisons; one never used starts from 0.3.1's single saved pair. */
+  const comparisonsOf = (root: string | null) =>
+    readComparisons(root ? localStorage.getItem(comparisonsKey(root)) : null, { source: saved('source', ''), target: saved('target', 'HEAD~10') })
+  let comparisons = $state<Comparison[]>(comparisonsOf(null))
+  $effect(() => {
+    if (workspaceRoot) localStorage.setItem(comparisonsKey(workspaceRoot), JSON.stringify(comparisons))
+  })
   /** The chosen window by its label (`1 day`, `3 hours`), so it survives the setting's list changing. */
   let windowLabel = $state(saved('window', ''))
   let windows = $state<TimeWindow[]>(timeWindows({}))
@@ -149,7 +156,9 @@
   function loadComparison(id: string, quiet: boolean): Promise<void> {
     let load = comparisonLoaders.get(id)
     if (!load) {
-      load = loader(() => compareLoads[id], l => { if (comparisons.some(c => c.id === id)) compareLoads[id] = l }, () => {
+      // Two workspaces can both have a comparison `main`: an answer that arrives after a switch is dropped.
+      const root = workspaceRoot
+      load = loader(() => compareLoads[id], l => { if (workspaceRoot === root && comparisons.some(c => c.id === id)) compareLoads[id] = l }, () => {
         // Reads the comparison when the load starts, so a queued rerun picks up edited refs.
         const c = comparisons.find(c => c.id === id)
         return c?.target ? orca.plugin.request('compare.load', { source: c.source, target: c.target }) : Promise.resolve({ repos: [] })
@@ -182,6 +191,14 @@
     }
     workspaceName = answer.name
     workspaceBranch = answer.branch
+    if (answer.root !== workspaceRoot) {
+      // Another workspace: its own comparisons, read fresh; the old ones' files and loaders go.
+      comparisons = comparisonsOf(answer.root)
+      workspaceRoot = answer.root
+      compareLoads = {}
+      comparisonLoaders.clear()
+      selected = undefined
+    }
     stale.compare = true
     stale.fresh = true
     await loaders[tab](false)

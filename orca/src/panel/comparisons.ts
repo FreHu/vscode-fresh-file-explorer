@@ -54,6 +54,11 @@ export function newComparisonId(taken: readonly Comparison[], random: () => numb
   }
 }
 
+/** Names the storage key of a workspace's comparisons, by its folder. */
+export function comparisonsKey(root: string): string {
+  return `ffe.comparisons:${root}`
+}
+
 /**
  * Reads the saved list, falling back to the one comparison an earlier version saved as two
  * fields; anything unreadable gives that one comparison too.
