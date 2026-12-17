@@ -12,11 +12,90 @@
         "ref": "main",
         "path": "orca/plugin"
       },
-      "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref, files changed in the last hours or days, and each file's history.",
+      "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref or in the last hours or days, with diffs and each file's history.",
       "categories": [
         "git"
       ],
       "releases": [
+        {
+          "version": "0.2.0",
+          "commit": "1142d9c7e3116895b7796693b0cd291cd9109943",
+          "contentHash": "fec06f939feb43d83b131d33bdeba0520faf7c3ac692427f3de8ffaae74ae09e",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "Fresh File Explorer",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Fresh Files"
+            },
+            {
+              "kind": "customEditors",
+              "name": "File History",
+              "detail": ".ffehistory"
+            },
+            {
+              "kind": "customEditors",
+              "name": "Diff",
+              "detail": ".ffediff"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "settings:own"
+          ],
+          "fileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
+          "editorFileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
+          "images": {
+            "icon": {
+              "path": "orca/plugin/assets/icon.png",
+              "alt": "Fresh File Explorer",
+              "sha256": "8f3d067b8ea878c27e755936eca8fbdf8ca8f90ec24c9910504d75579e459842",
+              "width": 256,
+              "height": 256
+            },
+            "cover": {
+              "path": "orca/plugin/assets/cover.png",
+              "alt": "Fresh File Explorer: what changed lately, across every repo in your workspace folder, beside the panel listing changed files coloured by age",
+              "sha256": "a6e16bcecf28e9dab760c59431e3f00327da64c7924d1ca14ecf80514bf4e9b8",
+              "width": 1280,
+              "height": 800
+            },
+            "screenshots": [
+              {
+                "path": "orca/plugin/assets/screenshot-1.png",
+                "alt": "A file's diff with syntax colours and line numbers, opened from the Compare panel listing the files changed against HEAD~5 in each repo",
+                "sha256": "46e0e4fd77f70ce7f62af97860d9c722aacdd67d13edc200ef5fe0adc1743bd4",
+                "width": 1280,
+                "height": 800
+              },
+              {
+                "path": "orca/plugin/assets/screenshot-2.png",
+                "alt": "The Fresh panel lists the files changed in the last week, grouped by commit with pending changes first and names coloured by age",
+                "sha256": "f20fcc44f009a9c25979aea0f60d618a7a42de087f7182495cea666160798b45",
+                "width": 1280,
+                "height": 800
+              },
+              {
+                "path": "orca/plugin/assets/screenshot-3.png",
+                "alt": "The Fresh panel grouped by author, with exact dates and times on each file",
+                "sha256": "4f11690269e2bc563d28675760e09024518eda1a7aa65f7b588966a8d209ef76",
+                "width": 1280,
+                "height": 800
+              }
+            ]
+          },
+          "license": "MIT",
+          "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
+          "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer"
+        },
         {
           "version": "0.1.0",
           "commit": "7fd6ca83dd711e880713733d71ef20f9bb99ea61",
@@ -46,45 +125,6 @@
           "editorFileTypes": [
             "ffehistory"
           ],
-          "images": {
-            "icon": {
-              "path": "orca/plugin/assets/icon.png",
-              "alt": "Fresh File Explorer",
-              "sha256": "8f3d067b8ea878c27e755936eca8fbdf8ca8f90ec24c9910504d75579e459842",
-              "width": 256,
-              "height": 256
-            },
-            "cover": {
-              "path": "orca/plugin/assets/cover.png",
-              "alt": "Fresh File Explorer: what changed lately, across every repo in your workspace folder, beside the panel listing changed files coloured by age",
-              "sha256": "6d925210e826a63419ce791545443f66a8c5bb3ed1fbcef45fd148d7acedbbc3",
-              "width": 1280,
-              "height": 800
-            },
-            "screenshots": [
-              {
-                "path": "orca/plugin/assets/screenshot-1.png",
-                "alt": "The Compare panel lists files changed against HEAD~4 in each repo, by folder, beside File History of payment.ts with a change open",
-                "sha256": "d3e5aacf8916ed798410122850b1e13e25208d1ef78223b3aaa8aaf2f3ae2799",
-                "width": 1280,
-                "height": 800
-              },
-              {
-                "path": "orca/plugin/assets/screenshot-2.png",
-                "alt": "The Fresh panel lists the files changed in the last week, grouped by commit with pending changes first and names coloured by age",
-                "sha256": "f8e833279a37dc835580ed0cf64308fa76be473528cbd7225831786c4691e38f",
-                "width": 1280,
-                "height": 800
-              },
-              {
-                "path": "orca/plugin/assets/screenshot-3.png",
-                "alt": "The Fresh panel grouped by author, with exact dates and times on each file",
-                "sha256": "2e116b9848900f29b0236b24990abdc448f65b89f741e0321f51d34778509c4b",
-                "width": 1280,
-                "height": 800
-              }
-            ]
-          },
           "license": "MIT",
           "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
           "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer"
