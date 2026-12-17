@@ -1,0 +1,40 @@
+# Fresh File Explorer for Orca
+
+See what changed lately, across every git repository in your workspace folder: a folder holding several checkouts, a repo with submodules, or a single repo. It keeps up while you and your agents edit.
+
+- **Compare** lists the files changed between two refs. Leave the left side empty for HEAD plus your uncommitted changes. Against `HEAD~10` it rolls along with each commit; against a branch it shows what your work adds since you branched off; `<sha>` against `<sha>^` shows one commit.
+- **Fresh** lists the files changed in the last 3 hours, day, week or any window you set, uncommitted changes first.
+- **Group** either list by folder, flat, author, commit or moon phase. The heatmap toggle colours file names by age.
+- **File History**: the clock on a file's row (or Shift+Enter) opens every commit that touched it, with each commit's change and a chart of lines added and removed. A click on the row opens the file.
+
+The panel opens from its icon in Orca's right sidebar.
+
+## Settings
+
+Under the plugin in Orca's Settings:
+
+- **Time windows**: the Fresh tab's choices, such as `3h, 1d, 1w, 1mo`.
+- **Date format**: relative (`2h`) or exact (`2026-12-14 14:47`).
+- **Show dates**, **Show authors**, **Show the git command** in File History.
+
+## What it asks for, and why
+
+The plugin runs git on your repositories, so it runs as a worker with your account's access to this computer. Orca asks you to approve that when you install it.
+
+- **Read your workspaces**: to find the focused workspace's folder and the repositories in it.
+- **Open and change your workspaces**: Orca's permission to open a file in an editor tab comes with it. The plugin only opens files; it never renames workspaces or hides projects.
+- **The plugin's own settings.**
+
+Nothing leaves your machine: the plugin makes no network requests. To show File History, it writes a one-line file into the repository's `.git` folder, opens it, and deletes it two seconds later.
+
+## What it can't do yet
+
+- **Diffs.** Orca doesn't let a plugin open its diff tab with content the plugin supplies ([stablyai/orca#64583](https://github.com/stablyai/orca/issues/64583)). File History shows each commit's change in place instead.
+- **Workspaces on another machine** (SSH, WSL, a paired Orca). The plugin runs git on this computer.
+- **Your icon theme.** The panel draws Orca's default file icons, whatever icon theme Orca uses.
+
+## More
+
+- The same tool for VS Code, with diffs, a blame heatmap and more: [Fresh File Explorer on the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer) and [Open VSX](https://open-vsx.org/extension/frehu/fresh-file-explorer).
+- Source and issues: [github.com/FreHu/vscode-fresh-file-explorer](https://github.com/FreHu/vscode-fresh-file-explorer), plugin in [`orca/`](https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca).
+- MIT licence. The bundled libraries' licences are in `THIRD-PARTY-NOTICES.txt`.

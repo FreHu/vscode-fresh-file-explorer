@@ -1,0 +1,98 @@
+/* Orca's frame colours and fonts under the --vscode-* names the panel and the history page read. */
+:root {
+  --vscode-font-family: var(--orca-font-sans, system-ui, sans-serif);
+  --vscode-font-size: 13px;
+  --vscode-editor-font-family: var(--orca-font-mono, ui-monospace, monospace);
+  --vscode-foreground: var(--orca-foreground, CanvasText);
+  --vscode-descriptionForeground: var(--orca-muted-foreground, GrayText);
+  --vscode-editor-background: var(--orca-background, Canvas);
+  --vscode-sideBar-background: var(--orca-card, Canvas);
+  --vscode-panel-border: var(--orca-border, GrayText);
+  --vscode-widget-border: var(--orca-border, GrayText);
+  --vscode-editorWidget-border: var(--orca-border, GrayText);
+  --vscode-focusBorder: var(--orca-ring, Highlight);
+  --vscode-textPreformat-foreground: var(--orca-foreground, CanvasText);
+  --vscode-textPreformat-background: var(--orca-muted, Canvas);
+  --vscode-textBlockQuote-background: var(--orca-muted, Canvas);
+  --vscode-textBlockQuote-border: var(--orca-border, GrayText);
+  --vscode-list-hoverBackground: var(--orca-accent, Canvas);
+  /* A tint, as in VS Code: --orca-primary is the primary button colour, near-white in dark themes. */
+  --vscode-list-activeSelectionBackground: var(--ffe-selection, rgba(128, 128, 128, 0.15));
+  --vscode-list-activeSelectionForeground: var(--orca-foreground, CanvasText);
+  --vscode-toolbar-hoverBackground: var(--orca-accent, Canvas);
+  --vscode-button-background: var(--orca-primary, ButtonFace);
+  --vscode-button-foreground: var(--orca-primary-foreground, ButtonText);
+  --vscode-button-secondaryBackground: var(--orca-secondary, ButtonFace);
+  --vscode-button-secondaryForeground: var(--orca-secondary-foreground, ButtonText);
+  --vscode-button-secondaryHoverBackground: var(--orca-accent, ButtonFace);
+  --vscode-input-background: var(--orca-background, Field);
+  --vscode-input-foreground: var(--orca-foreground, FieldText);
+  --vscode-input-border: var(--orca-input, GrayText);
+  --vscode-dropdown-background: var(--orca-background, Field);
+  --vscode-dropdown-foreground: var(--orca-foreground, FieldText);
+  --vscode-dropdown-border: var(--orca-input, GrayText);
+  --vscode-errorForeground: var(--orca-destructive, #e5534b);
+  --vscode-inputValidation-errorBorder: var(--orca-destructive, #e5534b);
+  --vscode-editor-findMatchHighlightBackground: rgba(234, 179, 8, 0.35);
+  --vscode-charts-green: #3fb950;
+  --vscode-charts-red: #f85149;
+  --vscode-charts-blue: #58a6ff;
+  --vscode-charts-orange: #f0883e;
+  --vscode-charts-yellow: #d29922;
+  --vscode-charts-purple: #bc8cff;
+  --vscode-scrollbarSlider-background: rgba(128, 128, 128, 0.3);
+  --vscode-scrollbarSlider-hoverBackground: rgba(128, 128, 128, 0.45);
+  --vscode-scrollbarSlider-activeBackground: rgba(128, 128, 128, 0.6);
+  background: var(--orca-background, Canvas);
+}
+
+/* Orca sets light or dark on <html>; native controls (checkboxes, selects) follow it. Git
+   and link colours are VS Code's default theme's. */
+html.dark {
+  color-scheme: dark;
+  --vscode-gitDecoration-modifiedResourceForeground: #e2c08d;
+  --vscode-gitDecoration-addedResourceForeground: #81b88b;
+  --vscode-gitDecoration-untrackedResourceForeground: #73c991;
+  --vscode-gitDecoration-renamedResourceForeground: #73c991;
+  --vscode-gitDecoration-deletedResourceForeground: #c74e39;
+  --ffe-selection: rgba(255, 255, 255, 0.08);
+  /* The file heatmap's colours, freshest first: the extension's freshFileExplorer.heatmap.age1-8. */
+  --ffe-age1: #00E5FF;
+  --ffe-age2: #26C6DA;
+  --ffe-age3: #29B6F6;
+  --ffe-age4: #42A5F5;
+  --ffe-age5: #5C6BC0;
+  --ffe-age6: #78909C;
+  --ffe-age7: #90A4AE;
+  --ffe-age8: #666666;
+  --vscode-textLink-foreground: #3794ff;
+  --vscode-textLink-activeForeground: #3794ff;
+}
+html.light {
+  color-scheme: light;
+  --vscode-gitDecoration-modifiedResourceForeground: #895503;
+  --vscode-gitDecoration-addedResourceForeground: #587c0c;
+  --vscode-gitDecoration-untrackedResourceForeground: #007100;
+  --vscode-gitDecoration-renamedResourceForeground: #007100;
+  --vscode-gitDecoration-deletedResourceForeground: #ad0707;
+  --ffe-selection: rgba(0, 0, 0, 0.07);
+  --ffe-age1: #00ACC1;
+  --ffe-age2: #0097A7;
+  --ffe-age3: #0288D1;
+  --ffe-age4: #1976D2;
+  --ffe-age5: #303F9F;
+  --ffe-age6: #546E7A;
+  --ffe-age7: #607D8B;
+  --ffe-age8: #78909C;
+  --vscode-textLink-foreground: #006ab1;
+  --vscode-textLink-activeForeground: #006ab1;
+}
+
+/* VS Code styles a webview's scrollbars itself; Orca's frame leaves them to Chromium. Same rules as VS Code. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background-color: var(--vscode-scrollbarSlider-background); }
+::-webkit-scrollbar-thumb:hover { background-color: var(--vscode-scrollbarSlider-hoverBackground); }
+::-webkit-scrollbar-thumb:active { background-color: var(--vscode-scrollbarSlider-activeBackground); }
+

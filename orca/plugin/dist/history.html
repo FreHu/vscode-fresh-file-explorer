@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Git Log -L</title>
+  <link rel="stylesheet" href="codicon.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      padding: 16px 20px;
+      font-family: var(--vscode-font-family);
+      font-size: var(--vscode-font-size);
+      color: var(--vscode-foreground);
+      margin: 0;
+    }
+    h2 {
+      margin: 0 0 4px 0;
+      font-size: 1.1em;
+    }
+    .subtitle {
+      color: var(--vscode-descriptionForeground);
+      font-size: 0.9em;
+      margin-bottom: 6px;
+    }
+    .git-command {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 0.82em;
+      color: var(--vscode-textPreformat-foreground);
+      background: var(--vscode-textPreformat-background, var(--vscode-editor-background));
+      border: 1px solid var(--vscode-panel-border);
+      border-radius: 3px;
+      padding: 2px 8px;
+      display: inline-block;
+      margin-bottom: 10px;
+      user-select: text;
+    }
+    .git-command[hidden] {
+      display: none;
+    }
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+      padding-bottom: 10px;
+      margin: -16px -20px 0;
+      padding: 16px 20px 10px;
+      border-bottom: 1px solid var(--vscode-panel-border);
+      margin-bottom: 12px;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .toolbar-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--vscode-panel-border);
+      margin: 0 2px;
+    }
+    button {
+      padding: 5px 12px;
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
+      border: none;
+      cursor: pointer;
+      font-family: var(--vscode-font-family);
+      font-size: var(--vscode-font-size);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    button:hover { background: var(--vscode-button-hoverBackground); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary {
+      background: var(--vscode-button-secondaryBackground);
+      color: var(--vscode-button-secondaryForeground);
+    }
+    button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
+    .search-bar {
+      margin-top: 8px;
+    }
+    .search-bar input[type="text"] {
+      flex: 1;
+      box-sizing: border-box;
+      height: 26px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: var(--vscode-input-background);
+      color: var(--vscode-input-foreground);
+      border: 1px solid var(--vscode-input-border, transparent);
+      font-family: var(--vscode-font-family);
+      font-size: var(--vscode-font-size);
+      min-width: 160px;
+      max-width: 420px;
+    }
+    .search-bar input[type="text"]:focus {
+      outline: 1px solid var(--vscode-focusBorder);
+      outline-offset: -1px;
+    }
+    .search-bar input.invalid { border-color: var(--vscode-inputValidation-errorBorder, #f85149); }
+    button.toggle {
+      background: transparent;
+      color: var(--vscode-foreground);
+      border: 1px solid transparent;
+      padding: 3px 6px;
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-weight: 600;
+      opacity: 0.7;
+    }
+    button.toggle:hover { background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground)); }
+    button.toggle.active {
+      opacity: 1;
+      background: var(--vscode-inputOption-activeBackground, transparent);
+      border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+      color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+    }
+    .search-bar select {
+      appearance: none;
+      box-sizing: border-box;
+      height: 26px;
+      padding: 2px 26px 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      background-color: var(--vscode-dropdown-background);
+      background-image: linear-gradient(45deg, transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px), currentColor calc(50% + 0.75px), transparent calc(50% + 0.75px)), linear-gradient(-45deg, transparent calc(50% - 0.75px), currentColor calc(50% - 0.75px), currentColor calc(50% + 0.75px), transparent calc(50% + 0.75px));
+      background-size: 6px 6px;
+      background-position: right 15px center, right 9px center;
+      background-repeat: no-repeat;
+      color: var(--vscode-dropdown-foreground);
+      border: 1px solid var(--vscode-dropdown-border);
+      font-family: var(--vscode-font-family);
+      font-size: var(--vscode-font-size);
+    }
+    .search-bar select:focus { outline: 1px solid var(--vscode-focusBorder);
+      outline-offset: -1px; }
+    .search-bar label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.85em;
+      color: var(--vscode-descriptionForeground);
+      user-select: none;
+      cursor: pointer;
+    }
+    mark.hl {
+      background: var(--vscode-editor-findMatchHighlightBackground, rgba(234,92,0,0.33));
+      color: inherit;
+      border-radius: 2px;
+    }
+    mark.hl.current {
+      background: var(--vscode-editor-findMatchBackground, rgba(234,92,0,0.6));
+      outline: 1px solid var(--vscode-editor-findMatchBorder, transparent);
+    }
+    .commit-row.match > .commit-header { border-left: 2px solid var(--vscode-editor-findMatchHighlightBackground, #ea5c00); }
+    body.filter-matches .commit-row:not(.match) { display: none; }
+    .hint {
+      font-size: 0.85em;
+      color: var(--vscode-descriptionForeground);
+    }
+    /* ── timeline ─────────────────────────────────── */
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .commit-row {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--vscode-panel-border);
+      border-bottom: none;
+    }
+    .commit-row:last-child { border-bottom: 1px solid var(--vscode-panel-border); }
+    .commit-row.focused > .commit-header { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+    .commit-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+      padding: 4px 10px 4px 4px;
+      flex-wrap: nowrap;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .commit-header:hover { background: var(--vscode-list-hoverBackground); }
+    .chevron {
+      flex-shrink: 0;
+      width: 16px;
+      text-align: center;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+    body.no-diff .ab-btn,
+    body.no-diff .diff-btn,
+    body.no-diff #compareBtn,
+    body.no-diff #clearBtn,
+    body.no-diff #selectionInfo {
+      display: none;
+    }
+    body.no-diff .hash {
+      pointer-events: none;
+      text-decoration: none;
+    }
+    .ab-btn {
+      flex-shrink: 0;
+      width: 24px;
+      height: 20px;
+      font-size: 0.72em;
+      font-weight: 700;
+      border-radius: 3px;
+      border: 1px solid var(--vscode-panel-border);
+      background: var(--vscode-button-secondaryBackground);
+      color: var(--vscode-button-secondaryForeground);
+      cursor: pointer;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.04em;
+    }
+    .ab-btn:hover { background: var(--vscode-button-secondaryHoverBackground); }
+    .diff-btn {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: none;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--vscode-icon-foreground, var(--vscode-foreground));
+      opacity: 0.7;
+      cursor: pointer;
+    }
+    .diff-btn:hover {
+      opacity: 1;
+      background: var(--vscode-toolbar-hoverBackground);
+    }
+    .ab-btn.sel-a {
+      background: var(--vscode-gitDecoration-addedResourceForeground, #2ea043);
+      color: #fff;
+      border-color: transparent;
+    }
+    .ab-btn.sel-b {
+      background: var(--vscode-gitDecoration-deletedResourceForeground, #f85149);
+      color: #fff;
+      border-color: transparent;
+    }
+    .hash {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 0.88em;
+      color: var(--vscode-textLink-foreground);
+      flex-shrink: 0;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .hash:hover { color: var(--vscode-textLink-activeForeground); }
+    .message {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .meta {
+      font-size: 0.82em;
+      color: var(--vscode-descriptionForeground);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .stat {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 0.82em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .stat-add {
+      color: var(--vscode-gitDecoration-addedResourceForeground, #2ea043);
+      display: inline-block;
+      min-width: 4ch;
+      text-align: right;
+    }
+    .stat-del {
+      color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149);
+      display: inline-block;
+      min-width: 4ch;
+      text-align: right;
+    }
+    .rename {
+      font-size: 0.78em;
+      color: var(--vscode-gitDecoration-renamedResourceForeground, var(--vscode-descriptionForeground));
+      white-space: nowrap;
+      flex-shrink: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      cursor: default;
+    }
+    .hunk {
+      display: none;
+      padding: 0 12px 10px 46px;
+      overflow-x: auto;
+    }
+    .commit-row.expanded .hunk { display: block; }
+    .commit-body:empty { display: none; }
+    .commit-body {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0 0 8px;
+      padding: 6px 10px;
+      border-left: 2px solid var(--vscode-textBlockQuote-border, var(--vscode-panel-border));
+      background: var(--vscode-textBlockQuote-background, transparent);
+      line-height: 1.45;
+    }
+    .body-marker {
+      margin-left: 6px;
+      color: var(--vscode-descriptionForeground);
+    }
+    .cm-trailer { color: var(--vscode-symbolIcon-classForeground, var(--vscode-textPreformat-foreground)); }
+    .cm-email { color: var(--vscode-descriptionForeground); }
+    .cm-code {
+      font-family: var(--vscode-editor-font-family, monospace);
+      color: var(--vscode-textPreformat-foreground);
+      background: var(--vscode-textPreformat-background, transparent);
+      border-radius: 3px;
+      padding: 0 2px;
+    }
+    .cm-link { color: var(--vscode-textLink-foreground); }
+    .cm-link:hover { color: var(--vscode-textLink-activeForeground); }
+    .cm-issue, .cm-hash { color: var(--vscode-textLink-foreground); }
+    .cm-hash { font-family: var(--vscode-editor-font-family, monospace); font-size: 0.95em; }
+    pre.diff {
+      margin: 0;
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: var(--vscode-editor-font-size, 12px);
+      line-height: 1.4;
+      white-space: pre;
+    }
+    .diff-hunk-header { color: var(--vscode-gitDecoration-modifiedResourceForeground, #d4a017); }
+    .diff-add { color: var(--vscode-gitDecoration-addedResourceForeground, #2ea043); }
+    .diff-del { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+    .diff-ctx { color: var(--vscode-foreground); opacity: 0.7; }
+    .empty-state {
+      padding: 32px 0;
+      text-align: center;
+      color: var(--vscode-descriptionForeground);
+    }
+    /* ── line changes chart ────────────────────── */
+    .chart-section {
+      margin-bottom: 12px;
+      border: 1px solid var(--vscode-panel-border);
+      border-radius: 3px;
+    }
+    .chart-section summary {
+      cursor: pointer;
+      padding: 6px 10px;
+      font-size: 0.85em;
+      font-weight: 600;
+      color: var(--vscode-descriptionForeground);
+      user-select: none;
+      list-style: none;
+    }
+    .chart-section summary::before {
+      content: "▶ ";
+      font-size: 0.7em;
+    }
+    .chart-section[open] summary::before {
+      content: "▼ ";
+    }
+    .chart-section summary::-webkit-details-marker { display: none; }
+    .chart-container {
+      padding: 0 4px 4px;
+      position: relative;
+    }
+    .chart-container svg {
+      display: block;
+      width: 100%;
+    }
+    .chart-tooltip {
+      display: none;
+      position: absolute;
+      pointer-events: none;
+      background: var(--vscode-editorWidget-background);
+      border: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border));
+      padding: 6px 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      z-index: 10;
+      max-width: 320px;
+      white-space: nowrap;
+    }
+    .chart-tooltip .hash {
+      color: var(--vscode-textLink-foreground);
+      font-family: var(--vscode-editor-font-family, monospace);
+    }
+    .chart-tooltip .author {
+      color: var(--vscode-descriptionForeground);
+    }
+    .chart-tooltip .message {
+      color: var(--vscode-foreground);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 280px;
+    }
+    .chart-tooltip .stat {
+      color: var(--vscode-descriptionForeground);
+    }
+    .chart-tooltip .stat .added { color: var(--vscode-gitDecoration-addedResourceForeground, #2ea043); }
+    .chart-tooltip .stat .deleted { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+    .pan-scrollbar {
+      display: none;
+      position: relative;
+      height: 12px;
+      margin: 4px 40px 0 40px;
+      background: var(--vscode-scrollbar-shadow, rgba(0,0,0,0.1));
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .pan-thumb {
+      position: absolute;
+      top: 1px;
+      height: 10px;
+      min-width: 20px;
+      background: var(--vscode-scrollbarSlider-background, rgba(121,121,121,0.4));
+      border-radius: 5px;
+      cursor: grab;
+    }
+    .pan-thumb:hover {
+      background: var(--vscode-scrollbarSlider-hoverBackground, rgba(121,121,121,0.7));
+    }
+    .pan-thumb:active {
+      background: var(--vscode-scrollbarSlider-activeBackground, rgba(121,121,121,0.9));
+      cursor: grabbing;
+    }
+  </style>
+  <link rel="stylesheet" href="orca-theme.css">
+</head>
+<body>
+  <div class="sticky-header">
+    <h2 id="title">Git Log -L</h2>
+    <p class="subtitle" id="subtitle">Loading...</p>
+    <code class="git-command" id="gitCommand" hidden></code>
+    <div class="toolbar">
+      <button id="compareBtn" disabled>Compare A → B</button>
+      <button id="clearBtn" class="secondary">Clear</button>
+      <span id="selectionInfo" class="hint"></span>
+      <div class="toolbar-sep"></div>
+      <button id="prevBtn" class="secondary" disabled title="Previous commit (Ctrl+Left)"><i class="codicon codicon-arrow-left"></i>Prev</button>
+      <button id="nextBtn" class="secondary" disabled title="Next commit (Ctrl+Right)">Next<i class="codicon codicon-arrow-right"></i></button>
+      <div class="toolbar-sep"></div>
+      <button id="expandAllBtn" class="secondary" title="Expand all (Ctrl+*)"><i class="codicon codicon-expand-all"></i>Expand All</button>
+      <button id="collapseAllBtn" class="secondary" title="Collapse all (Ctrl+/)"><i class="codicon codicon-collapse-all"></i>Collapse All</button>
+    </div>
+    <div class="toolbar search-bar">
+      <input id="searchInput" type="text" placeholder="Search messages and diffs (Ctrl+F)" spellcheck="false">
+      <button id="regexBtn" class="toggle" title="Use regular expression">.*</button>
+      <button id="caseBtn" class="toggle" title="Match case">Aa</button>
+      <select id="scopeSel" title="Where to search">
+        <option value="all">Message + diff</option>
+        <option value="message">Message only</option>
+        <option value="diff">Diff only</option>
+      </select>
+      <button id="prevMatchBtn" class="secondary" disabled title="Previous match (Shift+Enter)" aria-label="Previous match"><i class="codicon codicon-arrow-up"></i></button>
+      <button id="nextMatchBtn" class="secondary" disabled title="Next match (Enter)" aria-label="Next match"><i class="codicon codicon-arrow-down"></i></button>
+      <label><input type="checkbox" id="onlyMatchesChk"> Only matches</label>
+      <span id="searchInfo" class="hint"></span>
+    </div>
+  </div>
+
+  <details id="chartSection" class="chart-section" open>
+    <summary>Line Changes</summary>
+    <div id="chartContainer" class="chart-container">
+      <div id="chartTooltip" class="chart-tooltip"></div>
+    </div>
+    <div class="pan-scrollbar" id="panScrollbar"><div class="pan-thumb" id="panThumb"></div></div>
+  </details>
+
+  <div id="timeline" class="timeline">
+    <div class="empty-state">Loading commits...</div>
+  </div>
+
+  <script src="history.js"></script>
+</body>
+</html>
