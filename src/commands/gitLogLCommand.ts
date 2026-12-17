@@ -4,6 +4,7 @@ import { execGitWithArgs } from "../git/gitOperations";
 import { ConfigService } from "../config/configService";
 import { parseGitLogL } from "../git/gitLogLParser";
 import { GitLogLPanel } from "../logL/gitLogLPanel";
+import { readFileHistory } from "../logL/fileHistoryData";
 import { log, showWarning, showError } from "../extension/logger";
 import { FreshFileItem } from "../fresh-files/freshFileTreeItems";
 import { formatGitCommand, escapeRegex } from "../utils/formatUtils";
@@ -143,13 +144,7 @@ export async function handlegitLogFile(extensionUri: vscode.Uri, arg?: FreshFile
   log(`git log --follow -p: ${relativePath}`, "info");
 
   try {
-    const args = ["log", "--use-mailmap", "--follow", "-p", "--", relativePath];
-    const rawOutput = await execGitWithArgs(
-      args,
-      repoRoot,
-      { timeout: ConfigService.getGitTimeoutMs() },
-    );
-    const commits = parseGitLogL(rawOutput);
+    const { commits, args } = await readFileHistory(repoRoot, relativePath);
     log(`git log file: parsed ${commits.length} commits`, "info");
 
     if (commits.length === 0) {

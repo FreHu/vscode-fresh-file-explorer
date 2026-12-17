@@ -5,7 +5,8 @@ import { gitUri } from "../git/gitUri";
 import { getCommitParent, getCommitChanges } from "../git/gitCommitQueries";
 import { openCommitByHash } from "../commands/openCommitCommand";
 import { GitLogLCommit } from "../git/gitLogLParser";
-import { CommitData, GitLogLToWebview, GitLogLFromWebview } from "../webview/messages";
+import { GitLogLToWebview, GitLogLFromWebview } from "../webview/messages";
+import { toCommitData } from "./fileHistoryData";
 import { getGitLogLPanelHtml } from "./gitLogLPanelUI";
 import { log, showError } from "../extension/logger";
 import { normalizePath } from "../utils";
@@ -119,21 +120,7 @@ export class GitLogLPanel {
     // the rename badge when the path actually changes at this boundary.
     const result = this._post({
       command: "setCommits",
-      commits: commits.map((c, i): CommitData => {
-        const newerPath = i === 0 ? currentRelative : (commits[i - 1].filePathAtCommit ?? currentRelative);
-        const thisPath = c.filePathAtCommit ?? currentRelative;
-        return {
-          hash: c.hash,
-          shortHash: c.shortHash,
-          author: c.author,
-          date: c.date.toISOString(),
-          message: c.message,
-          hunk: c.hunk,
-          added: c.added,
-          removed: c.removed,
-          filePathAtCommit: thisPath !== newerPath ? thisPath : null,
-        };
-      }),
+      commits: toCommitData(commits, currentRelative),
       label: this._label,
       gitCommand: this._gitCommand,
       mode: this._mode,
