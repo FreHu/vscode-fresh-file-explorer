@@ -10,6 +10,8 @@ export interface Comparison {
   /** Empty means HEAD: the checked-out commit plus pending changes. */
   source: string
   target: string
+  /** Names what a one-commit comparison shows: the commit's subject. Changing the refs drops it. */
+  label?: string
 }
 
 /** Holds what a comparison's files are: still loading, failed, or loaded. */
@@ -34,6 +36,16 @@ function scopeTree(nodes: readonly TreeNode[], id: string): TreeNode[] {
     : { ...node, key: scopedKey(id, node.key), children: scopeTree(node.children, id) }))
 }
 
+/**
+ * Turns what was picked or typed for Add commit into that commit's own change: the commit against
+ * its first parent, named by its subject when the recent commits list it.
+ */
+export function commitComparison(picked: string, commits: readonly { hash: string; subject: string }[]): Omit<Comparison, 'id'> {
+  const ref = picked.trim()
+  const known = ref.length >= 4 ? commits.find(c => c.hash.startsWith(ref.toLowerCase())) : undefined
+  return { source: ref, target: `${ref}^`, ...(known ? { label: known.subject } : {}) }
+}
+
 /** Makes a short id that no comparison in `taken` has. */
 export function newComparisonId(taken: readonly Comparison[], random: () => number = Math.random): string {
   for (;;) {
@@ -50,8 +62,10 @@ export function readComparisons(saved: string | null, legacy: { source: string; 
   try {
     const list: unknown = saved ? JSON.parse(saved) : null
     if (Array.isArray(list)) {
-      const valid = list.filter((c): c is Comparison =>
-        typeof c?.id === 'string' && c.id !== '' && typeof c.source === 'string' && typeof c.target === 'string' && c.target !== '')
+      const valid = list
+        .filter((c): c is Comparison =>
+          typeof c?.id === 'string' && c.id !== '' && typeof c.source === 'string' && typeof c.target === 'string' && c.target !== '')
+        .map(({ id, source, target, label }) => ({ id, source, target, ...(typeof label === 'string' && label ? { label } : {}) }))
       if (valid.length) return valid
     }
   } catch {

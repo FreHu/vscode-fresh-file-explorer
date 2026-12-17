@@ -87,6 +87,9 @@
   {/if}
   <button type="submit" hidden aria-hidden="true"></button>
 </form>
+{#if comparison.label}
+  <div class="label" title={comparison.label}><i class="codicon codicon-git-commit"></i><span class="subject">{comparison.label}</span></div>
+{/if}
 
 <style>
   .comparison {
@@ -110,6 +113,21 @@
   .comparison :global(input:focus) {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
+  }
+  /* A one-commit comparison's subject, lined up under the fields (row padding plus the chevron). */
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: -2px 8px 2px 36px;
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .label .subject {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .remove {
     opacity: 0.6;

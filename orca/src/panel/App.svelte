@@ -7,13 +7,14 @@
   import FileTree from './FileTree.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import ComparisonRow from './ComparisonRow.svelte'
+  import RefField from './RefField.svelte'
   import { folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
   import { buildTree, heatLevel, spanDays, visibleRows, type VisibleRow } from './rows'
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
   import { filterRepos, searchTerms } from './search'
-  import { comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
+  import { commitComparison, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
 
   type TabName = 'compare' | 'fresh'
   type Load = { state: 'idle' } | { state: 'loading' } | { state: 'done'; repos: RepoFiles[] } | { state: 'failed'; message: string }
@@ -215,9 +216,9 @@
     refList = null
   }
 
-  /** Gives one comparison new refs and reloads it alone. */
+  /** Gives one comparison new refs and reloads it alone; its label no longer fits, so it goes. */
   function changeComparison(id: string, source: string, target: string): void {
-    comparisons = comparisons.map(c => (c.id === id ? { ...c, source, target } : c))
+    comparisons = comparisons.map(c => (c.id === id ? { id, source, target } : c))
     void loadComparison(id, false)
   }
 
@@ -235,16 +236,35 @@
    * Adds a comparison below the others. An empty target leaves a blank row for you to fill in;
    * a filled one loads at once, or shows the existing comparison with the same refs.
    */
-  function addComparison(source: string, target: string): void {
+  function addComparison(source: string, target: string, label?: string): void {
     const same = target && comparisons.find(c => c.source === source && c.target === target)
     if (same) {
       showComparison(same.id, false)
       return
     }
     const id = newComparisonId(comparisons)
-    comparisons = [...comparisons, { id, source, target }]
+    comparisons = [...comparisons, { id, source, target, ...(label ? { label } : {}) }]
     if (target) void loadComparison(id, false)
     showComparison(id, !target)
+  }
+
+  /** Shows the Add commit picker. */
+  let pickingCommit = $state(false)
+  let commitDraft = $state('')
+  function openCommitPicker(): void {
+    commitDraft = ''
+    pickingCommit = true
+    queueMicrotask(() => document.querySelector<HTMLInputElement>('.add-commit input')?.focus())
+  }
+  /** Adds the picked or typed commit as its own change; nothing picked closes the picker. */
+  function addPickedCommit(): void {
+    if (!pickingCommit) return
+    const picked = commitDraft.trim()
+    pickingCommit = false
+    if (!picked) return
+    const recent = (refList ?? []).flatMap(r => r.commits)
+    const c = commitComparison(picked, recent)
+    addComparison(c.source, c.target, c.label)
   }
 
   /** Removes a comparison; the last one always stays, so the tab has something to compare. */
@@ -360,7 +380,7 @@
           // The commit's own change, as a comparison of its own beside the others: one diff per file, a click away.
           const sha = file.commit.slice(0, 12)
           showTab('compare')
-          addComparison(sha, `${sha}^`)
+          addComparison(sha, `${sha}^`, file.message?.split('\n')[0].trim())
         }
         return
       case 'copyRelative':
@@ -469,6 +489,9 @@
         <button class="text-button" title="Add a comparison below the others, each with its own refs" onclick={() => addComparison('', '')}>
           <i class="codicon codicon-add"></i> Add comparison
         </button>
+        <button class="text-button" title="Pick a commit and compare it with its parent: that commit's own change" onclick={openCommitPicker}>
+          <i class="codicon codicon-git-commit"></i> Add commit
+        </button>
         <span class="spacer"></span>
       {:else}
         <label>
@@ -484,6 +507,16 @@
         <i class="codicon codicon-refresh"></i>
       </button>
     </div>
+    {#if tab === 'compare' && pickingCommit}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <form class="add-commit" onsubmit={event => { event.preventDefault(); addPickedCommit() }}
+        onkeydown={event => { if (event.key === 'Escape') { commitDraft = ''; addPickedCommit() } }}>
+        <i class="codicon codicon-git-commit"></i>
+        <RefField label="Commit" title="A commit to add as its own change: search by message, hash, author or tag, or paste any hash"
+          placeholder="Search commits, or paste a hash" bind:value={commitDraft} refs={refList} {display} onwant={loadRefs} onpick={addPickedCommit} />
+        <button type="submit" hidden aria-hidden="true"></button>
+      </form>
+    {/if}
     <div class="controls">
       <label>
         <span class="caption">Group by</span>
@@ -665,8 +698,9 @@
     font-size: 12px;
     white-space: nowrap;
   }
-  header input,
-  header select {
+  /* Global within the header, so a child component's field (Add commit's picker) matches the panel's own. */
+  header :global(input),
+  header :global(select) {
     flex: 1;
     min-width: 0;
     height: 24px;
@@ -677,8 +711,8 @@
     border: 1px solid var(--vscode-input-border);
     border-radius: 4px;
   }
-  header input:focus,
-  header select:focus {
+  header :global(input:focus),
+  header :global(select:focus) {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
   }
@@ -701,6 +735,16 @@
   }
   .text-button:hover {
     background: var(--vscode-toolbar-hoverBackground);
+  }
+  /* Add commit's picker: one field, its list spanning the panel below it. */
+  .add-commit {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .add-commit > .codicon {
+    color: var(--vscode-descriptionForeground);
   }
   /* Each comparison: its own row of refs, its files below, a line between comparisons. */
   .comparison-section + .comparison-section {

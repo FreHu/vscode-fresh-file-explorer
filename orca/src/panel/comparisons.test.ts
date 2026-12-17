@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { FileRow, RepoFiles } from 'orca'
-import { comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
+import { commitComparison, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
 import { folderOfKey } from './menu'
 import { visibleRows } from './rows'
 
@@ -39,6 +39,18 @@ test('the saved list is read back; nothing saved, or junk, gives the earlier sin
 
 test('a blank row someone added and never filled in is not restored', () => {
   assert.deepEqual(readComparisons(JSON.stringify([rolling, { id: 'new', source: '', target: '' }]), { source: '', target: '' }), [rolling])
+})
+
+test("a picked commit becomes its own change, named by its subject when it's known", () => {
+  const commits = [{ hash: 'abcdef1234567890', subject: 'Search box' }]
+  assert.deepEqual(commitComparison('abcdef123456', commits), { source: 'abcdef123456', target: 'abcdef123456^', label: 'Search box' })
+  assert.deepEqual(commitComparison(' 9999999 ', commits), { source: '9999999', target: '9999999^' })
+  assert.deepEqual(commitComparison('main', commits), { source: 'main', target: 'main^' })
+})
+
+test('a label is kept when saved, and dropped when not text', () => {
+  const saved = JSON.stringify([{ ...rolling, label: 'Search box' }, { ...branch, label: 7 }])
+  assert.deepEqual(readComparisons(saved, { source: '', target: '' }), [{ ...rolling, label: 'Search box' }, branch])
 })
 
 test('a new id differs from every taken one', () => {
