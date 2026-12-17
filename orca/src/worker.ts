@@ -207,11 +207,11 @@ async function loadFresh(repo: RepoInfo, days: number): Promise<RepoFiles> {
   return { repo: repoKey(repo), files: freshRows(repo, shown), error: pendingError ?? error?.message }
 }
 
-async function loadCompare(repo: RepoInfo, target: string): Promise<RepoFiles> {
+async function loadCompare(repo: RepoInfo, source: string, target: string): Promise<RepoFiles> {
   const key = repoKey(repo)
   try {
-    const { base } = await resolveComparisonBase(repo.repoFullPath, target, HEAD_SOURCE, 'merge')
-    const { files, mergeCone } = await fetchComparisonFiles(asAbsolutePath(repo.repoFullPath), base, HEAD_SOURCE, { withCommitInfo: true })
+    const { base } = await resolveComparisonBase(repo.repoFullPath, target, source, 'merge')
+    const { files, mergeCone } = await fetchComparisonFiles(asAbsolutePath(repo.repoFullPath), base, source, { withCommitInfo: true })
     const rows: FileRow[] = files.map(f => ({
       key: rowKey(key, f.pathInRepo),
       repo: key,
@@ -272,9 +272,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { watching: !('error' in ws) }
   })
 
-  orca.panels.handle('compare.load', async ({ target }) => {
+  orca.panels.handle('compare.load', async ({ source, target }) => {
     const ws = await requireWorkspace(orca)
-    return plainJson({ repos: await Promise.all(ws.repos.map(r => loadCompare(r, target.trim() || 'HEAD~10'))) })
+    const from = source?.trim() || HEAD_SOURCE
+    return plainJson({ repos: await Promise.all(ws.repos.map(r => loadCompare(r, from, target.trim() || 'HEAD~10'))) })
   })
 
   orca.panels.handle('fresh.load', async ({ days }) => {

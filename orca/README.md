@@ -2,7 +2,7 @@
 
 See what changed lately, across every git repository inside your workspace folder: a parent folder holding several checkouts, submodules, or a single repo.
 
-- **Compare** lists the files changed between HEAD and any ref git understands, with your pending changes on top. `HEAD~10` rolls along with each commit; a branch shows what your work adds since it diverged; `<sha>^` shows one commit.
+- **Compare** lists the files changed between two refs git understands. The left one defaults to HEAD, and then your pending changes show on top. Against `HEAD~10` it rolls along with each commit; against a branch it shows what your work adds since it diverged; `<sha>` against `<sha>^` shows one commit.
 - **Fresh** lists the files changed in the last day, week or month, pending first, newest first.
 
 The lists update as files change, including changes made by agents and in terminals. Click a file to open it. The clock on its row, or Shift+Enter, opens its **File History**: every commit that touched it, with each commit's changes and a chart of lines added and removed.

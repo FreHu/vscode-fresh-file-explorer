@@ -36,7 +36,8 @@ declare module 'orca' {
       output: { name: string; root: string; repos: string[] } | { error: string }
     }
     /** Files changed between `target` and HEAD, plus pending changes, per repo. */
-    'compare.load': { input: { target: string }; output: { repos: RepoFiles[] } }
+    /** `source` defaults to HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. */
+    'compare.load': { input: { source?: string; target: string }; output: { repos: RepoFiles[] } }
     /** Files changed in the last `days` days (fractions for hours; 0 for pending only), pending first, per repo. */
     'fresh.load': { input: { days: number }; output: { repos: RepoFiles[] } }
     /** Opens a file of the focused workspace in an Orca editor tab. */

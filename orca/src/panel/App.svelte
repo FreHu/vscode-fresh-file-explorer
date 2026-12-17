@@ -21,6 +21,9 @@
   let tab = $state<TabName>(saved('tab', 'compare') === 'fresh' ? 'fresh' : 'compare')
   let target = $state(saved('target', 'HEAD~10'))
   let targetDraft = $state(saved('target', 'HEAD~10'))
+  /** Empty means HEAD: the checked-out commit plus pending changes. */
+  let source = $state(saved('source', ''))
+  let sourceDraft = $state(saved('source', ''))
   /** The chosen window by its label (`1 day`, `3 hours`), so it survives the setting's list changing. */
   let windowLabel = $state(saved('window', ''))
   let windows = $state<TimeWindow[]>(timeWindows({}))
@@ -32,6 +35,7 @@
   )
   $effect(() => localStorage.setItem('ffe.tab', tab))
   $effect(() => localStorage.setItem('ffe.target', target))
+  $effect(() => localStorage.setItem('ffe.source', source))
   $effect(() => localStorage.setItem('ffe.window', currentWindow.label))
 
   let workspaceName = $state<string | null>(null)
@@ -76,7 +80,7 @@
   }
 
   const loaders: Record<TabName, (quiet: boolean) => Promise<void>> = {
-    compare: loader('compare', () => orca.plugin.request('compare.load', { target })),
+    compare: loader('compare', () => orca.plugin.request('compare.load', { source, target })),
     // days 0 asks for pending changes only.
     fresh: loader('fresh', () => orca.plugin.request('fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 })),
   }
@@ -101,9 +105,17 @@
     }
   }
 
-  function submitTarget(): void {
-    target = targetDraft.trim() || 'HEAD~10'
-    targetDraft = target
+  /** Applies both ref fields when either changed. */
+  function submitRefs(): void {
+    const nextTarget = targetDraft.trim() || 'HEAD~10'
+    const nextSource = sourceDraft.trim() === 'HEAD' ? '' : sourceDraft.trim()
+    targetDraft = nextTarget
+    sourceDraft = nextSource
+    if (nextTarget === target && nextSource === source) {
+      return
+    }
+    target = nextTarget
+    source = nextSource
     void loaders.compare(false)
   }
 
@@ -165,11 +177,11 @@
     </div>
     <div class="controls">
       {#if tab === 'compare'}
-        <form onsubmit={event => { event.preventDefault(); submitTarget() }}>
-          <label>
-            <span class="caption">HEAD against</span>
-            <input bind:value={targetDraft} placeholder="HEAD~10, main, a commit" spellcheck="false" onblur={() => { if (targetDraft.trim() !== target) submitTarget() }} />
-          </label>
+        <form class="refs" onsubmit={event => { event.preventDefault(); submitRefs() }}>
+          <input aria-label="Compare" title="Compare: empty for HEAD and your pending changes" bind:value={sourceDraft} placeholder="HEAD" spellcheck="false" onblur={submitRefs} />
+          <span class="caption">against</span>
+          <input aria-label="Against" title="Against: a branch, HEAD~10, a commit, or SHA^ for one commit" bind:value={targetDraft} placeholder="HEAD~10, main, a commit" spellcheck="false" onblur={submitRefs} />
+          <button type="submit" hidden aria-hidden="true"></button>
         </form>
       {:else}
         <label>
