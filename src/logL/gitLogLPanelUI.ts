@@ -273,6 +273,29 @@ export function getGitLogLPanelHtml(cspSource: string, scriptUri: string, codico
       min-width: 0;
       cursor: default;
     }
+    /* The release a run of commits shipped in, on the newest of them. */
+    .release {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 6px;
+      border: 1px solid var(--vscode-gitDecoration-addedResourceForeground, #2ea043);
+      border-radius: 9px;
+      font-size: 0.78em;
+      line-height: 1.5;
+      color: var(--vscode-gitDecoration-addedResourceForeground, #2ea043);
+      white-space: nowrap;
+      cursor: default;
+    }
+    .release.unreleased {
+      border-style: dashed;
+      border-color: var(--vscode-descriptionForeground);
+      color: var(--vscode-descriptionForeground);
+    }
+    .release .codicon {
+      font-size: 12px;
+    }
     .hunk {
       display: none;
       padding: 0 12px 10px 46px;

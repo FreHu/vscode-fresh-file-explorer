@@ -123,6 +123,8 @@ export interface CommitData {
   removed: number;
   /** Non-null when the file had a different path at this commit (rename detected) */
   filePathAtCommit: string | null;
+  /** The release tag that shipped this commit, null while none has; unset when the repo has no tags. */
+  release?: string | null;
 }
 
 /** The `showAuthor`, `showDate`, `dateFormat` and `showGitCommand` settings, as a page needs them. */
