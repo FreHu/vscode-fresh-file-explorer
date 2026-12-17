@@ -56,6 +56,15 @@ html.dark {
   --vscode-gitDecoration-renamedResourceForeground: #73c991;
   --vscode-gitDecoration-deletedResourceForeground: #c74e39;
   --ffe-selection: rgba(255, 255, 255, 0.08);
+  /* The file heatmap's colours, freshest first: the extension's freshFileExplorer.heatmap.age1-8. */
+  --ffe-age1: #00E5FF;
+  --ffe-age2: #26C6DA;
+  --ffe-age3: #29B6F6;
+  --ffe-age4: #42A5F5;
+  --ffe-age5: #5C6BC0;
+  --ffe-age6: #78909C;
+  --ffe-age7: #90A4AE;
+  --ffe-age8: #666666;
   --vscode-textLink-foreground: #3794ff;
   --vscode-textLink-activeForeground: #3794ff;
 }
@@ -67,6 +76,14 @@ html.light {
   --vscode-gitDecoration-renamedResourceForeground: #007100;
   --vscode-gitDecoration-deletedResourceForeground: #ad0707;
   --ffe-selection: rgba(0, 0, 0, 0.07);
+  --ffe-age1: #00ACC1;
+  --ffe-age2: #0097A7;
+  --ffe-age3: #0288D1;
+  --ffe-age4: #1976D2;
+  --ffe-age5: #303F9F;
+  --ffe-age6: #546E7A;
+  --ffe-age7: #607D8B;
+  --ffe-age8: #78909C;
   --vscode-textLink-foreground: #006ab1;
   --vscode-textLink-activeForeground: #006ab1;
 }

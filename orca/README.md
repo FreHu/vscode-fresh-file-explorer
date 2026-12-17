@@ -3,7 +3,9 @@
 See what changed lately, across every git repository inside your workspace folder: a parent folder holding several checkouts, submodules, or a single repo.
 
 - **Compare** lists the files changed between two refs git understands. The left one defaults to HEAD, and then your pending changes show on top. Against `HEAD~10` it rolls along with each commit; against a branch it shows what your work adds since it diverged; `<sha>` against `<sha>^` shows one commit.
-- **Fresh** lists the files changed in the last day, week or month, pending first, newest first.
+- **Fresh** lists the files changed within a time window, pending first, newest first. The windows run from 3 hours to 3 months; change them under the plugin's Time windows setting.
+
+Group either list by folder, flat, author, commit or moon phase. The heatmap toggle colours file names by age, as the extension's file heatmap does in VS Code's Explorer.
 
 The lists update as files change, including changes made by agents and in terminals. Click a file to open it. The clock on its row, or Shift+Enter, opens its **File History**: every commit that touched it, with each commit's changes and a chart of lines added and removed.
 

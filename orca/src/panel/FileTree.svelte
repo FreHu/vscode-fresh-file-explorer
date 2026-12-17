@@ -9,6 +9,7 @@
     selected,
     label,
     display,
+    heat,
     onselect,
     ontoggle,
     onopen,
@@ -18,6 +19,8 @@
     selected: string | undefined
     label: string
     display: CommitDisplayOptions
+    /** Gives a file's age colour (1 freshest … 7) while the heatmap is on; undefined leaves git's colours. */
+    heat: ((date: number | undefined) => number | undefined) | undefined
     onselect: (key: string) => void
     ontoggle: (key: string) => void
     onopen: (key: string) => void
@@ -104,7 +107,9 @@
       {#if row.kind === 'file'}
         <span class="twistie"></span>
         <i class="codicon codicon-file icon"></i>
-        <span class="label {row.row.pending ? `pending ${statusClass(row.row.status)}` : ''}" class:deleted-file={row.row.status === 'D'}
+        {@const level = heat?.(row.row.date)}
+        <span class="label {level ? '' : row.row.pending ? `pending ${statusClass(row.row.status)}` : ''}" class:deleted-file={row.row.status === 'D'}
+          style:color={level ? `var(--ffe-age${level})` : undefined}
           title={row.row.message ? `${row.row.path}\n${row.row.author ?? ''}\n${row.row.message}` : row.row.path}>
           {row.row.path.slice(row.row.path.lastIndexOf('/') + 1)}
         </span>

@@ -5,7 +5,7 @@
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
   import { displayOptions, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
-  import { buildTree, visibleRows } from './rows'
+  import { buildTree, heatLevel, spanDays, visibleRows } from './rows'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
 
@@ -27,6 +27,9 @@
   })
   $effect(() => localStorage.setItem('ffe.grouping.compare', grouping.compare))
   $effect(() => localStorage.setItem('ffe.grouping.fresh', grouping.fresh))
+  /** Colours file names by age, as the extension's file heatmap does in the Explorer. */
+  let heatmap = $state(saved('heatmap', 'false') === 'true')
+  $effect(() => localStorage.setItem('ffe.heatmap', String(heatmap)))
   let target = $state(saved('target', 'HEAD~10'))
   let targetDraft = $state(saved('target', 'HEAD~10'))
   /** Empty means HEAD: the checked-out commit plus pending changes. */
@@ -65,6 +68,11 @@
 
   const current = $derived(loads[tab])
   const tree = $derived(current.state === 'done' ? buildTree(current.repos, grouping[tab]) : [])
+  // The Fresh tab scales over its time window, as the extension does; Compare has none, so over its oldest file.
+  const heatDays = $derived(current.state !== 'done' ? 0
+    : tab === 'fresh' && currentWindow.type === 'historical' ? currentWindow.days
+    : spanDays(current.repos))
+  const heat = $derived(heatmap ? (date: number | undefined) => heatLevel(date, heatDays) : undefined)
   const rows = $derived(visibleRows(tree, collapsed))
   const failedRepos = $derived(current.state === 'done' ? current.repos.filter(r => r.error) : [])
   const fileRows = $derived(new Map(rows.flatMap(r => (r.kind === 'file' ? [[r.key, r.row] as [string, FileRow]] : []))))
@@ -201,13 +209,23 @@
           </select>
         </label>
       {/if}
-      <select class="grouping" aria-label="Group by" title="Group by" bind:value={grouping[tab]}>
-        {#each GROUPING_MODE_OPTIONS as option (option.mode)}
-          <option value={option.mode}>{option.label}</option>
-        {/each}
-      </select>
       <button class="icon-button" title="Refresh" aria-label="Refresh" onclick={() => void loaders[tab](false)}>
         <i class="codicon codicon-refresh"></i>
+      </button>
+    </div>
+    <div class="controls">
+      <label>
+        <span class="caption">Group by</span>
+        <select class="grouping" bind:value={grouping[tab]}>
+          {#each GROUPING_MODE_OPTIONS as option (option.mode)}
+            <option value={option.mode}>{option.label}</option>
+          {/each}
+        </select>
+      </label>
+      <button class="icon-button" class:on={heatmap} aria-pressed={heatmap}
+        title={heatmap ? 'Heatmap on: file names coloured by age' : 'Heatmap: colour file names by age'}
+        aria-label="Heatmap" onclick={() => (heatmap = !heatmap)}>
+        <i class="codicon codicon-color-mode"></i>
       </button>
     </div>
   </header>
@@ -229,6 +247,7 @@
         {rows}
         {selected}
         {display}
+        {heat}
         label={tab === 'compare' ? 'Changed files' : 'Fresh files'}
         onselect={key => (selected = key)}
         ontoggle={toggle}
@@ -318,10 +337,9 @@
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
   }
-  select.grouping {
-    flex: 0 0 auto;
-    width: auto;
-    max-width: 9.5em;
+  .icon-button.on {
+    color: var(--ffe-age1);
+    background: var(--vscode-toolbar-hoverBackground);
   }
   .icon-button {
     border: none;

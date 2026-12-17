@@ -3,6 +3,7 @@
 import type { FileRow, RepoFiles } from 'orca'
 import type { GroupingMode } from '../../../src/fresh-files/groupingMode'
 import { getMoonPhase, MOON_PHASE_ORDER } from '../../../src/fresh-files/moonPhase'
+import { computeHeatmapBucket } from '../../../src/heatmap/heatmapUtils'
 
 /** Names the icon of a group row: who, which commit, uncommitted, or a moon phase (its emoji is in the label). */
 export type GroupIcon = 'author' | 'commit' | 'pending' | 'moon'
@@ -224,4 +225,21 @@ export function treeKeyAction(
       return undefined
     }
   }
+}
+
+/**
+ * Says which of the heatmap's age colours (1 freshest … 7) a file gets, scaled over `windowDays`
+ * with the extension's own curve. Undefined when the file has no date or the window is empty.
+ */
+export function heatLevel(date: number | undefined, windowDays: number, now = Date.now()): number | undefined {
+  if (date === undefined || !(windowDays > 0)) {
+    return undefined
+  }
+  return computeHeatmapBucket(new Date(date), windowDays, now) + 1
+}
+
+/** Spans the heatmap from now back to the oldest dated file, for a list with no time window of its own. */
+export function spanDays(repos: readonly RepoFiles[], now = Date.now()): number {
+  const oldest = Math.min(...repos.flatMap(r => r.files.map(f => f.date ?? now)))
+  return Number.isFinite(oldest) ? Math.max(0, (now - oldest) / 86_400_000) : 0
 }
