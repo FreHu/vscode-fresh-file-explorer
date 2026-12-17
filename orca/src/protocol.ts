@@ -38,7 +38,19 @@ declare module 'orca' {
     source?: string
   }
 
+  /** One right-click action on a file or folder of the focused workspace. */
+  type FileAct =
+    | { action: 'paths'; repo: string; path: string }
+    | { action: 'remoteUrl'; repo: string; path: string; isDirectory: boolean }
+    | { action: 'reveal' | 'openDefault'; repo: string; path: string }
+    | { action: 'discard'; repo: string; path: string; status: string; oldPath?: string }
+    | { action: 'restoreBase'; repo: string; path: string; base: string }
+    | { action: 'resurrect'; repo: string; path: string; commit: string }
+    | { action: 'clipboard'; text: string }
+
   interface PluginRequests {
+    /** Runs one right-click action; `paths` and `remoteUrl` answer with text to copy. */
+    'file.act': { input: FileAct; output: { ok: boolean; reason?: string; absolute?: string; relative?: string; url?: string } }
     /** The focused workspace and the git repos found in it. */
     'workspace.current': {
       output: { name: string; root: string; repos: string[] } | { error: string }

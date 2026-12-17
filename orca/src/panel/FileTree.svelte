@@ -17,6 +17,7 @@
     ondiff,
     onopen,
     onhistory,
+    onmenu,
   }: {
     rows: VisibleRow[]
     selected: string | undefined
@@ -29,6 +30,8 @@
     ondiff: (key: string) => void
     onopen: (key: string) => void
     onhistory: (key: string) => void
+    /** Opens the row's right-click menu at a point in the panel. */
+    onmenu: (key: string, x: number, y: number) => void
   } = $props()
 
   let tree: HTMLDivElement | undefined = $state()
@@ -63,6 +66,13 @@
     }
     const row = rows.find(r => r.key === selected)
     if (!row) {
+      return
+    }
+    // The menu key and Shift+F10 open the right-click menu under the selected row, as in VS Code.
+    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      event.preventDefault()
+      const box = tree?.querySelector(`[data-key="${CSS.escape(row.key)}"]`)?.getBoundingClientRect()
+      onmenu(row.key, (box?.left ?? 0) + 24, box?.bottom ?? 0)
       return
     }
     if (event.key === 'Enter') {
@@ -109,6 +119,7 @@
       data-key={row.key}
       style:padding-left="{row.depth * 12 + 4}px"
       onclick={() => onrowclick(row)}
+      oncontextmenu={event => { event.preventDefault(); onselect(row.key); onmenu(row.key, event.clientX, event.clientY) }}
     >
       {#if row.kind === 'file'}
         <span class="twistie"></span>

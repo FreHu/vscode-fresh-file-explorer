@@ -11,6 +11,7 @@ import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
 import { displayOptions } from './displaySettings'
+import { discard, filePaths, launch, osCommand, remoteUrl, restoreFromBase, resurrect, writeClipboard } from './fileActions'
 
 interface Workspace {
   id: string
@@ -137,6 +138,39 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const diff = await loadDiff(findRepo(ws, request.repo), request)
     return plainJson({ ...diff, request, display: displayOptions(await orca.settings.get()) })
+  })
+
+  orca.panels.handle('file.act', async act => {
+    try {
+      if (act.action === 'clipboard') {
+        await writeClipboard(act.text)
+        return { ok: true }
+      }
+      const ws = await requireWorkspace(orca)
+      const info = findRepo(ws, act.repo)
+      switch (act.action) {
+        case 'paths':
+          return { ok: true, ...filePaths(ws.root, act.repo, act.path) }
+        case 'remoteUrl':
+          return { ok: true, url: await remoteUrl(info, act.path, act.isDirectory) }
+        case 'reveal':
+        case 'openDefault':
+          await launch(osCommand(process.platform, act.action === 'reveal' ? 'reveal' : 'open', filePaths(ws.root, act.repo, act.path).absolute))
+          return { ok: true }
+        case 'discard':
+          await discard(info, act)
+          return { ok: true }
+        case 'restoreBase':
+          await restoreFromBase(info, act.base, act.path)
+          return { ok: true }
+        case 'resurrect':
+          await resurrect(info, act.commit, act.path)
+          return { ok: true }
+      }
+    } catch (error) {
+      orca.log(`[warn] file.act ${act.action}: ${errorText(error)}`)
+      return { ok: false, reason: errorText(error) || 'unknown error' }
+    }
   })
 
   orca.panels.handle('watch.ensure', async () => {

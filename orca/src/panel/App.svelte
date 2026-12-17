@@ -5,6 +5,8 @@
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
   import { displayOptions, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
+  import ContextMenu from './ContextMenu.svelte'
+  import { folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
   import { buildTree, heatLevel, spanDays, visibleRows } from './rows'
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
@@ -57,6 +59,12 @@
   let collapsed = $state(new Set<string>())
   let selected = $state<string | undefined>()
   let notice = $state<string | null>(null)
+  /** Confirms a copy for a moment: copying has no other visible result. */
+  let toast = $state<string | null>(null)
+  let toastTimer: ReturnType<typeof setTimeout> | undefined
+  let menu = $state<{ key: string; x: number; y: number; items: MenuItem[] } | null>(null)
+  /** Asks before an action that can't be undone; `run` does it. */
+  let confirming = $state<{ title: string; detail: string; verb: string; run: () => Promise<void> } | null>(null)
   let display = $state<CommitDisplayOptions>(displayOptions({}))
   const readSettings = () => orca.settings.get().then(all => {
     display = displayOptions(all)
@@ -144,6 +152,120 @@
     collapsed = next
   }
 
+  /** Swaps the compared refs: the left side becomes the target, and the target (or HEAD) the left side. */
+  function swapSides(): void {
+    const nextSource = target === 'HEAD' ? '' : target
+    targetDraft = source || 'HEAD'
+    sourceDraft = nextSource
+    submitRefs()
+  }
+
+  function showToast(text: string): void {
+    toast = text
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => (toast = null), 2000)
+  }
+
+  /** Copies through the panel's clipboard, or through the OS when Orca's frame refuses it. */
+  async function copy(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const answer = await orca.plugin.request('file.act', { action: 'clipboard', text })
+      if (!answer.ok) {
+        notice = `Couldn't copy: ${answer.reason ?? 'unknown reason'}`
+        return
+      }
+    }
+    showToast(`Copied ${text.length > 60 ? `…${text.slice(-58)}` : text}`)
+  }
+
+  function openMenu(key: string, x: number, y: number): void {
+    const row = rows.find(r => r.key === key)
+    if (!row) return
+    const repo = current.state === 'done' && row.kind === 'file' ? current.repos.find(r => r.repo === row.row.repo) : undefined
+    const items = menuFor(row, { tab, hasBase: Boolean(repo?.base) })
+    if (items.length) menu = { key, x, y, items }
+  }
+
+  /** Runs one right-click entry on the row it was opened on. */
+  async function pick(action: MenuAction): Promise<void> {
+    const key = menu?.key
+    menu = null
+    if (!key) return
+    if (action === 'expand' || action === 'collapse') {
+      const keys = subtreeKeys(tree, key)
+      const next = new Set(collapsed)
+      for (const k of keys) {
+        if (action === 'expand') next.delete(k)
+        else next.add(k)
+      }
+      collapsed = next
+      return
+    }
+    const file = fileRows.get(key)
+    const where = file ? { repo: file.repo, path: file.path } : folderOfKey(key)
+    if (!where) return
+    const report = (answer: { ok: boolean; reason?: string }, what: string) => {
+      notice = answer.ok ? null : `${what} failed: ${answer.reason ?? 'unknown reason'}`
+    }
+    switch (action) {
+      case 'diff':
+      case 'open':
+      case 'history':
+        await open(key, action === 'open' ? 'file' : action)
+        return
+      case 'openCommit':
+        if (file?.commit) {
+          // The commit's own change, as a comparison: one diff per file, a click away.
+          sourceDraft = file.commit.slice(0, 12)
+          targetDraft = `${file.commit.slice(0, 12)}^`
+          showTab('compare')
+          submitRefs()
+        }
+        return
+      case 'copyRelative':
+      case 'copyAbsolute': {
+        const answer = await orca.plugin.request('file.act', { action: 'paths', ...where })
+        if (answer.ok) await copy(action === 'copyRelative' ? answer.relative ?? '' : answer.absolute ?? '')
+        else report(answer, 'Copy')
+        return
+      }
+      case 'copyName':
+        await copy(where.path.slice(where.path.lastIndexOf('/') + 1))
+        return
+      case 'copyUrl': {
+        const answer = await orca.plugin.request('file.act', { action: 'remoteUrl', ...where, isDirectory: !file })
+        if (answer.ok && answer.url) await copy(answer.url)
+        else report(answer, 'Copy Remote URL')
+        return
+      }
+      case 'reveal':
+      case 'openDefault':
+        report(await orca.plugin.request('file.act', { action, ...where }), action === 'reveal' ? 'Reveal' : 'Open')
+        return
+      case 'discard':
+        if (file) {
+          const untracked = file.status === 'U' || file.status === 'A'
+          confirming = {
+            title: untracked ? `Delete ${file.path}?` : `Discard changes to ${file.path}?`,
+            detail: untracked ? "It isn't committed, so git can't bring it back." : 'Its uncommitted changes, staged or not, are lost.',
+            verb: untracked ? 'Delete' : 'Discard',
+            run: async () => report(await orca.plugin.request('file.act', { action: 'discard', repo: file.repo, path: file.path, status: file.status, ...(file.oldPath ? { oldPath: file.oldPath } : {}) }), 'Discard'),
+          }
+        }
+        return
+      case 'restoreBase': {
+        const repo = current.state === 'done' && file ? current.repos.find(r => r.repo === file.repo) : undefined
+        if (file && repo?.base) report(await orca.plugin.request('file.act', { action: 'restoreBase', repo: file.repo, path: file.path, base: repo.base }), 'Restore')
+        return
+      }
+      case 'resurrect':
+        if (file?.commit) report(await orca.plugin.request('file.act', { action: 'resurrect', repo: file.repo, path: file.path, commit: file.commit }), 'Resurrect')
+        return
+    }
+  }
+
   async function open(key: string, what: 'diff' | 'file' | 'history'): Promise<void> {
     const row = fileRows.get(key)
     if (!row) {
@@ -204,7 +326,9 @@
       {#if tab === 'compare'}
         <form class="refs" onsubmit={event => { event.preventDefault(); submitRefs() }}>
           <input aria-label="Compare" title="Compare: empty for HEAD and your pending changes" bind:value={sourceDraft} placeholder="HEAD" spellcheck="false" onblur={submitRefs} />
-          <span class="caption">against</span>
+          <button type="button" class="icon-button swap" title="Swap sides" aria-label="Swap sides" onclick={swapSides}>
+            <i class="codicon codicon-arrow-swap"></i>
+          </button>
           <input aria-label="Against" title="Against: a branch, HEAD~10, a commit, or SHA^ for one commit" bind:value={targetDraft} placeholder="HEAD~10, main, a commit" spellcheck="false" onblur={submitRefs} />
           <button type="submit" hidden aria-hidden="true"></button>
         </form>
@@ -263,10 +387,35 @@
         ondiff={key => void open(key, 'diff')}
         onopen={key => void open(key, 'file')}
         onhistory={key => void open(key, 'history')}
+        onmenu={openMenu}
       />
     {/if}
   </main>
+  {#if toast}<div class="toast">{toast}</div>{/if}
 </div>
+
+{#if menu}
+  <ContextMenu items={menu.items} x={menu.x} y={menu.y} onpick={action => void pick(action)} onclose={() => (menu = null)} />
+{/if}
+
+{#if confirming}
+  {@const ask = confirming}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="dialog-backdrop" onclick={() => (confirming = null)}>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div class="dialog" role="alertdialog" aria-labelledby="confirm-title" tabindex="-1" onclick={event => event.stopPropagation()}
+      onkeydown={event => { if (event.key === 'Escape') confirming = null }}>
+      <div class="dialog-title" id="confirm-title">{ask.title}</div>
+      <div class="dialog-detail">{ask.detail}</div>
+      <div class="dialog-buttons">
+        <button onclick={() => (confirming = null)}>Cancel</button>
+        <!-- svelte-ignore a11y_autofocus -->
+        <button class="danger" autofocus onclick={() => { confirming = null; void ask.run() }}>{ask.verb}</button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   .panel {
@@ -346,6 +495,68 @@
   select:focus {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
+  }
+  .swap {
+    flex: 0 0 auto;
+  }
+  .toast {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--orca-popover, var(--vscode-editor-background));
+    border: 1px solid var(--vscode-panel-border);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dialog {
+    margin: 12px;
+    padding: 14px;
+    max-width: 360px;
+    border-radius: 8px;
+    background: var(--orca-popover, var(--vscode-editor-background));
+    border: 1px solid var(--vscode-panel-border);
+    outline: none;
+  }
+  .dialog-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .dialog-detail {
+    margin: 6px 0 12px;
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
+  }
+  .dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .dialog-buttons button {
+    border: none;
+    border-radius: 4px;
+    padding: 4px 12px;
+    font: inherit;
+    cursor: pointer;
+    background: var(--vscode-button-secondaryBackground);
+    color: var(--vscode-button-secondaryForeground);
+  }
+  .dialog-buttons button.danger {
+    background: var(--vscode-gitDecoration-deletedResourceForeground);
+    color: #fff;
   }
   .icon-button.on {
     color: var(--ffe-age1);

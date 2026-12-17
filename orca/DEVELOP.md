@@ -9,6 +9,7 @@
 - **File History** is the extension's own history page with a shim for VS Code's webview API (`src/history/`).
 - **The diff editor** (`src/diff/`) is a Svelte page: `parse.ts` reads git's unified diff into rows with both sides' line numbers, `highlight.ts` colours each whole file version with twinkleplop, and the rows take their lines from those. `request.ts` says what a click diffs.
 - **Request files** (`src/requestFiles.ts`): Orca opens a plugin's editor only on a file, so both editors open a small JSON file the worker writes into the repo's git dir. They are kept two days, so a tab Orca restores still opens, then swept. The diff editor shares one file per repo, so clicks reuse one tab.
+- **The right-click menu**: `src/panel/menu.ts` says which entries a row gets, `ContextMenu.svelte` draws them, and the worker's `src/fileActions.ts` does the work, reusing the extension's discard and remote-URL code. Copying tries the panel's clipboard first and falls back to the OS (`clip.exe`, `pbcopy`, `wl-copy`/`xclip`) through the worker.
 - `src/protocol.ts` types every request between the panel and the worker.
 - `plugin-source.json` is the manifest. The build copies it to `build/orca-plugin.json`; it isn't named `orca-plugin.json` here, so Orca's directory only finds the built one.
 
