@@ -12,6 +12,8 @@ export interface DiffRequest {
   oldPath?: string
   from: string | null
   to: string
+  /** The repo's folder on disk, set by the worker: names which shared tab a request is for. */
+  scope?: string
 }
 
 /**

@@ -71,5 +71,7 @@ declare module 'orca' {
   interface PluginPanelEvents {
     /** A watched repo's files or HEAD changed; `head` when a commit, checkout or reset moved it. */
     'repos.changed': { head: boolean }
+    /** The shared diff tab of the repo at `scope` should show `request` now. */
+    'diff.shared': { scope: string; request: DiffRequest }
   }
 }

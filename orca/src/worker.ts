@@ -6,7 +6,7 @@ import * as path from 'node:path'
 import './protocol'
 
 import { log, setLogSink } from '../../src/utils/log'
-import { AbsolutePath, asAbsolutePath } from '../../src/pathTypes'
+import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
@@ -119,9 +119,13 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const info = findRepo(ws, request.repo)
     try {
-      // One shared file per repo: clicking file after file reuses one tab, which shows the newest request.
-      const requestFile = await writeRequest(ws.root, info, `Diff${DIFF_SUFFIX}`, request)
+      // One shared file per repo: clicking file after file reuses one tab. Orca doesn't tell an open
+      // tab that its file in .git changed, so the tab hears the new request from this post instead.
+      const scope = normalizePath(info.repoFullPath)
+      const shared = { ...request, scope }
+      const requestFile = await writeRequest(ws.root, info, `Diff${DIFF_SUFFIX}`, shared)
       await orca.host.call('editor.open', { workspaceId: ws.id, path: requestFile })
+      orca.panels.post('diff.shared', { scope, request: shared })
       return { opened: true }
     } catch (error) {
       orca.log(`[warn] diff.open ${request.repo}/${request.path}: ${errorText(error)}`)

@@ -13,6 +13,8 @@
     | { state: 'done'; request: DiffRequest; rows: DiffRow[]; oldLines: string[]; newLines: string[] }
 
   let shown = $state<Shown>({ state: 'loading' })
+  /** Names the repo whose shared tab this is, from the request file it opened on. */
+  let scope: string | undefined
   let notice = $state<string | null>(null)
   const stats = $derived(shown.state === 'done' ? diffStats(shown.rows) : { added: 0, deleted: 0 })
 
@@ -24,6 +26,7 @@
   async function show(text: string): Promise<void> {
     try {
       const request = JSON.parse(text) as DiffRequest
+      scope = request.scope ?? scope
       shown = { state: 'loading' }
       const answer = await orca.plugin.request('diff.load', request)
       if (answer.binary) {
@@ -70,9 +73,16 @@
     const documents = orca.document!.onDidChange(doc => {
       void show(doc.content.kind === 'text' ? doc.content.text : '')
     })
+    // A click on another file rewrites this tab's request file, which Orca doesn't report: the worker does.
+    const shared = orca.plugin.on('diff.shared', event => {
+      if (scope !== undefined && event.scope === scope) {
+        void show(JSON.stringify(event.request))
+      }
+    })
     return () => {
       typography.dispose()
       documents.dispose()
+      shared.dispose()
     }
   })
 </script>
