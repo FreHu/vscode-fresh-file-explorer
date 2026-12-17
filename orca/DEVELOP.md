@@ -44,7 +44,7 @@ Orca's directory installs the plugin from this repository: `orca-catalog.json` a
 
 ```sh
 node orca/listing/listing.mjs   # after UI changes: remakes assets/cover.png and screenshot-*.png
-npm run release:orca -- 0.2.0   # needs a clean tree and the orca CLI on PATH
+npm run release:orca -- 0.2.0   # needs orca/, src/, scripts/ and package*.json committed, and the orca CLI on PATH
 git push
 ```
 

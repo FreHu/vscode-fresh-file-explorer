@@ -1,7 +1,7 @@
 // Releases the Orca plugin: Orca's directory installs it from a commit of this repository, so a
 // release commits the built plugin and lists that commit in orca-catalog.json.
 //
-//   node orca/release.mjs <version>   # e.g. 0.2.0; needs a clean tree and the orca CLI on PATH
+//   node orca/release.mjs <version>   # e.g. 0.2.0; needs the build's inputs committed and the orca CLI on PATH
 //   node orca/release.mjs check       # fails unless orca/plugin is what this commit builds and the catalog lists its version
 //
 // A release makes two commits on the current branch: "Orca plugin <version>" (the version in
@@ -18,6 +18,8 @@ const BUILD = join(here, "build");
 const PLUGIN = join(here, "plugin");
 const SOURCE_MANIFEST = join(here, "plugin-source.json");
 const CATALOG = join(root, "orca-catalog.json");
+/** Lists what the build reads: these must match HEAD for the release to be the commit's build. */
+const BUILD_INPUTS = ["orca", "src", "scripts", "package.json", "package-lock.json", "LICENSE", "orca-catalog.json"];
 /** Holds Orca's limit on the releases one catalog entry lists. */
 const MAX_RELEASES = 32;
 /** Names the publisher Orca's directory gives the plugin: the GitHub owner, lowercased. */
@@ -113,7 +115,9 @@ function check() {
 
 function release(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) fail([`not a version: ${version}`]);
-  if (git(["status", "--porcelain"])) fail(["Commit or stash your changes first: the release commits the plugin built from HEAD."]);
+  // Only what the build reads must match HEAD; an edited changelog or doc can wait.
+  const dirty = git(["status", "--porcelain", "--", ...BUILD_INPUTS]);
+  if (dirty) fail(["Commit or stash these first: the release commits the plugin built from HEAD.", dirty]);
   const manifest = JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8"));
   manifest.version = version;
   writeFileSync(SOURCE_MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
