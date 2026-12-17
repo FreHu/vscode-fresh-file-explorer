@@ -2749,6 +2749,7 @@
     "esbuild-svelte": "^0.9.5",
     "eslint": "^9.39.5",
     "gifenc": "1.0.3",
+    "lucide": "^1.94.0",
     "omggif": "1.0.10",
     "playwright-core": "^1.66.0",
     "rimraf": "^6.1.5",

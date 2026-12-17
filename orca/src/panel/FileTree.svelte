@@ -3,6 +3,8 @@
   import { formatExactDateTime, formatDisplayDate } from '../../../src/utils/dateDisplay'
   import type { TreeKey, VisibleRow } from './rows'
   import { treeKeyAction } from './rows'
+  import { fileIconFor, iconSvg } from './fileIcon'
+  import { Folder, FolderOpen } from 'lucide'
 
   let {
     rows,
@@ -106,7 +108,7 @@
     >
       {#if row.kind === 'file'}
         <span class="twistie"></span>
-        <i class="codicon codicon-file icon"></i>
+        <span class="icon file-icon">{@html iconSvg(fileIconFor(row.row.path))}</span>
         {@const level = heat?.(row.row.date)}
         <span class="label {level ? '' : row.row.pending ? `pending ${statusClass(row.row.status)}` : ''}" class:deleted-file={row.row.status === 'D'}
           style:color={level ? `var(--ffe-age${level})` : undefined}
@@ -133,7 +135,11 @@
           <span class="label" title={row.label}>{row.label}</span>
           {#if row.description}<span class="folder">{row.description}</span>{/if}
         {:else}
-          <i class="codicon icon {row.kind === 'repo' ? 'codicon-repo' : row.expanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>
+          {#if row.kind === 'repo'}
+            <i class="codicon icon codicon-repo"></i>
+          {:else}
+            <span class="icon file-icon">{@html iconSvg(row.expanded ? FolderOpen : Folder)}</span>
+          {/if}
           <span class="label" class:repo={row.kind === 'repo'}>{row.label}</span>
         {/if}
         <span class="spacer"></span>
@@ -177,6 +183,9 @@
     flex-shrink: 0;
     text-align: center;
     opacity: 0.8;
+  }
+  .file-icon {
+    display: inline-flex;
   }
   .icon {
     flex-shrink: 0;
