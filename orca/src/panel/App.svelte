@@ -6,6 +6,7 @@
   import { displayOptions, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import { buildTree, visibleRows } from './rows'
+  import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
 
   type TabName = 'compare' | 'fresh'
@@ -19,6 +20,13 @@
   // Choices survive a restart in the frame's own localStorage (per plugin in Orca).
   const saved = (key: string, fallback: string): string => localStorage.getItem(`ffe.${key}`) ?? fallback
   let tab = $state<TabName>(saved('tab', 'compare') === 'fresh' ? 'fresh' : 'compare')
+  /** Each tab keeps its own grouping, as the extension's two views do. */
+  let grouping = $state<Record<TabName, GroupingMode>>({
+    compare: coerceGroupingMode(saved('grouping.compare', '')),
+    fresh: coerceGroupingMode(saved('grouping.fresh', '')),
+  })
+  $effect(() => localStorage.setItem('ffe.grouping.compare', grouping.compare))
+  $effect(() => localStorage.setItem('ffe.grouping.fresh', grouping.fresh))
   let target = $state(saved('target', 'HEAD~10'))
   let targetDraft = $state(saved('target', 'HEAD~10'))
   /** Empty means HEAD: the checked-out commit plus pending changes. */
@@ -56,7 +64,7 @@
   }, () => undefined)
 
   const current = $derived(loads[tab])
-  const tree = $derived(current.state === 'done' ? buildTree(current.repos) : [])
+  const tree = $derived(current.state === 'done' ? buildTree(current.repos, grouping[tab]) : [])
   const rows = $derived(visibleRows(tree, collapsed))
   const failedRepos = $derived(current.state === 'done' ? current.repos.filter(r => r.error) : [])
   const fileRows = $derived(new Map(rows.flatMap(r => (r.kind === 'file' ? [[r.key, r.row] as [string, FileRow]] : []))))
@@ -193,6 +201,11 @@
           </select>
         </label>
       {/if}
+      <select class="grouping" aria-label="Group by" title="Group by" bind:value={grouping[tab]}>
+        {#each GROUPING_MODE_OPTIONS as option (option.mode)}
+          <option value={option.mode}>{option.label}</option>
+        {/each}
+      </select>
       <button class="icon-button" title="Refresh" aria-label="Refresh" onclick={() => void loaders[tab](false)}>
         <i class="codicon codicon-refresh"></i>
       </button>
@@ -304,6 +317,11 @@
   select:focus {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
+  }
+  select.grouping {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 9.5em;
   }
   .icon-button {
     border: none;

@@ -26,6 +26,9 @@
 
   let tree: HTMLDivElement | undefined = $state()
 
+  /** Matches the extension's group header icons; a moon phase's emoji is already in its label. */
+  const GROUP_ICONS = { author: 'codicon-account', commit: 'codicon-git-commit', pending: 'codicon-edit', moon: '' } as const
+
   const TREE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
 
   /** Names the status letter's colour class: pending changes, added, deleted, renamed, untracked. */
@@ -105,6 +108,9 @@
           title={row.row.message ? `${row.row.path}\n${row.row.author ?? ''}\n${row.row.message}` : row.row.path}>
           {row.row.path.slice(row.row.path.lastIndexOf('/') + 1)}
         </span>
+        {#if row.showFolder && row.row.path.includes('/')}
+          <span class="folder">{row.row.path.slice(0, row.row.path.lastIndexOf('/'))}</span>
+        {/if}
         <span class="spacer"></span>
         <button class="action" title="File History (Shift+Enter)" aria-label="File History"
           onclick={event => { event.stopPropagation(); onselect(row.key); onhistory(row.key) }}>
@@ -117,10 +123,16 @@
           title={row.row.pending ? 'Not committed' : 'Committed'}>{row.row.status}</span>
       {:else}
         <i class="codicon twistie {row.expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
-        <i class="codicon icon {row.kind === 'repo' ? 'codicon-repo' : row.expanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>
-        <span class="label" class:repo={row.kind === 'repo'}>{row.label}</span>
+        {#if row.kind === 'group'}
+          {#if row.icon !== 'moon'}<i class="codicon icon {GROUP_ICONS[row.icon]}"></i>{/if}
+          <span class="label" title={row.label}>{row.label}</span>
+          {#if row.description}<span class="folder">{row.description}</span>{/if}
+        {:else}
+          <i class="codicon icon {row.kind === 'repo' ? 'codicon-repo' : row.expanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>
+          <span class="label" class:repo={row.kind === 'repo'}>{row.label}</span>
+        {/if}
         <span class="spacer"></span>
-        {#if row.error}
+        {#if row.kind === 'repo' && row.error}
           <span class="error" title={row.error}>git failed</span>
         {:else}
           <span class="count">{row.count}</span>
@@ -181,6 +193,14 @@
   .label.deleted-file {
     color: var(--vscode-gitDecoration-deletedResourceForeground);
     text-decoration: line-through;
+  }
+  .folder {
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1000;
   }
   .spacer {
     flex: 1;

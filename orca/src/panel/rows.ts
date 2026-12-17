@@ -1,15 +1,22 @@
 // The panel's tree as plain data: which rows exist, which are visible given the collapsed folders,
 // and where the arrow keys move. The Svelte components only draw what this returns.
 import type { FileRow, RepoFiles } from 'orca'
+import type { GroupingMode } from '../../../src/fresh-files/groupingMode'
+import { getMoonPhase, MOON_PHASE_ORDER } from '../../../src/fresh-files/moonPhase'
+
+/** Names the icon of a group row: who, which commit, uncommitted, or a moon phase (its emoji is in the label). */
+export type GroupIcon = 'author' | 'commit' | 'pending' | 'moon'
 
 export type TreeNode =
   | { kind: 'repo'; key: string; label: string; error?: string; count: number; children: TreeNode[] }
   | { kind: 'folder'; key: string; label: string; count: number; children: TreeNode[] }
-  | { kind: 'file'; key: string; row: FileRow }
+  | { kind: 'group'; key: string; label: string; icon: GroupIcon; description?: string; count: number; children: TreeNode[] }
+  | { kind: 'file'; key: string; row: FileRow; showFolder: boolean }
 
 export type VisibleRow =
   | { kind: 'repo' | 'folder'; key: string; depth: number; label: string; count: number; expanded: boolean; error?: string }
-  | { kind: 'file'; key: string; depth: number; row: FileRow }
+  | { kind: 'group'; key: string; depth: number; label: string; icon: GroupIcon; description?: string; count: number; expanded: boolean }
+  | { kind: 'file'; key: string; depth: number; row: FileRow; showFolder: boolean }
 
 interface Folder {
   folders: Map<string, Folder>
@@ -68,14 +75,77 @@ function folderNodes(folder: Folder, repo: string, prefix: string): TreeNode[] {
       const folderPath = prefix ? `${prefix}/${label}` : label
       return { kind: 'folder', key: `d:${repo}\u0000${folderPath}`, label, count: node.count, children: folderNodes(node, repo, folderPath) }
     })
-  const files = [...folder.files].sort(byRecency).map((row): TreeNode => ({ kind: 'file', key: `f:${row.key}`, row }))
+  const files = [...folder.files].sort(byRecency).map((row): TreeNode => ({ kind: 'file', key: `f:${row.key}`, row, showFolder: false }))
   return [...folders, ...files]
 }
 
-/** Builds one node per repo, or the repo's folders alone when the workspace is one repo. Repos with nothing to show are left out. */
-export function buildTree(repos: readonly RepoFiles[]): TreeNode[] {
+/** Lists files newest first, each showing its folder, for the modes that drop the folder tree. */
+function flatFiles(rows: readonly FileRow[]): TreeNode[] {
+  return [...rows].sort(byRecency).map((row): TreeNode => ({ kind: 'file', key: `f:${row.key}`, row, showFolder: true }))
+}
+
+const PENDING_GROUP = 'Pending changes'
+
+/** Says which group a file belongs to; uncommitted files share one group in every mode, as in the extension. */
+function groupOf(row: FileRow, mode: GroupingMode): { key: string; label: string; icon: GroupIcon; description?: string } {
+  if (row.pending || !row.commit) {
+    return { key: PENDING_GROUP, label: PENDING_GROUP, icon: 'pending' }
+  }
+  switch (mode) {
+    case 'Author':
+      return { key: row.author ?? '(unknown)', label: row.author ?? '(unknown)', icon: 'author' }
+    case 'Moon Phase': {
+      const phase = getMoonPhase(new Date(row.date ?? 0))
+      return { key: phase.name, label: `${phase.emoji} ${phase.name}`, icon: 'moon' }
+    }
+    case 'Commit Hash':
+    case 'File Structure':
+    case 'Flat List': {
+      // The subject is what people recognize; the hash goes beside it, as in the extension's headers.
+      const subject = row.message?.split('\n')[0].trim()
+      return { key: row.commit, label: subject || row.commit.slice(0, 8), icon: 'commit', description: subject ? row.commit.slice(0, 8) : undefined }
+    }
+  }
+}
+
+/**
+ * Groups a repo's files as the mode asks: by folder, flat, or under one node per author, commit or
+ * moon phase. Pending changes come first; moon phases follow the lunar cycle; other groups put the
+ * most recently changed first.
+ */
+function repoNodes(r: RepoFiles, mode: GroupingMode): TreeNode[] {
+  if (mode === 'File Structure') {
+    return folderNodes(folderTree(r.files), r.repo, '')
+  }
+  if (mode === 'Flat List') {
+    return flatFiles(r.files)
+  }
+  const groups = new Map<string, { info: ReturnType<typeof groupOf>; rows: FileRow[]; newest: number }>()
+  for (const row of r.files) {
+    const info = groupOf(row, mode)
+    const group = groups.get(info.key) ?? { info, rows: [], newest: 0 }
+    group.rows.push(row)
+    group.newest = Math.max(group.newest, row.date ?? 0)
+    groups.set(info.key, group)
+  }
+  const rank = (key: string) => (key === PENDING_GROUP ? -1 : mode === 'Moon Phase' ? MOON_PHASE_ORDER.indexOf(key as never) : 0)
+  return [...groups.values()]
+    .sort((a, b) => rank(a.info.key) - rank(b.info.key) || b.newest - a.newest)
+    .map(({ info, rows }): TreeNode => ({
+      kind: 'group',
+      key: `g:${r.repo}\u0000${mode}\u0000${info.key}`,
+      label: info.label,
+      icon: info.icon,
+      description: info.description,
+      count: rows.length,
+      children: flatFiles(rows),
+    }))
+}
+
+/** Builds one node per repo, or the repo's groups alone when the workspace is one repo. Repos with nothing to show are left out. */
+export function buildTree(repos: readonly RepoFiles[], mode: GroupingMode = 'File Structure'): TreeNode[] {
   if (repos.length === 1 && !repos[0].error) {
-    return folderNodes(folderTree(repos[0].files), repos[0].repo, '')
+    return repoNodes(repos[0], mode)
   }
   return repos
     .filter(r => r.files.length > 0 || r.error)
@@ -85,7 +155,7 @@ export function buildTree(repos: readonly RepoFiles[]): TreeNode[] {
       label: r.repo || '(root)',
       error: r.error,
       count: r.files.length,
-      children: folderNodes(folderTree(r.files), r.repo, ''),
+      children: repoNodes(r, mode),
     }))
 }
 
@@ -93,11 +163,15 @@ export function buildTree(repos: readonly RepoFiles[]): TreeNode[] {
 export function visibleRows(nodes: readonly TreeNode[], collapsed: ReadonlySet<string>, depth = 0, out: VisibleRow[] = []): VisibleRow[] {
   for (const node of nodes) {
     if (node.kind === 'file') {
-      out.push({ kind: 'file', key: node.key, depth, row: node.row })
+      out.push({ kind: 'file', key: node.key, depth, row: node.row, showFolder: node.showFolder })
       continue
     }
     const expanded = !collapsed.has(node.key)
-    out.push({ kind: node.kind, key: node.key, depth, label: node.label, count: node.count, expanded, error: node.kind === 'repo' ? node.error : undefined })
+    if (node.kind === 'group') {
+      out.push({ kind: 'group', key: node.key, depth, label: node.label, icon: node.icon, description: node.description, count: node.count, expanded })
+    } else {
+      out.push({ kind: node.kind, key: node.key, depth, label: node.label, count: node.count, expanded, error: node.kind === 'repo' ? node.error : undefined })
+    }
     if (expanded) {
       visibleRows(node.children, collapsed, depth + 1, out)
     }

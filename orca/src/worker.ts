@@ -186,6 +186,7 @@ function freshRows(repo: RepoInfo, files: Map<AbsolutePath, FileMetadata>): File
       date: meta.date?.getTime(),
       author: meta.author,
       message: meta.commitMessage,
+      commit: meta.commitHash,
     })
   }
   return rows.sort((a, b) => Number(b.pending) - Number(a.pending) || (b.date ?? 0) - (a.date ?? 0))
@@ -221,6 +222,7 @@ async function loadCompare(repo: RepoInfo, source: string, target: string): Prom
       date: (f.commit?.date ?? f.modifiedAt)?.getTime(),
       author: f.commit?.author,
       message: f.commit?.message,
+      commit: f.commit?.hash,
     }))
     rows.sort((a, b) => Number(b.pending) - Number(a.pending) || (b.date ?? 0) - (a.date ?? 0))
     return { repo: key, files: rows, commits: mergeCone }

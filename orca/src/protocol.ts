@@ -17,8 +17,10 @@ declare module 'orca' {
     /** Commit date, or a pending file's mtime; epoch ms. */
     date?: number
     author?: string
-    /** Subject line of the newest commit that touched the file. */
+    /** Message of the newest commit that touched the file. */
     message?: string
+    /** Hash of that commit; unset for pending files. */
+    commit?: string
   }
 
   interface RepoFiles {

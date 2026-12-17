@@ -26,3 +26,13 @@ orca plugin shot local.fresh-file-explorer --panel fresh-file-explorer --width 4
 ```
 
 `src/protocol.ts` types every request between the panel and the worker.
+
+`orca plugin shot` can't click through the panel while Orca's window is on screen, so it only shows the panel's saved state. `preview.mjs` renders `dist/panel.html` in headless Edge instead, with a stand-in for Orca answering from saved worker output:
+
+```sh
+orca plugin dev request orca compare.load --data '{"target":"HEAD~10"}' --json > data/compare.load.json
+orca plugin dev request orca workspace.current --json > data/workspace.current.json
+node orca/preview.mjs --data data --out panel.png --storage "grouping.compare=Author" --setting dateFormat=exact
+```
+
+`--storage` seeds what the panel remembers (`tab`, `grouping.compare`, `target`…); `--setting` sets plugin settings.
