@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import { DescriptionFormat, DEFAULT_DESCRIPTION_FORMAT, SortOrder } from "../types";
+import { DATE_FORMATS, DateFormat } from "../utils/dateDisplay";
+import type { CommitDisplayOptions } from "../webview/messages";
 import { DEFAULT_TIME_WINDOWS, TimeWindowValue } from "../fresh-files/timeWindowUtils";
 import { ConfigKeys } from "./configKeyConstants";
 import { GroupingMode } from "../fresh-files/groupingMode";
@@ -81,13 +83,43 @@ export class ConfigService {
    */
   static getDescriptionFormat(): DescriptionFormat {
     return {
-      showDate: ConfigService.cfg().get<boolean>(ConfigKeys.DESCRIPTION_SHOW_DATE, DEFAULT_DESCRIPTION_FORMAT.showDate),
-      showAuthor: ConfigService.cfg().get<boolean>(ConfigKeys.DESCRIPTION_SHOW_AUTHOR, DEFAULT_DESCRIPTION_FORMAT.showAuthor),
+      showDate: ConfigService.getRenamed(ConfigKeys.SHOW_DATE, ConfigKeys.DESCRIPTION_SHOW_DATE, DEFAULT_DESCRIPTION_FORMAT.showDate),
+      showAuthor: ConfigService.getRenamed(ConfigKeys.SHOW_AUTHOR, ConfigKeys.DESCRIPTION_SHOW_AUTHOR, DEFAULT_DESCRIPTION_FORMAT.showAuthor),
+      dateFormat: ConfigService.getDateFormat(),
       showCommitHash: ConfigService.cfg().get<boolean>(ConfigKeys.DESCRIPTION_SHOW_COMMIT_HASH, DEFAULT_DESCRIPTION_FORMAT.showCommitHash),
       showCommitMessage: ConfigService.cfg().get<boolean>(ConfigKeys.DESCRIPTION_SHOW_COMMIT_MESSAGE, DEFAULT_DESCRIPTION_FORMAT.showCommitMessage),
       showStatus: ConfigService.cfg().get<boolean>(ConfigKeys.DESCRIPTION_SHOW_STATUS, DEFAULT_DESCRIPTION_FORMAT.showStatus),
       showLineChanges: ConfigService.cfg().get<boolean>(ConfigKeys.DESCRIPTION_SHOW_LINE_CHANGES, DEFAULT_DESCRIPTION_FORMAT.showLineChanges),
     };
+  }
+
+  /**
+   * Reads a setting that was renamed: the new key when the user set it at any scope, else the
+   * old key's value, so settings written under the old name keep working.
+   */
+  private static getRenamed<T>(key: string, oldKey: string, fallback: T): T {
+    const set = (k: string) => {
+      const i = ConfigService.cfg().inspect<T>(k);
+      return i?.workspaceFolderValue ?? i?.workspaceValue ?? i?.globalValue;
+    };
+    return set(key) ?? set(oldKey) ?? fallback;
+  }
+
+  /** `relative` (`2h`) or `exact` (`2026-12-14 14:47`) for every commit and file date on screen. */
+  static getDateFormat(): DateFormat {
+    const value = ConfigService.cfg().get<string>(ConfigKeys.DATE_FORMAT, "relative");
+    return (DATE_FORMATS as readonly string[]).includes(value) ? value as DateFormat : "relative";
+  }
+
+  /** The settings a page needs to show commits: author, date and how, and the git command. */
+  static getCommitDisplayOptions(): CommitDisplayOptions {
+    const { showAuthor, showDate, dateFormat } = ConfigService.getDescriptionFormat();
+    return { showAuthor, showDate, dateFormat, showGitCommand: ConfigService.getShowGitCommand() };
+  }
+
+  /** Whether the history and diff search pages show the git command they ran. */
+  static getShowGitCommand(): boolean {
+    return ConfigService.cfg().get<boolean>(ConfigKeys.SHOW_GIT_COMMAND, false);
   }
 
   /**

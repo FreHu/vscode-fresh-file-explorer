@@ -2505,15 +2505,45 @@
           ],
           "description": "Controls what is shown as the primary label for each file in Flat List grouping mode."
         },
+        "freshFileExplorer.showDate": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the date of a file's change or a commit in rows, group headers, pickers and the File History page. `#freshFileExplorer.dateFormat#` picks how. Hover tooltips always show it."
+        },
+        "freshFileExplorer.dateFormat": {
+          "type": "string",
+          "default": "relative",
+          "enum": [
+            "relative",
+            "exact"
+          ],
+          "enumDescriptions": [
+            "Relative dates: 5m, 2h, 3d, 1w",
+            "Exact dates, local time to the minute: 2026-12-14 14:47"
+          ],
+          "description": "How dates of changes and commits show in rows, group headers, pickers and the File History page. Hover tooltips show both."
+        },
+        "freshFileExplorer.showAuthor": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the commit author in rows, group headers, pickers and the File History page. Hover tooltips always show it."
+        },
+        "freshFileExplorer.showGitCommand": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the git command that File History, Line/Function History and Diff Search ran. Off, File History shows it on hover over the commit count."
+        },
         "freshFileExplorer.description.showDate": {
           "type": "boolean",
           "default": true,
-          "description": "Show relative date in file description"
+          "description": "Show relative date in file description",
+          "markdownDeprecationMessage": "Renamed to `#freshFileExplorer.showDate#`, which applies across the extension. This one is still read while the new one isn't set."
         },
         "freshFileExplorer.description.showAuthor": {
           "type": "boolean",
           "default": true,
-          "description": "Show commit author in file description"
+          "description": "Show commit author in file description",
+          "markdownDeprecationMessage": "Renamed to `#freshFileExplorer.showAuthor#`, which applies across the extension. This one is still read while the new one isn't set."
         },
         "freshFileExplorer.description.showCommitHash": {
           "type": "boolean",

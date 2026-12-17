@@ -17,6 +17,7 @@ import { fetchComparisonFiles, HEAD_SOURCE, resolveComparisonBase } from '../../
 import { readFileHistory, toCommitData } from '../../src/logL/fileHistoryData'
 import { formatGitCommand } from '../../src/utils/formatUtils'
 import { WorkspaceWatch } from './repoWatch'
+import { displayOptions } from './displaySettings'
 
 interface Workspace {
   id: string
@@ -238,6 +239,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       label: path.posix.basename(filePath),
       gitCommand: formatGitCommand(args),
       mode: 'fileHistory' as const,
+      display: displayOptions(await orca.settings.get()),
     })
   })
 

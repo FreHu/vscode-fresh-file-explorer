@@ -2,6 +2,7 @@ import type { StonksDataPoint, XAxisMode } from "./messages";
 import { formatTooltipDate, renderCommitTooltipHeader } from "./svgChartPrimitives";
 import type { CompareLine, SectionKey } from "./stonksLayout";
 import { html } from "../utils/templateHelpers";
+import { formatExactDateTime } from "../utils/dateDisplay";
 import { plural } from "../utils/plural";
 
 /** What the last render drew, sliced to the visible page; the mouse handlers read it. */
@@ -33,8 +34,9 @@ export interface TooltipSettings {
 /** Hover tooltip for point `idx`: the commit (or bucket) header, then one line per enabled section. */
 export function renderStonksTooltip(frame: RenderedFrame, idx: number, s: TooltipSettings): string {
   const d = frame.visibleData[idx];
-  const dateStr = formatTooltipDate(d.date);
   const perCommit = s.mode === "commit";
+  // A commit gets its minute; a bucket of commits spans days, so its day is enough.
+  const dateStr = perCommit ? formatExactDateTime(new Date(d.date)) : formatTooltipDate(d.date);
 
   let out = perCommit
     ? renderCommitTooltipHeader(d.hash!, d.message!, d.author!, dateStr)

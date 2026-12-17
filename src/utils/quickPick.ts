@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 import { isPendingChangesMode, TimeWindow } from "../fresh-files/timeWindowUtils";
-import { AuthorData, CommitDataWithFileCount, CommitHash } from "../types";
-import { dotsDots } from "./formatUtils";
+import { AuthorData, CommitDataWithFileCount, CommitHash, DEFAULT_DESCRIPTION_FORMAT, DescriptionFormat } from "../types";
+import { ConfigService } from "../config/configService";
+import { commitMetaParts, dotsDots } from "./formatUtils";
 import { plural } from "./plural";
 
 export interface CommitQuickPickItem extends vscode.QuickPickItem {
@@ -11,13 +12,14 @@ export interface CommitQuickPickItem extends vscode.QuickPickItem {
 export function buildCommitItems(
   commits: CommitDataWithFileCount[],
   excludedCommits: Set<CommitHash> = new Set(),
+  format: Pick<DescriptionFormat, "showAuthor" | "showDate" | "dateFormat"> = DEFAULT_DESCRIPTION_FORMAT,
 ): CommitQuickPickItem[] {
   return commits.map(c => {
     const repoPart = c.repoName ? `[${c.repoName}] ` : "";
     const isPicked = !excludedCommits.has(c.hash);
     return {
       label: `$(git-commit) ${c.hash}`,
-      description: `${repoPart}${c.date.toLocaleDateString()} • ${plural(c.fileCount, "file")} by ${c.author}`,
+      description: repoPart + [plural(c.fileCount, "file"), ...commitMetaParts(c, format)].join(" • "),
       detail: dotsDots(c.message),
       picked: isPicked,
       hash: c.hash,
@@ -29,7 +31,7 @@ export function createCommitQuickPick(
   commits: CommitDataWithFileCount[],
   excludedCommits: Set<CommitHash> = new Set()
 ): vscode.QuickPick<CommitQuickPickItem> {
-  const items = buildCommitItems(commits, excludedCommits);
+  const items = buildCommitItems(commits, excludedCommits, ConfigService.getDescriptionFormat());
 
   const quickPick = vscode.window.createQuickPick<CommitQuickPickItem>();
   quickPick.items = items;

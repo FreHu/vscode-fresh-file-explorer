@@ -5,9 +5,15 @@ export const CONFIG_SECTION = "freshFileExplorer";
  * Configuration keys used throughout the Fresh File Explorer extension
  */
 export const ConfigKeys = {
-  // Description format settings
+  // What every view shows for a commit or file: rows, headers, pickers, the history page
+  SHOW_DATE: "freshFileExplorer.showDate",
+  SHOW_AUTHOR: "freshFileExplorer.showAuthor",
+  DATE_FORMAT: "freshFileExplorer.dateFormat",
+  SHOW_GIT_COMMAND: "freshFileExplorer.showGitCommand",
+  // Deprecated names of SHOW_DATE and SHOW_AUTHOR, still read when the new key isn't set
   DESCRIPTION_SHOW_DATE: "freshFileExplorer.description.showDate",
   DESCRIPTION_SHOW_AUTHOR: "freshFileExplorer.description.showAuthor",
+  // Description format settings
   DESCRIPTION_SHOW_COMMIT_HASH: "freshFileExplorer.description.showCommitHash",
   DESCRIPTION_SHOW_COMMIT_MESSAGE: "freshFileExplorer.description.showCommitMessage",
   DESCRIPTION_SHOW_STATUS: "freshFileExplorer.description.showStatus",

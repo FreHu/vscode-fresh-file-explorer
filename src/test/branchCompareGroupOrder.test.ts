@@ -22,7 +22,7 @@ function fileAt(daysAgo: number): ChangedFile {
   } as ChangedFile;
 }
 
-const FORMAT = { showAuthor: false, showDate: false, showCommitMessage: false };
+const FORMAT = { showAuthor: false, showDate: false, showCommitMessage: false, dateFormat: "relative" as const };
 
 function byAuthor(file: ChangedFile, author: string): ChangedFile {
   return { ...file, commit: { ...file.commit!, author: author as CommitAuthor } };

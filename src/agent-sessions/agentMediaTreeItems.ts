@@ -7,6 +7,7 @@ import { BranchCompareContextValues } from "../branch-compare/branchCompareConst
 import { Commands } from "../commands/commandConstants";
 import { collapseEpochSuffix } from "../branch-compare/branchCompareTreeItems";
 import { formatRelativeDate } from "../utils/formatUtils";
+import { formatExactDateTime } from "../utils/dateDisplay";
 import { plural } from "../utils/plural";
 
 const VERBS: Record<AgentMediaFile["labelAction"], string> = { write: "written", read: "read", paste: "pasted" };
@@ -37,8 +38,8 @@ export class AgentMediaGroupItem extends vscode.TreeItem {
     this.description = `(${files.length})`;
     this.iconPath = new vscode.ThemeIcon("device-camera");
     const where = outsideRepos ? "in the workspace folders but outside every repo shown" : "in this checkout";
-    const from = since === undefined ? "" : `, since ${new Date(since).toLocaleString()} (${labels.since})`;
-    const to = until === undefined ? "" : ` until ${new Date(until).toLocaleString()} (${labels.until})`;
+    const from = since === undefined ? "" : `, since ${formatExactDateTime(new Date(since))} (${labels.since})`;
+    const to = until === undefined ? "" : ` until ${formatExactDateTime(new Date(until))} (${labels.until})`;
     const agents = [...new Set(files.flatMap(f => f.sightings.map(s => s.agent)))].join(", ");
     this.tooltip = `${plural(files.length, "file")} ${agents} read or wrote ${where}${from}${to}. Images, SVG, HTML and video, newest first.`;
     this.contextValue = BranchCompareContextValues.AGENT_MEDIA_GROUP;

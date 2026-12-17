@@ -1,3 +1,4 @@
+import type { DateFormat } from "./utils/dateDisplay";
 import { AbsolutePath } from "./pathTypes";
 
 /**
@@ -100,6 +101,7 @@ export interface DescriptionFormat {
   showCommitMessage: boolean;
   showStatus: boolean; // For pending changes
   showLineChanges: boolean; // Show +X -Y line change counts
+  dateFormat: DateFormat;
 }
 
 export const DEFAULT_DESCRIPTION_FORMAT: DescriptionFormat = {
@@ -109,6 +111,7 @@ export const DEFAULT_DESCRIPTION_FORMAT: DescriptionFormat = {
   showCommitMessage: true,
   showStatus: true,
   showLineChanges: false,
+  dateFormat: "relative",
 };
 
 /**

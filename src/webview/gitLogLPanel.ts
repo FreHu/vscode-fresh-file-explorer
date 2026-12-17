@@ -1,6 +1,7 @@
-import type { CommitData, GitLogLToWebview, GitLogLFromWebview } from "./messages";
+import type { CommitData, CommitDisplayOptions, GitLogLToWebview, GitLogLFromWebview } from "./messages";
 import { renderAddedRemovedBars, renderYAxisFromRange, renderDateXAxis, renderCommitTooltipHeader, type ChartPadding } from "./svgChartPrimitives";
-import { authorName, formatCommitDateTime, hasSeveralAuthors } from "./commitDisplay";
+import { authorName } from "./commitDisplay";
+import { formatExactDateTime, formatDisplayDate } from "../utils/dateDisplay";
 import { PanController } from "./panController";
 import { html, raw } from "../utils/templateHelpers";
 import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
@@ -14,6 +15,8 @@ import { renderMessageSlice, splitCommitMessage } from "./commitMessageMarkup";
 const vscode = acquireVsCodeApi();
 
 let commits: CommitData[] = [];
+/** What rows show; set by each setCommits from the extension's settings. */
+let display: CommitDisplayOptions = { showAuthor: true, showDate: true, dateFormat: "relative", showGitCommand: false };
 let selectedA: string | null = null;
 let selectedB: string | null = null;
 let focusedIndex = -1;
@@ -28,6 +31,7 @@ const collapseAllBtn   = document.getElementById("collapseAllBtn") as HTMLButton
 const selectionInfoEl  = document.getElementById("selectionInfo")!;
 const titleEl          = document.getElementById("title")!;
 const subtitleEl       = document.getElementById("subtitle")!;
+const gitCommandEl     = document.getElementById("gitCommand")!;
 const chartContainer   = document.getElementById("chartContainer")!;
 const chartSection     = document.getElementById("chartSection")!;
 const chartTooltip     = document.getElementById("chartTooltip")!;
@@ -120,8 +124,11 @@ window.addEventListener("message", (event: MessageEvent<GitLogLToWebview>) => {
       document.body.classList.toggle("no-diff", msg.canDiff === false);
       subtitleEl.textContent = plural(commits.length, "commit") +
         (msg.canDiff === false ? "" : " — click a commit to select A / B for comparison");
-      // The command is for debugging: on hover, not a line of its own.
-      subtitleEl.title = msg.gitCommand ?? "";
+      display = msg.display;
+      // Off, the command stays reachable for debugging: on hover over the commit count.
+      gitCommandEl.textContent = msg.gitCommand ?? "";
+      gitCommandEl.hidden = !display.showGitCommand || !msg.gitCommand;
+      subtitleEl.title = display.showGitCommand ? "" : msg.gitCommand ?? "";
       renderTimeline();
       renderChart();
       window.focus();
@@ -143,16 +150,16 @@ function renderTimeline(): void {
   timelineEl.innerHTML = "";
   rowEls = [];
   highlightedRows = new Set();
-  // A solo history names the same person on every row; show authors only when they differ.
-  const showAuthors = hasSeveralAuthors(commits.map(c => c.author));
   commits.forEach((commit, idx) => {
     const row = document.createElement("div");
     row.className = "commit-row";
     row.dataset.hash = commit.hash;
     row.dataset.idx = String(idx);
 
-    const dateStr = formatCommitDateTime(commit.date);
-    const metaText = showAuthors ? `${authorName(commit.author)} · ${dateStr}` : dateStr;
+    const metaText = [
+      display.showAuthor ? authorName(commit.author) : "",
+      display.showDate ? formatDisplayDate(new Date(commit.date), display.dateFormat) : "",
+    ].filter(Boolean).join(" · ");
 
     const header = document.createElement("div");
     header.className = "commit-header";
@@ -552,7 +559,7 @@ function onChartMouseMove(e: Event): void {
   showCrosshair("chartCrosshair", x);
 
   chartTooltip.innerHTML =
-    renderCommitTooltipHeader(c.shortHash, c.message || "(no message)", authorName(c.author), formatCommitDateTime(c.date)) +
+    renderCommitTooltipHeader(c.shortHash, c.message || "(no message)", authorName(c.author), formatExactDateTime(new Date(c.date))) +
     html`<div class="stat"><span class="added">+${c.added}</span> <span class="deleted">-${c.removed}</span></div>`;
   positionTooltip(chartTooltip, chartContainer, me.clientX, me.clientY);
 }

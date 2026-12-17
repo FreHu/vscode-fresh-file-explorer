@@ -23,6 +23,37 @@
         "whenHidden": "keep"
       }
     ],
+    "settings": [
+      {
+        "key": "dateFormat",
+        "title": "Date format",
+        "description": "How dates of changes and commits show in the panel and File History. Hover shows both.",
+        "type": "string",
+        "default": "relative",
+        "enum": ["relative", "exact"],
+        "enumLabels": ["Relative dates: 5m, 2h, 3d", "Exact dates: 2026-12-14 14:47"]
+      },
+      {
+        "key": "showDate",
+        "title": "Show dates",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showAuthor",
+        "title": "Show authors",
+        "description": "In File History. The panel shows authors on hover only.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showGitCommand",
+        "title": "Show the git command",
+        "description": "The command File History ran. Off, it shows on hover over the commit count.",
+        "type": "boolean",
+        "default": false
+      }
+    ],
     "customEditors": [
       {
         "id": "file-history",
@@ -36,6 +67,7 @@
   },
   "capabilities": [
     { "kind": "workspace:read" },
-    { "kind": "workspace:write" }
+    { "kind": "workspace:write" },
+    { "kind": "settings:own" }
   ]
 }

@@ -1,11 +1,14 @@
 <script lang="ts">
+  import type { CommitDisplayOptions } from '../../../src/webview/messages'
+  import { formatExactDateTime, formatDisplayDate } from '../../../src/utils/dateDisplay'
   import type { TreeKey, VisibleRow } from './rows'
-  import { age, treeKeyAction } from './rows'
+  import { treeKeyAction } from './rows'
 
   let {
     rows,
     selected,
     label,
+    display,
     onselect,
     ontoggle,
     onopen,
@@ -14,6 +17,7 @@
     rows: VisibleRow[]
     selected: string | undefined
     label: string
+    display: CommitDisplayOptions
     onselect: (key: string) => void
     ontoggle: (key: string) => void
     onopen: (key: string) => void
@@ -106,7 +110,9 @@
           onclick={event => { event.stopPropagation(); onselect(row.key); onhistory(row.key) }}>
           <i class="codicon codicon-history"></i>
         </button>
-        <span class="age">{age(row.row.date)}</span>
+        {#if display.showDate && row.row.date !== undefined}
+          <span class="age" title={formatExactDateTime(new Date(row.row.date))}>{formatDisplayDate(new Date(row.row.date), display.dateFormat)}</span>
+        {/if}
         <span class="status {statusClass(row.row.status)}" class:committed={!row.row.pending}
           title={row.row.pending ? 'Not committed' : 'Committed'}>{row.row.status}</span>
       {:else}

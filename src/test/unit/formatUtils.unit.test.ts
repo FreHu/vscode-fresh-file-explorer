@@ -20,7 +20,7 @@ import { DEFAULT_DESCRIPTION_FORMAT, DescriptionFormat, FileMetadata } from "../
 
 const STATUS_ONLY_FORMAT: DescriptionFormat = {
   showDate: false, showAuthor: false, showCommitHash: false,
-  showCommitMessage: false, showStatus: true, showLineChanges: false,
+  showCommitMessage: false, showStatus: true, showLineChanges: false, dateFormat: "relative",
 };
 
 suite("Format Utils", () => {
@@ -38,7 +38,7 @@ suite("Format Utils", () => {
 
   suite("formatCommitGroupHeader", () => {
     const commit = { hash: "abc1234", fileCount: 2, author: "Ada", date: new Date(), aiCoAuthored: true, message: "Fix it\n\nbody" };
-    const all = { showAuthor: true, showDate: true, showCommitMessage: true };
+    const all = { showAuthor: true, showDate: true, showCommitMessage: true, dateFormat: "relative" as const };
 
     test("subject is the label; hash leads the description", () => {
       const { label, description } = formatCommitGroupHeader(commit, all);
@@ -48,7 +48,7 @@ suite("Format Utils", () => {
     });
 
     test("message off: hash is the label; author / date toggles honored; count and AI badge stay", () => {
-      const header = formatCommitGroupHeader(commit, { showAuthor: false, showDate: false, showCommitMessage: false });
+      const header = formatCommitGroupHeader(commit, { showAuthor: false, showDate: false, showCommitMessage: false, dateFormat: "relative" });
       assert.deepStrictEqual(header, { label: "abc1234", description: `2 files • ${AI_COAUTHOR_BADGE}` });
     });
 

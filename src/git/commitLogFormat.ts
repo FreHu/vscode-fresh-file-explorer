@@ -1,7 +1,7 @@
 const FIELD_SEP = "\x1f";
 
-/** Pretty format whose lines {@link parseCommitLog} reads: full hash, short hash, subject, author, relative date. */
-export const COMMIT_LOG_FORMAT = ["%H", "%h", "%s", "%an", "%ar"].join("%x1f");
+/** Pretty format whose lines {@link parseCommitLog} reads: full hash, short hash, subject, author, author date (ISO 8601). */
+export const COMMIT_LOG_FORMAT = ["%H", "%h", "%s", "%an", "%aI"].join("%x1f");
 
 /** One commit as a picker shows it. */
 export interface LoggedCommit {
@@ -9,7 +9,7 @@ export interface LoggedCommit {
   shortHash: string;
   subject: string;
   author: string;
-  relativeDate: string;
+  date: Date;
 }
 
 /** Reads `git log --format=<COMMIT_LOG_FORMAT>` output, skipping lines that don't have every field. */
@@ -18,8 +18,8 @@ export function parseCommitLog(output: string): LoggedCommit[] {
   for (const line of output.split("\n")) {
     const fields = line.replace(/\r$/, "").split(FIELD_SEP);
     if (fields.length < 5 || !fields[0]) { continue; }
-    const [hash, shortHash, subject, author, relativeDate] = fields;
-    commits.push({ hash, shortHash, subject, author, relativeDate });
+    const [hash, shortHash, subject, author, isoDate] = fields;
+    commits.push({ hash, shortHash, subject, author, date: new Date(isoDate) });
   }
   return commits;
 }

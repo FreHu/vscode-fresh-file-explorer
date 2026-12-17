@@ -23,6 +23,10 @@ const CONFIG_ACTIONS: Record<keyof typeof ConfigKeys, RefreshAction> = {
   DESCRIPTION_SHOW_LINE_CHANGES:   "pending",
 
   // Display-only — all data is already cached.
+  SHOW_DATE:                       "treeOnly",
+  SHOW_AUTHOR:                     "treeOnly",
+  DATE_FORMAT:                     "treeOnly",
+  SHOW_GIT_COMMAND:                "treeOnly",
   DESCRIPTION_SHOW_DATE:           "treeOnly",
   DESCRIPTION_SHOW_AUTHOR:         "treeOnly",
   DESCRIPTION_SHOW_COMMIT_HASH:    "treeOnly",

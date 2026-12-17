@@ -1,5 +1,5 @@
 // The panel <-> worker contract, declared once: the panel (src/panel/) and src/worker.ts both read it.
-import type { CommitData } from '../../src/webview/messages'
+import type { CommitData, CommitDisplayOptions } from '../../src/webview/messages'
 export {}
 
 declare module 'orca' {
@@ -46,7 +46,7 @@ declare module 'orca' {
     /** The file's commits, newest first, as the history page draws them. */
     'history.load': {
       input: { repo: string; path: string }
-      output: { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory' }
+      output: { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory'; display: CommitDisplayOptions }
     }
     /** Starts watching the focused workspace again if the worker restarted since. */
     'watch.ensure': { output: { watching: boolean } }

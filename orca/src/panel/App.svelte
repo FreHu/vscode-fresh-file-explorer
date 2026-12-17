@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { FileRow, RepoFiles } from 'orca'
   import type { OrcaFrameApi } from 'orca/frame'
+  import type { CommitDisplayOptions } from '../../../src/webview/messages'
+  import { displayOptions } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import { buildTree, visibleRows } from './rows'
   import { singleFlight } from './singleFlight'
@@ -37,6 +39,8 @@
   let collapsed = $state(new Set<string>())
   let selected = $state<string | undefined>()
   let notice = $state<string | null>(null)
+  let display = $state<CommitDisplayOptions>(displayOptions({}))
+  const readDisplay = () => orca.settings.get().then(all => { display = displayOptions(all) }, () => undefined)
 
   const current = $derived(loads[tab])
   const tree = $derived(current.state === 'done' ? buildTree(current.repos) : [])
@@ -113,6 +117,8 @@
   $effect(() => {
     // Each new subscriber first gets the current context, so this also does the first load.
     const workspace = orca.on('workspace.changed', () => void loadWorkspace())
+    void readDisplay()
+    const settings = orca.settings.onDidChange(() => void readDisplay())
     const changes = orca.plugin.on('repos.changed', () => {
       stale[tab === 'compare' ? 'fresh' : 'compare'] = true
       void loaders[tab](true)
@@ -121,6 +127,7 @@
     const timer = setInterval(() => void orca.plugin.request('watch.ensure').catch(() => undefined), WATCH_CHECK_MS)
     return () => {
       workspace.dispose()
+      settings.dispose()
       changes.dispose()
       clearInterval(timer)
     }
@@ -178,6 +185,7 @@
       <FileTree
         {rows}
         {selected}
+        {display}
         label={tab === 'compare' ? 'Changed files' : 'Fresh files'}
         onselect={key => (selected = key)}
         ontoggle={toggle}

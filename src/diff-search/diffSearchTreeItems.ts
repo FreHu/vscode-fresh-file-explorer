@@ -3,7 +3,9 @@ import * as path from "path";
 import { AbsolutePath } from "../pathTypes";
 import { CommitHash } from "../types";
 import { Commands } from "../commands/commandConstants";
-import { formatRelativeDate, shortSha } from "../utils/formatUtils";
+import { shortSha } from "../utils/formatUtils";
+import { formatDisplayDate, formatTooltipDateTime } from "../utils/dateDisplay";
+import { ConfigService } from "../config/configService";
 import { DiffSearchContextValues } from "./diffSearchConstants";
 import { RepoKind, repoKindIcon } from "../git/repoKind";
 import { plural } from "../utils/plural";
@@ -136,12 +138,12 @@ export class DiffSearchCommitItem extends vscode.TreeItem {
 
     const commitShort = shortSha(commitHash);
     this.label = `${commitShort} - ${commitMessage}`;
-    const relativeDate = formatRelativeDate(commitDate);
-    const absoluteDate = commitDate.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-    this.description = `${relativeDate} · ${plural(fileCount, "file")}, ${plural(matchCount, "match", "matches")}`;
+    const format = ConfigService.getDescriptionFormat();
+    const datePart = format.showDate ? `${formatDisplayDate(commitDate, format.dateFormat)} · ` : "";
+    this.description = `${datePart}${plural(fileCount, "file")}, ${plural(matchCount, "match", "matches")}`;
     
     this.tooltip = new vscode.MarkdownString(
-      `**${commitShort}** - ${commitMessage}\n\n${relativeDate} (${absoluteDate})\n\n${plural(fileCount, "file")} with ${plural(matchCount, "match", "matches")}`,
+      `**${commitShort}** - ${commitMessage}\n\n${formatTooltipDateTime(commitDate)}\n\n${plural(fileCount, "file")} with ${plural(matchCount, "match", "matches")}`,
     );
 
     this.iconPath = new vscode.ThemeIcon("git-commit");

@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { ConfigService } from "../config/configService";
 import { DiffSearchResultProvider } from "./diffSearchResultProvider";
 import { DiffMatch, DiffSearchPatternError, searchHistoricalDiffs, searchPendingDiffs } from "./diffSearchParser";
 import { discoverReposInWorkspace } from "../git/gitRepoDiscovery";
@@ -323,14 +324,14 @@ export class DiffSearchPanel {
           command: "searchComplete",
           message: "No matches found",
           count: 0,
-          gitCommand: buildSearchGitCommand(searchData),
+          gitCommand: ConfigService.getShowGitCommand() ? buildSearchGitCommand(searchData) : undefined,
         });
       } else {
         this._post({
           command: "searchComplete",
           message: `Search complete`,
           count: totalMatchCount,
-          gitCommand: buildSearchGitCommand(searchData),
+          gitCommand: ConfigService.getShowGitCommand() ? buildSearchGitCommand(searchData) : undefined,
         });
       }
     } catch (error) {

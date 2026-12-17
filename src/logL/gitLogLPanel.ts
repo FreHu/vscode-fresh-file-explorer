@@ -7,6 +7,7 @@ import { openCommitByHash } from "../commands/openCommitCommand";
 import { GitLogLCommit } from "../git/gitLogLParser";
 import { GitLogLToWebview, GitLogLFromWebview } from "../webview/messages";
 import { toCommitData } from "./fileHistoryData";
+import { ConfigService } from "../config/configService";
 import { getGitLogLPanelHtml } from "./gitLogLPanelUI";
 import { log, showError } from "../extension/logger";
 import { normalizePath } from "../utils";
@@ -124,6 +125,7 @@ export class GitLogLPanel {
       label: this._label,
       gitCommand: this._gitCommand,
       mode: this._mode,
+      display: ConfigService.getCommitDisplayOptions(),
     });
     result.then(
       ok => log(`GitLogLPanel: postMessage resolved: ${ok}`, "info"),

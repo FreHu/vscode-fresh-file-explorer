@@ -20,7 +20,7 @@ suite("Webview HTML – gitLogLPanelUI", () => {
 
   test("contains required DOM element ids", () => {
     const requiredIds = [
-      "title", "subtitle", "timeline",
+      "title", "subtitle", "gitCommand", "timeline",
       "compareBtn", "clearBtn", "selectionInfo",
       "prevBtn", "nextBtn", "expandAllBtn", "collapseAllBtn",
     ];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { FileRow, RepoFiles } from 'orca'
-import { age, buildTree, treeKeyAction, visibleRows } from './rows.ts'
+import { buildTree, treeKeyAction, visibleRows } from './rows.ts'
 
 function file(repo: string, path: string, date: number, pending = false): FileRow {
   return { key: `${repo}\u0000${path}`, repo, path, status: 'M', pending, date }
@@ -53,12 +53,4 @@ test('arrow keys move, open, close and step to the parent', () => {
   const closed = visibleRows(tree, new Set(['d:\u0000src']))
   assert.deepEqual(treeKeyAction(closed, 'd:\u0000src', 'ArrowRight'), { toggle: 'd:\u0000src' })
   assert.deepEqual(treeKeyAction(closed, 'f:\u0000README.md', 'ArrowDown'), { select: 'f:\u0000README.md' })
-})
-
-test('age uses the largest whole unit', () => {
-  const now = 10 * 24 * 3_600_000
-  assert.equal(age(now - 5 * 60_000, now), '5m')
-  assert.equal(age(now - 3 * 3_600_000, now), '3h')
-  assert.equal(age(now - 3 * 24 * 3_600_000, now), '3d')
-  assert.equal(age(undefined, now), '')
 })

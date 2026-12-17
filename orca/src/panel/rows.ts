@@ -151,16 +151,3 @@ export function treeKeyAction(
     }
   }
 }
-
-/** Shows a date as the time since it, in the largest whole unit: `5m`, `3h`, `2d`. */
-export function age(at: number | undefined, now = Date.now()): string {
-  if (at === undefined) {
-    return ''
-  }
-  const minutes = Math.max(0, Math.round((now - at) / 60_000))
-  if (minutes < 60) {
-    return `${minutes}m`
-  }
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`
-}

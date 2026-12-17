@@ -91,7 +91,7 @@ export function buildGroupedItems(
   files: ChangedFile[],
   mode: GroupingMode,
   sortOrder: SortOrder,
-  descriptionFormat: Pick<DescriptionFormat, "showAuthor" | "showDate" | "showCommitMessage">,
+  descriptionFormat: Pick<DescriptionFormat, "showAuthor" | "showDate" | "showCommitMessage" | "dateFormat">,
   collapseEpoch = 0,
 ): BranchCompareGroupItem[] {
   if (mode === "File Structure" || mode === "Flat List") {

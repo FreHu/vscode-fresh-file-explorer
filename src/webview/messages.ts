@@ -3,6 +3,7 @@
 // src/webview/tsconfig.json (webview scripts).
 
 import type { GroupingMode } from "../fresh-files/groupingMode";
+import type { DateFormat } from "../utils/dateDisplay";
 import type { DiffMode, FileIconStyle } from "../branch-compare/branchCompareConstants";
 import type {
   BenchmarkColumnSpec,
@@ -124,9 +125,18 @@ export interface CommitData {
   filePathAtCommit: string | null;
 }
 
+/** The `showAuthor`, `showDate`, `dateFormat` and `showGitCommand` settings, as a page needs them. */
+export interface CommitDisplayOptions {
+  showAuthor: boolean;
+  showDate: boolean;
+  dateFormat: DateFormat;
+  showGitCommand: boolean;
+}
+
 export type GitLogLToWebview =
   | {
       command: "setCommits"; commits: CommitData[]; label: string; gitCommand?: string; mode: "logL" | "fileHistory";
+      display: CommitDisplayOptions;
       /** False hides comparing and opening diffs, for a host that can't open them (Orca). Default true. */
       canDiff?: boolean;
     };

@@ -23,6 +23,21 @@ export function getGitLogLPanelHtml(cspSource: string, scriptUri: string, codico
       font-size: 0.9em;
       margin-bottom: 6px;
     }
+    .git-command {
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 0.82em;
+      color: var(--vscode-textPreformat-foreground);
+      background: var(--vscode-textPreformat-background, var(--vscode-editor-background));
+      border: 1px solid var(--vscode-panel-border);
+      border-radius: 3px;
+      padding: 2px 8px;
+      display: inline-block;
+      margin-bottom: 10px;
+      user-select: text;
+    }
+    .git-command[hidden] {
+      display: none;
+    }
     .sticky-header {
       position: sticky;
       top: 0;
@@ -404,6 +419,7 @@ ${raw(webviewHead({ cspSource, nonce, styles, title: "Git Log -L", codiconCssUri
   <div class="sticky-header">
     <h2 id="title">Git Log -L</h2>
     <p class="subtitle" id="subtitle">Loading...</p>
+    <code class="git-command" id="gitCommand" hidden></code>
     <div class="toolbar">
       <button id="compareBtn" disabled>Compare A → B</button>
       <button id="clearBtn" class="secondary">Clear</button>

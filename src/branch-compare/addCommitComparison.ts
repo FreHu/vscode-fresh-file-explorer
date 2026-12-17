@@ -6,6 +6,8 @@ import { log } from "../extension/logger";
 import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { COMMIT_LOG_FORMAT, commitsNotIn, LoggedCommit, parseCommitLog } from "../git/commitLogFormat";
 import { execGitWithArgs } from "../git/gitOperations";
+import { DescriptionFormat } from "../types";
+import { commitMetaParts } from "../utils/formatUtils";
 import { pickWorkspaceRepo } from "./branchCompareCommands";
 import { SavedComparisonsService } from "./savedComparisonsService";
 
@@ -19,10 +21,14 @@ interface CommitPickItem extends vscode.QuickPickItem {
   commit: LoggedCommit;
 }
 
+function commitPickDescription(commit: LoggedCommit, format: DescriptionFormat): string {
+  return [commit.shortHash, ...commitMetaParts(commit, format)].join(" · ");
+}
+
 function toItem(commit: LoggedCommit, found: boolean): CommitPickItem {
   return {
     label: `$(git-commit) ${commit.subject}`,
-    description: `${commit.shortHash} · ${commit.author} · ${commit.relativeDate}`,
+    description: commitPickDescription(commit, ConfigService.getDescriptionFormat()),
     // Found by a search the quick pick can't see: keep it visible whatever the filter says.
     alwaysShow: found,
     commit,

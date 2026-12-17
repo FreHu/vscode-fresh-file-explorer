@@ -1,5 +1,14 @@
 # Change Log
 
+## [Unreleased]
+
+### New
+
+- **Display settings across the extension.** `freshFileExplorer.showAuthor`, `freshFileExplorer.showDate` and the new `freshFileExplorer.dateFormat` apply to rows, group headers, commit pickers, Diff Search and the File History and Line/Function History pages, not only to Fresh Files descriptions. Hover tooltips always show the author and both date forms.
+  - `dateFormat`: `relative` (`2h`, the default) or `exact` (`2026-12-14 14:47`, local time). File History rows and tooltips now carry the time, so commits of one day tell apart.
+  - `freshFileExplorer.showGitCommand` shows the git command File History, Line/Function History and Diff Search ran. It's off by default; File History keeps it on hover over the commit count.
+- `freshFileExplorer.description.showAuthor` and `description.showDate` are renamed to the keys above. A value you set under the old name still applies while the new one isn't set.
+
 ## [1.19.0]
 
 ### New

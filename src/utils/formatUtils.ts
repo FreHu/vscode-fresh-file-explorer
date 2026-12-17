@@ -1,4 +1,6 @@
 import { FileMetadata, DescriptionFormat } from "../types";
+import { formatExactDateTime, formatDisplayDate, formatRelativeDate, formatTooltipDateTime } from "./dateDisplay";
+export { formatRelativeDate, formatRelativeDateLong, relativeAge, type RelativeAgeUnit } from "./dateDisplay";
 import { plural } from "./plural";
 
 /**
@@ -73,52 +75,6 @@ export function formatDirectoryTooltip(
   }
   
   return tooltip;
-}
-
-export type RelativeAgeUnit = "now" | "minute" | "hour" | "day" | "week" | "month" | "year";
-
-/**
- * How long ago `date` was, in the largest unit that fits: under a minute is
- * "now", weeks cover 7–29 days, months count 30-day blocks.
- */
-export function relativeAge(date: Date, now: Date = new Date()): { unit: RelativeAgeUnit; count: number } {
-  const diffMs = now.getTime() - date.getTime();
-  const diffSeconds = Math.floor(diffMs / 1000);
-  const diffMinutes = Math.floor(diffMs / (1000 * 60));
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  const diffMonths = Math.floor(diffDays / 30);
-
-  if (diffSeconds < 60) { return { unit: "now", count: 0 }; }
-  if (diffMinutes < 60) { return { unit: "minute", count: diffMinutes }; }
-  if (diffHours < 24) { return { unit: "hour", count: diffHours }; }
-  if (diffDays < 7) { return { unit: "day", count: diffDays }; }
-  if (diffDays < 30) { return { unit: "week", count: Math.floor(diffDays / 7) }; }
-  if (diffMonths < 12) { return { unit: "month", count: diffMonths }; }
-  return { unit: "year", count: Math.floor(diffDays / 365) };
-}
-
-const SHORT_AGE_SUFFIX: Record<Exclude<RelativeAgeUnit, "now">, string> = {
-  minute: "m", hour: "h", day: "d", week: "w", month: "mo", year: "y",
-};
-
-/**
- * Formats a date as a concise relative time string
- * @param date The date to format
- * @returns A string like "now", "5m", "1h", "2d", "1w", "1mo", "1y"
- */
-export function formatRelativeDate(date: Date): string {
-  const { unit, count } = relativeAge(date);
-  return unit === "now" ? "now" : `${count}${SHORT_AGE_SUFFIX[unit]}`;
-}
-
-/**
- * Format a date as a human-readable relative string with full words, e.g. "3 days ago".
- * Suitable for tooltips where space is not a concern.
- */
-export function formatRelativeDateLong(date: Date): string {
-  const { unit, count } = relativeAge(date);
-  return unit === "now" ? "just now" : `${plural(count, unit)} ago`;
 }
 
 /**
@@ -246,7 +202,7 @@ export function formatCommitTooltip(commit: {
   const lines = [
     `Commit: ${commit.hash}`,
     `Author: ${commit.author || "(No author)"}`,
-    `Date: ${formatRelativeDate(commit.date)}`,
+    `Date: ${formatTooltipDateTime(commit.date)}`,
     `Files: ${commit.fileCount}`,
   ];
   if (commit.lineChanges) {
@@ -348,7 +304,7 @@ export function formatFileDescription(metadata: FileMetadata, format: Descriptio
 
   // Show date
   if (format.showDate && metadata.date) {
-    parts.push(formatRelativeDate(metadata.date));
+    parts.push(formatDisplayDate(metadata.date, format.dateFormat));
   }
 
   // Show author (for historical changes)
@@ -379,6 +335,24 @@ export function formatFileDescription(metadata: FileMetadata, format: Descriptio
 }
 
 /**
+ * Lists a commit's author and date as the `showAuthor`, `showDate` and `dateFormat` settings ask,
+ * for a line of a picker or list to join with its own separator.
+ */
+export function commitMetaParts(
+  commit: { author?: string; date?: Date },
+  format: Pick<DescriptionFormat, "showAuthor" | "showDate" | "dateFormat">,
+): string[] {
+  const parts: string[] = [];
+  if (format.showAuthor && commit.author) {
+    parts.push(commit.author);
+  }
+  if (format.showDate && commit.date) {
+    parts.push(formatDisplayDate(commit.date, format.dateFormat));
+  }
+  return parts;
+}
+
+/**
  * Label and description of a commit-hash group header (Fresh Files and Branch
  * Compare). The commit subject is the label, since that is what people
  * recognize; the hash moves into the description. With `showCommitMessage`
@@ -387,7 +361,7 @@ export function formatFileDescription(metadata: FileMetadata, format: Descriptio
  */
 export function formatCommitGroupHeader(
   commit: { hash: string; fileCount: number; author?: string; date: Date; aiCoAuthored?: boolean; message?: string },
-  format: Pick<DescriptionFormat, "showAuthor" | "showDate" | "showCommitMessage">,
+  format: Pick<DescriptionFormat, "showAuthor" | "showDate" | "showCommitMessage" | "dateFormat">,
 ): { label: string; description: string } {
   const subject = format.showCommitMessage ? commit.message?.split("\n")[0].trim() : undefined;
   const parts: string[] = [];
@@ -399,7 +373,7 @@ export function formatCommitGroupHeader(
     parts.push(commit.author);
   }
   if (format.showDate) {
-    parts.push(formatRelativeDate(commit.date));
+    parts.push(formatDisplayDate(commit.date, format.dateFormat));
   }
   if (commit.aiCoAuthored) {
     parts.push(AI_COAUTHOR_BADGE);
@@ -418,7 +392,7 @@ export function formatFileTooltip(metadata: FileMetadata, format: DescriptionFor
   if (metadata.isDeleted) {
     // Tombstone format for deleted files
     lines.push("        R.I.P");
-    lines.push(`† ${metadata.date?.toLocaleDateString() ?? "date unknown"} †`);
+    lines.push(`† ${metadata.date ? formatExactDateTime(metadata.date) : "date unknown"} †`);
     lines.push("");
     lines.push("Cause of death:");
     if (metadata.author) {
@@ -449,7 +423,7 @@ export function formatFileTooltip(metadata: FileMetadata, format: DescriptionFor
   }
 
   if (metadata.date) {
-    lines.push(`Modified: ${formatRelativeDate(metadata.date)} (${metadata.date.toLocaleDateString()})`);
+    lines.push(`Modified: ${formatTooltipDateTime(metadata.date)}`);
   }
 
   if (metadata.author) {
