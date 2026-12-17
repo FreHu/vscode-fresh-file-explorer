@@ -26,6 +26,7 @@ import { tokenize as toml } from '@twinkleplop/toml'
 import { tokenize as tsx } from '@twinkleplop/tsx'
 import { tokenize as typescript } from '@twinkleplop/typescript'
 import { tokenize as yaml } from '@twinkleplop/yaml'
+import { csvTokenizer, sniffDelimiter } from './csvGrammar'
 
 type Tokenizer = (input: string) => { tokens: Uint32Array; token_types: string[] }
 type Factory = () => Tokenizer
@@ -75,6 +76,18 @@ export function grammarFor(path: string): Factory | undefined {
   return dot > 0 ? BY_EXTENSION[name.slice(dot + 1)] : undefined
 }
 
+/** Picks the tokenizer for a file: a CSV or TSV colours by column with its own delimiter, the rest by grammar. */
+function tokenizerFor(path: string, text: string): Tokenizer | undefined {
+  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase()
+  if (ext === 'csv') {
+    return csvTokenizer(sniffDelimiter(text))
+  }
+  if (ext === 'tsv') {
+    return csvTokenizer('\t')
+  }
+  return grammarFor(path)?.()
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
@@ -90,11 +103,11 @@ function cssName(type: string): string {
  */
 export function highlightLines(text: string, path: string): string[] {
   const lines = text.split('\n')
-  const factory = grammarFor(path)
-  if (!factory || text.length > 2_000_000) {
+  const tokenize = tokenizerFor(path, text)
+  if (!tokenize || text.length > 2_000_000) {
     return lines.map(escapeHtml)
   }
-  const { tokens, token_types: types } = factory()(text)
+  const { tokens, token_types: types } = tokenize(text)
   const out: string[] = []
   let line = ''
   let at = 0
