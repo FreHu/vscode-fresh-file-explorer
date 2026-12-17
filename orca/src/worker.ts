@@ -62,6 +62,12 @@ async function workspaceBranch(ws: Workspace): Promise<string | undefined> {
   return repo ? getCurrentBranch(repo.repoFullPath) : undefined
 }
 
+/** Holds how long a commit File History asked to show waits for a panel to take it. */
+const COMMIT_WAIT_MS = 10 * 60_000
+
+/** Holds the commit File History asked the panel to show, until a panel of its workspace takes it. */
+let waitingCommit: { sha: string; label?: string; root: string; at: number } | undefined
+
 /** Watches only the focused workspace; the panel shows nothing else. */
 let watch: WorkspaceWatch | undefined
 
@@ -185,6 +191,23 @@ export default function activate(orca: OrcaWorkerApi): void {
       orca.log(`[warn] file.act ${act.action}: ${errorText(error)}`)
       return { ok: false, reason: errorText(error) || 'unknown error' }
     }
+  })
+
+  orca.panels.handle('commit.show', async ({ sha, label }) => {
+    const ws = await requireWorkspace(orca)
+    waitingCommit = { sha, ...(label ? { label } : {}), root: ws.root, at: Date.now() }
+    orca.panels.post('commit.waiting', {})
+    return { held: true as const }
+  })
+
+  orca.panels.handle('commit.take', async () => {
+    const ws = await focusedWorkspace(orca, false)
+    const waiting = waitingCommit
+    if (!waiting || 'error' in ws || waiting.root !== ws.root || Date.now() - waiting.at > COMMIT_WAIT_MS) {
+      return {}
+    }
+    waitingCommit = undefined
+    return plainJson({ commit: { sha: waiting.sha, label: waiting.label } })
   })
 
   orca.panels.handle('watch.ensure', async () => {

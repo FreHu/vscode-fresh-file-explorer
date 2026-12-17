@@ -17,6 +17,8 @@ const vscode = acquireVsCodeApi();
 let commits: CommitData[] = [];
 /** What rows show; set by each setCommits from the extension's settings. */
 let display: CommitDisplayOptions = { showAuthor: true, showDate: true, dateFormat: "relative", showGitCommand: false };
+/** Says what a click on a commit's hash does; the host can say otherwise. */
+let openCommitTitle = "Open commit in multi-diff editor";
 let selectedA: string | null = null;
 let selectedB: string | null = null;
 let focusedIndex = -1;
@@ -121,9 +123,8 @@ window.addEventListener("message", (event: MessageEvent<GitLogLToWebview>) => {
       commits = msg.commits;
       focusedIndex = commits.length > 0 ? 0 : -1;
       titleEl.textContent = (msg.mode === "fileHistory" ? "File History: " : "Git Log -L: ") + msg.label;
-      document.body.classList.toggle("no-diff", msg.canDiff === false);
-      subtitleEl.textContent = plural(commits.length, "commit") +
-        (msg.canDiff === false ? "" : " — click a commit to select A / B for comparison");
+      subtitleEl.textContent = `${plural(commits.length, "commit")} — click a commit to select A / B for comparison`;
+      openCommitTitle = msg.openCommitTitle ?? "Open commit in multi-diff editor";
       display = msg.display;
       // Off, the command stays reachable for debugging: on hover over the commit count.
       gitCommandEl.textContent = msg.gitCommand ?? "";
@@ -176,7 +177,7 @@ function renderTimeline(): void {
       <i class="chevron codicon codicon-chevron-right"></i>
       <button class="diff-btn" data-action="openFileDiff" title="Open this file's change as a diff to the side"><i class="codicon codicon-diff-single"></i></button>
       ${raw(statHtml)}
-      <span class="hash" data-action="openCommit" title="Open commit in multi-diff editor">${commit.shortHash}</span>
+      <span class="hash" data-action="openCommit" title="${openCommitTitle}">${commit.shortHash}</span>
       ${raw(tagHtml)}
       <span class="message">${raw(subjectHtml(commit.message))}</span>
       ${raw(renameHtml)}

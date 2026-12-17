@@ -139,8 +139,8 @@ export type GitLogLToWebview =
   | {
       command: "setCommits"; commits: CommitData[]; label: string; gitCommand?: string; mode: "logL" | "fileHistory";
       display: CommitDisplayOptions;
-      /** False hides comparing and opening diffs, for a host that can't open them (Orca). Default true. */
-      canDiff?: boolean;
+      /** Says what a click on a commit's hash does, for a host where it isn't VS Code's multi-diff editor (Orca). */
+      openCommitTitle?: string;
     };
 
 export type GitLogLFromWebview =

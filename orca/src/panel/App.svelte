@@ -201,7 +201,20 @@
     }
     stale.compare = true
     stale.fresh = true
-    await loaders[tab](false)
+    // A commit File History asked to show while the panel was closed comes in now.
+    if (!(await takeWaitingCommit())) await loaders[tab](false)
+  }
+
+  /**
+   * Adds the commit File History asked to show, if one waits for this workspace, as its own
+   * comparison on the Compare tab. Says whether there was one.
+   */
+  async function takeWaitingCommit(): Promise<boolean> {
+    const { commit } = await orca.plugin.request('commit.take').catch(() => ({ commit: undefined }))
+    if (!commit) return false
+    showTab('compare')
+    addComparison(commit.sha, `${commit.sha}^`, commit.label)
+    return true
   }
 
   function showTab(name: TabName): void {
@@ -467,6 +480,7 @@
     const workspace = orca.on('workspace.changed', () => { forgetRefs(); void loadWorkspace() })
     void readSettings()
     const settings = orca.settings.onDidChange(() => void readSettings())
+    const commitWaiting = orca.plugin.on('commit.waiting', () => void takeWaitingCommit())
     const changes = orca.plugin.on('repos.changed', change => {
       if (change.head) workspaceBranch = change.branch
       stale[tab === 'compare' ? 'fresh' : 'compare'] = true
@@ -487,6 +501,7 @@
       workspace.dispose()
       settings.dispose()
       changes.dispose()
+      commitWaiting.dispose()
       clearInterval(timer)
     }
   })

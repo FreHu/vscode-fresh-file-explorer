@@ -94,6 +94,13 @@ declare module 'orca' {
     }
     /** Starts watching the focused workspace again if the worker restarted since. */
     'watch.ensure': { output: { watching: boolean } }
+    /**
+     * Asks the panel to show one commit's own change as a comparison: File History's hash. The
+     * worker holds it until a panel takes it, since Orca can't open the panel, and nudges open ones.
+     */
+    'commit.show': { input: { sha: string; label?: string }; output: { held: true } }
+    /** Hands the panel the commit File History asked to show, if one is waiting for its workspace. */
+    'commit.take': { output: { commit?: { sha: string; label?: string } } }
   }
 
   interface PluginPanelEvents {
@@ -104,5 +111,7 @@ declare module 'orca' {
     'repos.changed': { head: boolean; branch?: string }
     /** The shared diff tab of the repo at `scope` should show `request` now. */
     'diff.shared': { scope: string; request: DiffRequest }
+    /** File History asked to show a commit: the panel takes it with `commit.take`. */
+    'commit.waiting': Record<string, never>
   }
 }

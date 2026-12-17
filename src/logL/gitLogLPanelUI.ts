@@ -164,17 +164,6 @@ export function getGitLogLPanelHtml(cspSource: string, scriptUri: string, codico
       opacity: 0.7;
       pointer-events: none;
     }
-    body.no-diff .ab-btn,
-    body.no-diff .diff-btn,
-    body.no-diff #compareBtn,
-    body.no-diff #clearBtn,
-    body.no-diff #selectionInfo {
-      display: none;
-    }
-    body.no-diff .hash {
-      pointer-events: none;
-      text-decoration: none;
-    }
     .ab-btn {
       flex-shrink: 0;
       width: 24px;
