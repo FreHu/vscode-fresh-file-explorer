@@ -6,6 +6,7 @@
   import { displayOptions, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import { buildTree, heatLevel, spanDays, visibleRows } from './rows'
+  import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
 
@@ -143,12 +144,20 @@
     collapsed = next
   }
 
-  async function open(key: string, what: 'file' | 'history'): Promise<void> {
+  async function open(key: string, what: 'diff' | 'file' | 'history'): Promise<void> {
     const row = fileRows.get(key)
     if (!row) {
       return
     }
-    const result = await orca.plugin.request(what === 'file' ? 'file.open' : 'history.open', { repo: row.repo, path: row.path })
+    let result: { opened: boolean; reason?: string }
+    if (what === 'diff') {
+      // Compare diffs against the comparison's own base; Fresh against HEAD or the row's commit.
+      const repo = current.state === 'done' ? current.repos.find(r => r.repo === row.repo) : undefined
+      const view = tab === 'compare' && repo?.base ? { tab: 'compare' as const, base: repo.base, source: repo.source ?? 'HEAD' } : { tab: 'fresh' as const }
+      result = await orca.plugin.request('diff.open', diffRequestFor(row, view))
+    } else {
+      result = await orca.plugin.request(what === 'file' ? 'file.open' : 'history.open', { repo: row.repo, path: row.path })
+    }
     notice = result.opened ? null : `${row.path} didn't open: ${result.reason ?? 'unknown reason'}`
   }
 
@@ -251,6 +260,7 @@
         label={tab === 'compare' ? 'Changed files' : 'Fresh files'}
         onselect={key => (selected = key)}
         ontoggle={toggle}
+        ondiff={key => void open(key, 'diff')}
         onopen={key => void open(key, 'file')}
         onhistory={key => void open(key, 'history')}
       />

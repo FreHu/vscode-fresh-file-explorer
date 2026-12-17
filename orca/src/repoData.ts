@@ -2,7 +2,11 @@
 // fixture repo. Each answer is plain JSON, as `plugin.request` needs.
 import type { FileRow, RepoFiles } from 'orca'
 import type { CommitData } from '../../src/webview/messages'
+import { readFile } from 'node:fs/promises'
 import * as path from 'node:path'
+import { coreSettings } from '../../src/config/coreSettings'
+import { execGitWithArgs, gitProbeSucceeds } from '../../src/git/gitOperations'
+import { WORKTREE, type DiffRequest } from './diff/request'
 
 import { DataCollector, RepoInfo } from '../../src/fresh-files/dataCollector'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
@@ -68,6 +72,7 @@ function freshRows(repo: RepoInfo, files: Map<AbsolutePath, FileMetadata>): File
       author: meta.author,
       message: meta.commitMessage,
       commit: meta.commitHash,
+      oldPath: meta.renameSource,
     })
   }
   return rows.sort(byPendingThenDate)
@@ -105,15 +110,59 @@ export async function loadCompare(repo: RepoInfo, source: string, target: string
       author: f.commit?.author,
       message: f.commit?.message,
       commit: f.commit?.hash,
+      oldPath: f.renameSource,
     }))
-    return plainJson({ repo: key, files: rows.sort(byPendingThenDate), commits: mergeCone })
+    return plainJson({ repo: key, files: rows.sort(byPendingThenDate), commits: mergeCone, base, source })
   } catch (error) {
     return { repo: key, files: [], error: errorText(error) }
   }
 }
 
 /** Reads one file's commits, newest first, as the history page draws them. */
-export async function loadHistory(repo: RepoInfo, filePath: string): Promise<{ commits: CommitData[]; label: string; gitCommand: string }> {
+export async function loadHistory(repo: RepoInfo, filePath: string): Promise<{ commits: CommitData[]; label: string; gitCommand: string; paths: Record<string, string> }> {
   const { commits, args } = await readFileHistory(repo.repoFullPath, filePath)
-  return plainJson({ commits: toCommitData(commits, filePath), label: path.posix.basename(filePath), gitCommand: formatGitCommand(args) })
+  // The file's path at each commit, so a diff of a renamed file reads both sides at their own paths.
+  const paths = Object.fromEntries(commits.map(c => [c.hash, c.filePathAtCommit ?? filePath]))
+  return plainJson({ commits: toCommitData(commits, filePath), label: path.posix.basename(filePath), gitCommand: formatGitCommand(args), paths })
+}
+
+/** Reads a file at a rev, or null when it doesn't exist there. */
+async function fileAt(repoPath: string, rev: string, filePath: string): Promise<string | null> {
+  try {
+    return await execGitWithArgs(['show', `${rev}:${filePath}`], repoPath, { timeout: coreSettings().gitTimeoutMs() })
+  } catch {
+    return null
+  }
+}
+
+/** Reads a file in the working tree, or null when it isn't there. */
+async function fileOnDisk(repoPath: string, filePath: string): Promise<string | null> {
+  try {
+    return await readFile(path.join(repoPath, filePath), 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Reads one file's diff: both versions and git's unified diff of them. A `from` that doesn't resolve
+ * (a root commit's parent) counts as no file. When either side is missing, the diff is empty and
+ * the editor lists the other side's lines whole.
+ */
+export async function loadDiff(repo: RepoInfo, request: DiffRequest): Promise<{ oldText: string | null; newText: string | null; diff: string; binary: boolean }> {
+  const repoPath = repo.repoFullPath
+  const from = request.from && await gitProbeSucceeds(['rev-parse', '--verify', '-q', `${request.from}^{commit}`], repoPath) ? request.from : null
+  const oldPath = request.oldPath ?? request.path
+  const [oldText, newText] = await Promise.all([
+    from ? fileAt(repoPath, from, oldPath) : Promise.resolve(null),
+    request.to === WORKTREE ? fileOnDisk(repoPath, request.path) : fileAt(repoPath, request.to, request.path),
+  ])
+  const binary = [oldText, newText].some(text => text !== null && text.slice(0, 8000).includes('\u0000'))
+  let diff = ''
+  if (oldText !== null && newText !== null && !binary) {
+    const paths = request.oldPath && request.oldPath !== request.path ? [request.oldPath, request.path] : [request.path]
+    const revs = request.to === WORKTREE ? [from!] : [from!, request.to]
+    diff = await execGitWithArgs(['diff', '--no-color', '--no-ext-diff', '-M', '-U3', ...revs, '--', ...paths], repoPath, { timeout: coreSettings().gitTimeoutMs() })
+  }
+  return plainJson({ oldText: binary ? null : oldText, newText: binary ? null : newText, diff, binary })
 }

@@ -1,5 +1,6 @@
 // The panel <-> worker contract, declared once: the panel (src/panel/) and src/worker.ts both read it.
 import type { CommitData, CommitDisplayOptions } from '../../src/webview/messages'
+import type { DiffRequest } from './diff/request'
 export {}
 
 declare module 'orca' {
@@ -21,6 +22,8 @@ declare module 'orca' {
     message?: string
     /** Hash of that commit; unset for pending files. */
     commit?: string
+    /** The file's earlier path, when it was renamed. */
+    oldPath?: string
   }
 
   interface RepoFiles {
@@ -30,6 +33,9 @@ declare module 'orca' {
     error?: string
     /** Commits in the compared range; `firstParent` lower than `total` means merged-in commits. */
     commits?: { total: number; firstParent: number }
+    /** Compare only: the commit the comparison diffs against, and its source ref. */
+    base?: string
+    source?: string
   }
 
   interface PluginRequests {
@@ -49,7 +55,14 @@ declare module 'orca' {
     /** The file's commits, newest first, as the history page draws them. */
     'history.load': {
       input: { repo: string; path: string }
-      output: { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory'; display: CommitDisplayOptions }
+      output: { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory'; display: CommitDisplayOptions; paths: Record<string, string> }
+    }
+    /** Opens the diff editor's tab (one per repo, reused) on one file's diff. */
+    'diff.open': { input: DiffRequest; output: { opened: boolean; reason?: string } }
+    /** Both versions of the file and git's diff of them, for the diff editor to draw. */
+    'diff.load': {
+      input: DiffRequest
+      output: { request: DiffRequest; oldText: string | null; newText: string | null; diff: string; binary: boolean; display: CommitDisplayOptions }
     }
     /** Starts watching the focused workspace again if the worker restarted since. */
     'watch.ensure': { output: { watching: boolean } }

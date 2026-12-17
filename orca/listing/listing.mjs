@@ -37,7 +37,7 @@ const workspace = join(root, "shop-workspace");
 buildSubmoduleWorkspace(workspace);
 const { collect } = await loadCollector();
 const data = await collect(workspace, "shop-workspace", {
-  target: "HEAD~4",
+  target: "HEAD~5",
   days: 7,
   historyRepo: "orbit-shop",
   historyPath: "src/checkout/payment.ts",
@@ -57,7 +57,10 @@ const historyAnswer = { ...data.history, mode: "fileHistory", display };
 function windowPage({ left }) {
   const panel = pathToFileURL(join(dist, "panel.html")).href;
   const history = pathToFileURL(join(dist, "history.html")).href;
-  const editor = left === "history"
+  const diff = pathToFileURL(join(dist, "diff.html")).href;
+  const editor = left === "diff"
+    ? `<div class="tab">Diff.ffediff</div><iframe id="diff" src="${diff}"></iframe>`
+    : left === "history"
     ? `<div class="tab">payment.ts.ffehistory</div><iframe id="history" src="${history}"></iframe>`
     : `<div class="hero"><h1>Fresh File Explorer</h1><p>What changed lately, across every repo in your workspace folder.</p>
        <ul><li>Any ref against any ref</li><li>Recent files by time window</li><li>Live as agents edit</li><li>File history with every change</li></ul></div>`;
@@ -78,12 +81,12 @@ const SHOTS = [
   {
     file: "cover.png",
     left: "hero",
-    storage: { tab: "compare", target: "HEAD~4", "grouping.compare": "File Structure", heatmap: "true" },
+    storage: { tab: "compare", target: "HEAD~5", "grouping.compare": "File Structure", heatmap: "true" },
   },
   {
     file: "screenshot-1.png",
-    left: "history",
-    storage: { tab: "compare", target: "HEAD~4", "grouping.compare": "File Structure", heatmap: "false" },
+    left: "diff",
+    storage: { tab: "compare", target: "HEAD~5", "grouping.compare": "File Structure", heatmap: "false" },
   },
   {
     file: "screenshot-2.png",
@@ -104,7 +107,8 @@ for (const shot of SHOTS) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   page.on("pageerror", error => console.error(`${shot.file}: ${error.message}`));
   await page.addInitScript(installStubOrca, {
-    answers: { ...answers, "history.load": { ...historyAnswer, display: { ...display, ...shot.settings } } },
+    answers: { ...answers, "history.load": { ...historyAnswer, display: { ...display, ...shot.settings } }, "diff.load": { ...data.diff, display } },
+    diffRequest: data.diffRequest,
     settings: shot.settings ?? {},
     storage: shot.storage,
     historyRequest: { repo: "orbit-shop", path: "src/checkout/payment.ts" },
@@ -114,6 +118,9 @@ for (const shot of SHOTS) {
   await page.goto(pathToFileURL(layoutFile).href);
   const panel = page.frameLocator("#panel");
   await panel.locator(".row").first().waitFor({ timeout: 10_000 });
+  if (shot.left === "diff") {
+    await page.frameLocator("#diff").locator(".row.added").first().waitFor({ timeout: 10_000 });
+  }
   if (shot.left === "history") {
     const history = page.frameLocator("#history");
     await history.locator(".commit-row").first().waitFor({ timeout: 10_000 });

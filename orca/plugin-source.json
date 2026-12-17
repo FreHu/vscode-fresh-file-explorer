@@ -3,7 +3,7 @@
   "id": "fresh-file-explorer",
   "name": "Fresh File Explorer",
   "version": "0.1.0",
-  "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref, files changed in the last hours or days, and each file's history.",
+  "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref or in the last hours or days, with diffs and each file's history.",
   "license": "MIT",
   "author": {
     "name": "Frederik Hudák",
@@ -19,8 +19,8 @@
   "screenshots": [
     {
       "path": "assets/screenshot-1.png",
-      "alt": "The Compare panel lists files changed against HEAD~4 in each repo, by folder, beside File History of payment.ts with a change open",
-      "caption": "Any ref against any ref, every repo"
+      "alt": "A file's diff with syntax colours and line numbers, opened from the Compare panel listing the files changed against HEAD~5 in each repo",
+      "caption": "Diffs from any ref, every repo"
     },
     {
       "path": "assets/screenshot-2.png",
@@ -105,6 +105,16 @@
           ".ffehistory"
         ],
         "entry": "dist/history.html",
+        "priority": "default",
+        "frame": "isolated"
+      },
+      {
+        "id": "diff",
+        "title": "Diff",
+        "extensions": [
+          ".ffediff"
+        ],
+        "entry": "dist/diff.html",
         "priority": "default",
         "frame": "isolated"
       }

@@ -2,15 +2,13 @@
 // dist/worker.mjs by build.mjs. That core must stay free of `vscode` imports; the build fails if
 // one sneaks in, since there is nothing to resolve it to.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { createHash } from 'node:crypto'
-import * as fs from 'node:fs'
-import * as fsp from 'node:fs/promises'
 import * as path from 'node:path'
 import './protocol'
 
 import { log, setLogSink } from '../../src/utils/log'
-import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
-import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadFresh, loadHistory, plainJson, repoKey, type RepoInfo } from './repoData'
+import { AbsolutePath, asAbsolutePath } from '../../src/pathTypes'
+import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, plainJson, repoKey, type RepoInfo } from './repoData'
+import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
 import { displayOptions } from './displaySettings'
 
@@ -85,61 +83,6 @@ function findRepo(ws: Workspace, repo: string): RepoInfo {
   return info
 }
 
-/**
- * Says where the File History editor's request file for `filePath` goes. Orca opens a plugin
- * editor only on a file, so the worker writes `{ repo, path }` there, opens it, and deletes it once
- * the editor has read it: the open tab keeps its content in Orca's buffer. It goes in the repo's git
- * dir, where git and Orca's file tree don't look; a linked worktree's git dir lies outside the
- * workspace, so there it goes in a folder the repo's `info/exclude` hides from git. One folder per
- * file keeps the tab titled by the file's name.
- */
-function historyRequestLocation(ws: Workspace, repo: RepoInfo, filePath: string): { base: string; dir: string; file: string; insideGitDir: boolean } {
-  const id = createHash('sha256').update(`${repoKey(repo)}\u0000${filePath}`).digest('hex').slice(0, 12)
-  const gitDir = normalizePath(repo.gitDir ?? `${repo.repoFullPath}/.git`)
-  const insideGitDir = gitDir.toLowerCase().startsWith(`${ws.root.toLowerCase()}/`) && fs.statSync(gitDir, { throwIfNoEntry: false })?.isDirectory() === true
-  const base = insideGitDir ? `${gitDir}/fresh-file-explorer` : `${normalizePath(repo.repoFullPath)}/${HIDDEN_FOLDER}`
-  const dir = `${base}/${id}`
-  return { base, dir, file: `${dir}/${path.posix.basename(filePath)}${HISTORY_SUFFIX}`, insideGitDir }
-}
-
-/** Writes the request file and returns its path relative to the workspace. */
-async function writeHistoryRequest(ws: Workspace, repo: RepoInfo, filePath: string): Promise<string> {
-  const { dir, file, insideGitDir } = historyRequestLocation(ws, repo, filePath)
-  if (!insideGitDir) {
-    await excludeFromGit(normalizePath(repo.commonDir ?? repo.gitDir ?? `${repo.repoFullPath}/.git`), `/${HIDDEN_FOLDER}/`)
-  }
-  await fsp.mkdir(dir, { recursive: true })
-  await fsp.writeFile(file, `${JSON.stringify({ repo: repoKey(repo), path: filePath })}\n`)
-  return path.posix.relative(ws.root, file)
-}
-
-/** Waits this long after the editor read its request before deleting it, so Orca has finished opening the tab. */
-const REQUEST_CLEANUP_MS = 2_000
-
-/** Deletes a read request file's folder, and the request folder too once it's empty. */
-function deleteHistoryRequest(ws: Workspace, repo: RepoInfo, filePath: string): void {
-  const { base, dir } = historyRequestLocation(ws, repo, filePath)
-  setTimeout(() => {
-    void fsp.rm(dir, { recursive: true, force: true })
-      .then(() => fsp.rmdir(base))
-      .catch(() => undefined)
-  }, REQUEST_CLEANUP_MS)
-}
-
-const HISTORY_SUFFIX = '.ffehistory'
-const HIDDEN_FOLDER = '.fresh-file-explorer'
-
-/** Adds `pattern` to the repo's `info/exclude` (local, never committed) unless it's there. */
-async function excludeFromGit(commonDir: string, pattern: string): Promise<void> {
-  const exclude = `${commonDir}/info/exclude`
-  const current = await fsp.readFile(exclude, 'utf8').catch(() => '')
-  if (current.split(/\r?\n/).includes(pattern)) {
-    return
-  }
-  await fsp.mkdir(`${commonDir}/info`, { recursive: true })
-  await fsp.appendFile(exclude, `${current === '' || current.endsWith('\n') ? '' : '\n'}${pattern}\n`)
-}
-
 export default function activate(orca: OrcaWorkerApi): void {
   setLogSink((level, line) => orca.log(level === 'info' ? line : `[${level}] ${line}`))
 
@@ -155,7 +98,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const info = findRepo(ws, repo)
     try {
-      const requestFile = await writeHistoryRequest(ws, info, filePath)
+      // One folder per file, so each file's history gets a tab titled by its name.
+      const requestFile = await writeRequest(ws.root, info, `${path.posix.basename(filePath)}${HISTORY_SUFFIX}`, { repo, path: filePath }, `${repo}\u0000${filePath}`)
       await orca.host.call('editor.open', { workspaceId: ws.id, path: requestFile })
       return { opened: true }
     } catch (error) {
@@ -168,8 +112,27 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const info = findRepo(ws, repo)
     const history = await loadHistory(info, filePath)
-    deleteHistoryRequest(ws, info, filePath)
     return plainJson({ ...history, mode: 'fileHistory' as const, display: displayOptions(await orca.settings.get()) })
+  })
+
+  orca.panels.handle('diff.open', async request => {
+    const ws = await requireWorkspace(orca)
+    const info = findRepo(ws, request.repo)
+    try {
+      // One shared file per repo: clicking file after file reuses one tab, which shows the newest request.
+      const requestFile = await writeRequest(ws.root, info, `Diff${DIFF_SUFFIX}`, request)
+      await orca.host.call('editor.open', { workspaceId: ws.id, path: requestFile })
+      return { opened: true }
+    } catch (error) {
+      orca.log(`[warn] diff.open ${request.repo}/${request.path}: ${errorText(error)}`)
+      return { opened: false, reason: errorText(error) || 'unknown error' }
+    }
+  })
+
+  orca.panels.handle('diff.load', async request => {
+    const ws = await requireWorkspace(orca)
+    const diff = await loadDiff(findRepo(ws, request.repo), request)
+    return plainJson({ ...diff, request, display: displayOptions(await orca.settings.get()) })
   })
 
   orca.panels.handle('watch.ensure', async () => {

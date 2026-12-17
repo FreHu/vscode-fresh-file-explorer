@@ -34,8 +34,18 @@ export function installStubOrca(data) {
     // Orca sends the current context to each new subscriber right away.
     on: (event, handler) => { if (event === "workspace.changed") setTimeout(() => handler({ context: {} }), 0); return disposable; },
     settings: { get: async () => data.settings ?? {}, onDidChange: () => disposable },
-    document: data.historyRequest
-      ? { get: async () => ({ version: 1, readOnly: true, content: { kind: "text", text: JSON.stringify(data.historyRequest) } }) }
-      : undefined,
+    host: {
+      call: async method => {
+        if (method === "editor.readTypography") return { cssFontFamily: "Consolas, 'Courier New', monospace", fontSize: 13, lineHeight: 20 };
+        throw new Error(`stub has no host method ${method}`);
+      },
+    },
+    // The diff page and File History each read their request file as the document.
+    document: (() => {
+      const request = location.pathname.endsWith("diff.html") ? data.diffRequest : data.historyRequest;
+      if (!request) return undefined;
+      const doc = { version: 1, readOnly: true, content: { kind: "text", text: JSON.stringify(request) } };
+      return { get: async () => doc, onDidChange: handler => { setTimeout(() => handler(doc), 0); return disposable; } };
+    })(),
   };
 }

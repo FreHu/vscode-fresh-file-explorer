@@ -14,6 +14,7 @@
     heat,
     onselect,
     ontoggle,
+    ondiff,
     onopen,
     onhistory,
   }: {
@@ -25,6 +26,7 @@
     heat: ((date: number | undefined) => number | undefined) | undefined
     onselect: (key: string) => void
     ontoggle: (key: string) => void
+    ondiff: (key: string) => void
     onopen: (key: string) => void
     onhistory: (key: string) => void
   } = $props()
@@ -68,8 +70,10 @@
       if (row.kind === 'file') {
         if (event.shiftKey) {
           onhistory(row.key)
-        } else {
+        } else if (event.ctrlKey || event.metaKey) {
           onopen(row.key)
+        } else {
+          ondiff(row.key)
         }
       } else {
         ontoggle(row.key)
@@ -84,7 +88,7 @@
   function onrowclick(row: VisibleRow): void {
     onselect(row.key)
     if (row.kind === 'file') {
-      onopen(row.key)
+      ondiff(row.key)
     } else {
       ontoggle(row.key)
     }
@@ -119,6 +123,10 @@
           <span class="folder">{row.row.path.slice(0, row.row.path.lastIndexOf('/'))}</span>
         {/if}
         <span class="spacer"></span>
+        <button class="action" title="Open the file (Ctrl+Enter)" aria-label="Open the file"
+          onclick={event => { event.stopPropagation(); onselect(row.key); onopen(row.key) }}>
+          <i class="codicon codicon-go-to-file"></i>
+        </button>
         <button class="action" title="File History (Shift+Enter)" aria-label="File History"
           onclick={event => { event.stopPropagation(); onselect(row.key); onhistory(row.key) }}>
           <i class="codicon codicon-history"></i>

@@ -2,6 +2,7 @@
 // - orca-plugin.json (from plugin-source.json), README.md, LICENSE, THIRD-PARTY-NOTICES.txt, assets/
 // - dist/worker.mjs: the worker with the git core it imports from ../src (the manifest's `main`)
 // - dist/panel.html, panel.js: the sidebar panel, a Svelte app compiled and bundled here
+// - dist/diff.html, diff.js: the diff editor, a Svelte page with twinkleplop's syntax colours
 // - dist/history.html, history.js: File History, the extension's history page with a shim for VS
 //   Code's webview API; codicon.css/.ttf and orca-theme.css serve both pages
 // Nothing is external, so a `vscode` import anywhere in the core fails this build.
@@ -58,6 +59,12 @@ const panelScript = {
   logLevel: "warning",
 };
 
+const diffScript = {
+  ...panelScript,
+  entryPoints: [join(here, "src", "diff", "main.ts")],
+  outfile: join(dist, "diff.js"),
+};
+
 /** Renders the page from the extension's template, which is TypeScript: bundled to a module and imported. */
 async function writeHistoryPage() {
   const { outputFiles } = await esbuild.build({
@@ -81,6 +88,7 @@ async function copyFiles() {
   await copyFile(join(codicons, "dist", "codicon.ttf"), join(dist, "codicon.ttf"));
   await copyFile(join(here, "src", "orca-theme.css"), join(dist, "orca-theme.css"));
   await copyFile(join(here, "src", "panel", "panel.html"), join(dist, "panel.html"));
+  await copyFile(join(here, "src", "diff", "diff.html"), join(dist, "diff.html"));
 }
 
 /** Finds the package folder a bundled input comes from: the deepest `node_modules/<name>` in its path. */
@@ -129,12 +137,12 @@ await rm(build, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 if (process.argv.includes("--watch")) {
   await Promise.all([writeHistoryPage(), copyFiles()]);
-  for (const options of [worker, historyScript, panelScript]) {
+  for (const options of [worker, historyScript, panelScript, diffScript]) {
     await (await esbuild.context(options)).watch();
   }
 } else {
-  const [w, h, p] = await Promise.all([esbuild.build(worker), esbuild.build(historyScript), esbuild.build(panelScript), writeHistoryPage(), copyFiles()]);
-  await writeNotices([w.metafile, h.metafile, p.metafile]);
+  const [w, h, p, d] = await Promise.all([esbuild.build(worker), esbuild.build(historyScript), esbuild.build(panelScript), esbuild.build(diffScript), writeHistoryPage(), copyFiles()]);
+  await writeNotices([w.metafile, h.metafile, p.metafile, d.metafile]);
   if (!existsSync(join(build, "orca-plugin.json"))) throw new Error("build has no manifest");
   console.log(`Built ${relative(repoRoot, build)}`);
 }

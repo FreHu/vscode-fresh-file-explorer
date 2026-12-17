@@ -7,6 +7,8 @@
 - **The worker** (`src/worker.ts`) runs Fresh File Explorer's own git code from `../src`, bundled with it into `build/dist/worker.mjs`. Its git reads are in `src/repoData.ts`, which takes no Orca API, so tests run them on the demo's fixture repo.
 - **The panel** is a Svelte app (`src/panel/`), compiled into `build/dist/panel.js`. Its tree logic is plain TypeScript in `src/panel/rows.ts`.
 - **File History** is the extension's own history page with a shim for VS Code's webview API (`src/history/`).
+- **The diff editor** (`src/diff/`) is a Svelte page: `parse.ts` reads git's unified diff into rows with both sides' line numbers, `highlight.ts` colours each whole file version with twinkleplop, and the rows take their lines from those. `request.ts` says what a click diffs.
+- **Request files** (`src/requestFiles.ts`): Orca opens a plugin's editor only on a file, so both editors open a small JSON file the worker writes into the repo's git dir. They are kept two days, so a tab Orca restores still opens, then swept. The diff editor shares one file per repo, so clicks reuse one tab.
 - `src/protocol.ts` types every request between the panel and the worker.
 - `plugin-source.json` is the manifest. The build copies it to `build/orca-plugin.json`; it isn't named `orca-plugin.json` here, so Orca's directory only finds the built one.
 
