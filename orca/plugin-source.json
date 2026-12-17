@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "fresh-file-explorer",
   "name": "Fresh File Explorer",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref or in the last hours or days, with diffs and each file's history.",
   "license": "MIT",
   "author": {
