@@ -91,24 +91,44 @@ function findRepo(ws: Workspace, repo: string): RepoInfo {
 }
 
 /**
- * Writes the small `{ repo, path }` file the File History editor opens, and returns its path
- * relative to the workspace. It goes in the repo's git dir, where git and Orca's file tree don't
- * look; a linked worktree's git dir lies outside the workspace, so there it goes in a folder the
- * repo's `info/exclude` hides from git. One folder per file keeps the tab titled by the file's name.
+ * Says where the File History editor's request file for `filePath` goes. Orca opens a plugin
+ * editor only on a file, so the worker writes `{ repo, path }` there, opens it, and deletes it once
+ * the editor has read it: the open tab keeps its content in Orca's buffer. It goes in the repo's git
+ * dir, where git and Orca's file tree don't look; a linked worktree's git dir lies outside the
+ * workspace, so there it goes in a folder the repo's `info/exclude` hides from git. One folder per
+ * file keeps the tab titled by the file's name.
  */
-async function writeHistoryRequest(ws: Workspace, repo: RepoInfo, filePath: string): Promise<string> {
+function historyRequestLocation(ws: Workspace, repo: RepoInfo, filePath: string): { base: string; dir: string; file: string; insideGitDir: boolean } {
   const id = createHash('sha256').update(`${repoKey(repo)}\u0000${filePath}`).digest('hex').slice(0, 12)
   const gitDir = normalizePath(repo.gitDir ?? `${repo.repoFullPath}/.git`)
-  const insideWorkspace = gitDir.toLowerCase().startsWith(`${ws.root.toLowerCase()}/`) && fs.statSync(gitDir, { throwIfNoEntry: false })?.isDirectory()
-  const base = insideWorkspace ? `${gitDir}/fresh-file-explorer` : `${normalizePath(repo.repoFullPath)}/${HIDDEN_FOLDER}`
-  if (!insideWorkspace) {
-    await excludeFromGit(normalizePath(repo.commonDir ?? gitDir), `/${HIDDEN_FOLDER}/`)
-  }
+  const insideGitDir = gitDir.toLowerCase().startsWith(`${ws.root.toLowerCase()}/`) && fs.statSync(gitDir, { throwIfNoEntry: false })?.isDirectory() === true
+  const base = insideGitDir ? `${gitDir}/fresh-file-explorer` : `${normalizePath(repo.repoFullPath)}/${HIDDEN_FOLDER}`
   const dir = `${base}/${id}`
+  return { base, dir, file: `${dir}/${path.posix.basename(filePath)}${HISTORY_SUFFIX}`, insideGitDir }
+}
+
+/** Writes the request file and returns its path relative to the workspace. */
+async function writeHistoryRequest(ws: Workspace, repo: RepoInfo, filePath: string): Promise<string> {
+  const { dir, file, insideGitDir } = historyRequestLocation(ws, repo, filePath)
+  if (!insideGitDir) {
+    await excludeFromGit(normalizePath(repo.commonDir ?? repo.gitDir ?? `${repo.repoFullPath}/.git`), `/${HIDDEN_FOLDER}/`)
+  }
   await fsp.mkdir(dir, { recursive: true })
-  const file = `${dir}/${path.posix.basename(filePath)}${HISTORY_SUFFIX}`
   await fsp.writeFile(file, `${JSON.stringify({ repo: repoKey(repo), path: filePath })}\n`)
   return path.posix.relative(ws.root, file)
+}
+
+/** Waits this long after the editor read its request before deleting it, so Orca has finished opening the tab. */
+const REQUEST_CLEANUP_MS = 2_000
+
+/** Deletes a read request file's folder, and the request folder too once it's empty. */
+function deleteHistoryRequest(ws: Workspace, repo: RepoInfo, filePath: string): void {
+  const { base, dir } = historyRequestLocation(ws, repo, filePath)
+  setTimeout(() => {
+    void fsp.rm(dir, { recursive: true, force: true })
+      .then(() => fsp.rmdir(base))
+      .catch(() => undefined)
+  }, REQUEST_CLEANUP_MS)
 }
 
 const HISTORY_SUFFIX = '.ffehistory'
@@ -237,6 +257,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const info = findRepo(ws, repo)
     const { commits, args } = await readFileHistory(info.repoFullPath, filePath)
+    deleteHistoryRequest(ws, info, filePath)
     return plainJson({
       commits: toCommitData(commits, filePath),
       label: path.posix.basename(filePath),
