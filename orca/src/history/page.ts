@@ -7,5 +7,7 @@ export function historyPageHtml(): string {
   return page
     // Orca's frame sets its own policy and injects its shell; the webview's policy would block that.
     .replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
+    // The nonces served that policy; dropped, so two builds give the same bytes for a release to match.
+    .replace(/ nonce="[^"]*"/g, '')
     .replace('</head>', '  <link rel="stylesheet" href="orca-theme.css">\n</head>')
 }
