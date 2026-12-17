@@ -1,5 +1,5 @@
-import { log } from "../extension/logger";
-import { ConfigService } from "../config/configService";
+import { log } from "../utils/log";
+import { coreSettings } from "../config/coreSettings";
 import { execGitWithArgs } from "./gitOperations";
 
 /**
@@ -9,7 +9,7 @@ import { execGitWithArgs } from "./gitOperations";
  * relies on.
  */
 function mutationOptions(): { timeout: number } {
-  return { timeout: ConfigService.getGitTimeoutMs() };
+  return { timeout: coreSettings().gitTimeoutMs() };
 }
 
 /**
