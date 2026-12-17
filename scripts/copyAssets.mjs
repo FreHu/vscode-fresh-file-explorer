@@ -8,6 +8,8 @@ switch (what) {
     for (const file of ["codicon.css", "codicon.ttf"]) {
       copyFileSync(`node_modules/@vscode/codicons/dist/${file}`, `media/codicons/${file}`);
     }
+    // The font is CC-BY-4.0, which asks for its licence to travel with it.
+    copyFileSync("node_modules/@vscode/codicons/LICENSE", "media/codicons/LICENSE");
     break;
   case "fixtures":
     cpSync("src/test/fixtures", "out/test/fixtures", { recursive: true });

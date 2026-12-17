@@ -9,6 +9,10 @@
   - `freshFileExplorer.showGitCommand` shows the git command File History, Line/Function History and Diff Search ran. It's off by default; File History keeps it on hover over the commit count.
 - `freshFileExplorer.description.showAuthor` and `description.showDate` are renamed to the keys above. A value you set under the old name still applies while the new one isn't set.
 
+### Fixes
+
+- The codicons font the webviews use now ships with its licence (CC-BY-4.0), which asks for it.
+
 ## [1.19.0]
 
 ### New
