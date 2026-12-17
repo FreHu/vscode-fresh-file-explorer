@@ -7,6 +7,7 @@ import './protocol'
 
 import { log, setLogSink } from '../../src/utils/log'
 import { getCurrentBranch } from '../../src/git/gitCommitQueries'
+import { workspaceChoices, workspaceTitle } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
@@ -45,9 +46,7 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
   }
   const root = asAbsolutePath(row.path)
   const repos = await discoverRepos(root, row.name)
-  // A worktree workspace's own name is its branch, which the panel shows apart; the folder says which checkout it is.
-  const name = row.kind === 'worktree' ? path.posix.basename(root) : row.name
-  const workspace: Workspace = { id: context.workspaceId, name, root, repos }
+  const workspace: Workspace = { id: context.workspaceId, name: workspaceTitle(row), root, repos }
   discovered.set(workspace.id, workspace)
   await ensureWatch(orca, workspace, true)
   return workspace
@@ -113,6 +112,26 @@ export default function activate(orca: OrcaWorkerApi): void {
       return ws
     }
     return plainJson({ name: ws.name, branch: await workspaceBranch(ws), root: ws.root, repos: ws.repos.map(repoKey) })
+  })
+
+  orca.panels.handle('workspace.list', async () => {
+    const [{ workspaces }, { projects }, context] = await Promise.all([
+      orca.host.call('workspace.list'),
+      orca.host.call('project.list').catch(() => ({ projects: [] as { id: string; hidden?: boolean }[] })),
+      orca.host.call('workspace.readContext'),
+    ])
+    const hidden = new Set(projects.filter(p => p.hidden).map(p => p.id))
+    return plainJson({ workspaces: workspaceChoices(workspaces, hidden, context?.workspaceId) })
+  })
+
+  orca.panels.handle('workspace.open', async ({ id }) => {
+    try {
+      await orca.host.call('workspace.open', { workspaceId: id })
+      return { opened: true }
+    } catch (error) {
+      orca.log(`[warn] workspace.open ${id}: ${errorText(error)}`)
+      return { opened: false, reason: errorText(error) || 'unknown error' }
+    }
   })
 
   orca.panels.handle('history.open', async ({ repo, path: filePath }) => {

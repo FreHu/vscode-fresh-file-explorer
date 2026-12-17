@@ -13,7 +13,7 @@ See what changed lately, across every git repository in your workspace folder: a
 - **Right-click** a file or folder (or press the menu key) to copy its path, name or link on GitHub, GitLab, Bitbucket or Azure DevOps, reveal it in your file manager, or open a commit as a comparison. On a file with uncommitted changes, Discard Changes throws them away after asking; a deleted file can be brought back.
 - The ⇄ button swaps the two sides of a comparison.
 
-The panel opens from its icon in Orca's right sidebar.
+The panel opens from its icon in Orca's right sidebar. It shows the focused workspace and its branch at the top; click the workspace's name to switch Orca to another one, and the panel follows.
 
 ## Settings
 

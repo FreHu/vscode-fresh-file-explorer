@@ -51,6 +51,19 @@ declare module 'orca' {
     error?: string
   }
 
+  /** One workspace the header's picker offers. */
+  interface WorkspaceChoice {
+    id: string
+    /** Names it as the header does: a worktree by its folder. */
+    title: string
+    kind: 'worktree' | 'folder'
+    branch?: string
+    project?: string
+    /** On another machine: shown, not pickable, since the plugin reads this computer's repos only. */
+    remote: boolean
+    current: boolean
+  }
+
   /** One right-click action on a file or folder of the focused workspace. */
   type FileAct =
     | { action: 'paths'; repo: string; path: string }
@@ -69,6 +82,10 @@ declare module 'orca' {
       /** `branch` is the root repo's (or the only repo's) checked-out branch; unset when detached or there's no one repo. */
       output: { name: string; branch?: string; root: string; repos: string[] } | { error: string }
     }
+    /** Lists Orca's workspaces for the header's picker. */
+    'workspace.list': { output: { workspaces: WorkspaceChoice[] } }
+    /** Shows another workspace in Orca, as clicking it in the sidebar does; the panel follows. */
+    'workspace.open': { input: { id: string }; output: { opened: boolean; reason?: string } }
     /** Files changed between `target` and HEAD, plus pending changes, per repo. */
     /** `source` defaults to HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. */
     'compare.load': { input: { source?: string; target: string }; output: { repos: RepoFiles[] } }

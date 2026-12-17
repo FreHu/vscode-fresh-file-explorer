@@ -8,6 +8,7 @@
   import ContextMenu from './ContextMenu.svelte'
   import ComparisonRow from './ComparisonRow.svelte'
   import RefField from './RefField.svelte'
+  import WorkspacePicker from './WorkspacePicker.svelte'
   import { folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
   import { buildTree, heatLevel, spanDays, visibleRows, type VisibleRow } from './rows'
   import { diffRequestFor } from '../diff/request'
@@ -513,7 +514,11 @@
   <header>
     {#if workspaceName}
       <div class="workspace">
-        <span class="name" title={workspaceName}><i class="codicon codicon-repo"></i><span class="text">{workspaceName}</span></span>
+        <WorkspacePicker title={workspaceName}
+          load={() => orca.plugin.request('workspace.list').then(answer => answer.workspaces)}
+          onpick={id => void orca.plugin.request('workspace.open', { id }).then(answer => {
+            notice = answer.opened ? null : `That workspace didn't open: ${answer.reason ?? 'unknown reason'}`
+          })} />
         {#if workspaceBranch}
           <span class="branch" title="Checked out: {workspaceBranch}"><i class="codicon codicon-git-branch"></i><span class="text">{workspaceBranch}</span></span>
         {/if}
@@ -702,7 +707,6 @@
     font-size: 12px;
     white-space: nowrap;
   }
-  .workspace .name,
   .workspace .branch {
     display: inline-flex;
     align-items: center;
