@@ -5,10 +5,13 @@ import { tokenize as bash } from '@twinkleplop/bash'
 import { tokenize as c } from '@twinkleplop/c'
 import { tokenize as cpp } from '@twinkleplop/cpp'
 import { tokenize as css } from '@twinkleplop/css'
+import { tokenize as diff } from '@twinkleplop/diff'
 import { tokenize as dockerfile } from '@twinkleplop/dockerfile'
+import { tokenize as dotenv } from '@twinkleplop/dotenv'
 import { tokenize as go } from '@twinkleplop/go'
 import { tokenize as graphql } from '@twinkleplop/graphql'
 import { tokenize as html } from '@twinkleplop/html'
+import { tokenize as http } from '@twinkleplop/http'
 import { tokenize as ini } from '@twinkleplop/ini'
 import { tokenize as javascript } from '@twinkleplop/javascript'
 import { tokenize as json } from '@twinkleplop/json'
@@ -54,6 +57,8 @@ extensions(c as Factory, 'c h')
 extensions(cpp as Factory, 'cc cpp cxx hpp hh')
 extensions(ini as Factory, 'ini cfg conf properties editorconfig')
 extensions(graphql as Factory, 'graphql gql')
+extensions(diff as Factory, 'diff patch')
+extensions(http as Factory, 'http rest')
 
 const BY_NAME: Record<string, Factory> = { dockerfile: dockerfile as Factory, '.gitconfig': ini as Factory }
 
@@ -62,6 +67,9 @@ export function grammarFor(path: string): Factory | undefined {
   const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
   if (BY_NAME[name]) {
     return BY_NAME[name]
+  }
+  if (name === '.env' || name.startsWith('.env.')) {
+    return dotenv as Factory
   }
   const dot = name.lastIndexOf('.')
   return dot > 0 ? BY_EXTENSION[name.slice(dot + 1)] : undefined

@@ -53,4 +53,8 @@ test('text is escaped, and a file with no grammar is only escaped', () => {
   assert.ok(!highlightLines('const s = "<x>"', 'a.ts').join('').includes('<x>'))
   assert.equal(grammarFor('Dockerfile') !== undefined, true)
   assert.equal(grammarFor('README'), undefined)
+  assert.ok(grammarFor('.env.local'), '.env files use the dotenv grammar')
+  assert.ok(grammarFor('fix.patch'))
+  assert.ok(grammarFor('api.http'))
+  assert.equal(grammarFor('Program.cs'), undefined, 'twinkleplop has no C# grammar')
 })
