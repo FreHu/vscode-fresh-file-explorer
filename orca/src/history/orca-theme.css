@@ -1,0 +1,51 @@
+/* Orca's frame colours and fonts under the --vscode-* names the history page's stylesheet reads. */
+:root {
+  --vscode-font-family: var(--orca-font-sans, system-ui, sans-serif);
+  --vscode-font-size: 13px;
+  --vscode-editor-font-family: var(--orca-font-mono, ui-monospace, monospace);
+  --vscode-foreground: var(--orca-foreground, CanvasText);
+  --vscode-descriptionForeground: var(--orca-muted-foreground, GrayText);
+  --vscode-editor-background: var(--orca-background, Canvas);
+  --vscode-sideBar-background: var(--orca-card, Canvas);
+  --vscode-panel-border: var(--orca-border, GrayText);
+  --vscode-widget-border: var(--orca-border, GrayText);
+  --vscode-editorWidget-border: var(--orca-border, GrayText);
+  --vscode-focusBorder: var(--orca-ring, Highlight);
+  --vscode-textLink-foreground: var(--orca-primary, LinkText);
+  --vscode-textLink-activeForeground: var(--orca-primary, LinkText);
+  --vscode-textPreformat-foreground: var(--orca-foreground, CanvasText);
+  --vscode-textPreformat-background: var(--orca-muted, Canvas);
+  --vscode-textBlockQuote-background: var(--orca-muted, Canvas);
+  --vscode-textBlockQuote-border: var(--orca-border, GrayText);
+  --vscode-list-hoverBackground: var(--orca-accent, Canvas);
+  --vscode-list-activeSelectionBackground: var(--orca-primary, Highlight);
+  --vscode-list-activeSelectionForeground: var(--orca-primary-foreground, HighlightText);
+  --vscode-toolbar-hoverBackground: var(--orca-accent, Canvas);
+  --vscode-button-background: var(--orca-primary, ButtonFace);
+  --vscode-button-foreground: var(--orca-primary-foreground, ButtonText);
+  --vscode-button-secondaryBackground: var(--orca-secondary, ButtonFace);
+  --vscode-button-secondaryForeground: var(--orca-secondary-foreground, ButtonText);
+  --vscode-button-secondaryHoverBackground: var(--orca-accent, ButtonFace);
+  --vscode-input-background: var(--orca-background, Field);
+  --vscode-input-foreground: var(--orca-foreground, FieldText);
+  --vscode-input-border: var(--orca-input, GrayText);
+  --vscode-dropdown-background: var(--orca-background, Field);
+  --vscode-dropdown-foreground: var(--orca-foreground, FieldText);
+  --vscode-dropdown-border: var(--orca-input, GrayText);
+  --vscode-errorForeground: var(--orca-destructive, #e5534b);
+  --vscode-inputValidation-errorBorder: var(--orca-destructive, #e5534b);
+  --vscode-editor-findMatchHighlightBackground: rgba(234, 179, 8, 0.35);
+  --vscode-gitDecoration-addedResourceForeground: #3fb950;
+  --vscode-gitDecoration-deletedResourceForeground: #f85149;
+  --vscode-charts-green: #3fb950;
+  --vscode-charts-red: #f85149;
+  --vscode-charts-blue: #58a6ff;
+  --vscode-charts-orange: #f0883e;
+  --vscode-charts-yellow: #d29922;
+  --vscode-charts-purple: #bc8cff;
+  --vscode-scrollbarSlider-background: rgba(128, 128, 128, 0.3);
+  --vscode-scrollbarSlider-hoverBackground: rgba(128, 128, 128, 0.45);
+  --vscode-scrollbarSlider-activeBackground: rgba(128, 128, 128, 0.6);
+  background: var(--orca-background, Canvas);
+}
+

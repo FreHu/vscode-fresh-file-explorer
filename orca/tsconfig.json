@@ -1,7 +1,7 @@
 {
   "extends": "./.orca/types/tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "orca", "orca-host", "orca-frame", "orca-worker", "orca-services", "orca-testing"],
+    "types": ["node", "vscode-webview", "orca", "orca-host", "orca-frame", "orca-worker", "orca-services", "orca-testing"],
     "typeRoots": ["./.orca/types", "../node_modules/@types"]
   },
   "include": ["src"]

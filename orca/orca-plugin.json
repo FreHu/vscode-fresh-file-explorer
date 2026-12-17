@@ -22,6 +22,16 @@
         "entry": "src/panel.tsx",
         "ui": "components"
       }
+    ],
+    "customEditors": [
+      {
+        "id": "file-history",
+        "title": "File History",
+        "extensions": [".ffehistory"],
+        "entry": "dist/history.html",
+        "priority": "default",
+        "frame": "isolated"
+      }
     ]
   },
   "capabilities": [

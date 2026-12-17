@@ -3,6 +3,9 @@
 // one sneaks in, since there is nothing to resolve it to.
 import type { OrcaWorkerApi } from 'orca/worker'
 import type { FileRow, RepoFiles } from 'orca'
+import { createHash } from 'node:crypto'
+import * as fs from 'node:fs'
+import * as fsp from 'node:fs/promises'
 import * as path from 'node:path'
 import './protocol'
 
@@ -11,6 +14,8 @@ import { DataCollector, RepoInfo } from '../../src/fresh-files/dataCollector'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { FileMetadata, DatedFileMetadata } from '../../src/types'
 import { fetchComparisonFiles, HEAD_SOURCE, resolveComparisonBase } from '../../src/branch-compare/comparisonFiles'
+import { readFileHistory, toCommitData } from '../../src/logL/fileHistoryData'
+import { formatGitCommand } from '../../src/utils/formatUtils'
 import { WorkspaceWatch } from './repoWatch'
 
 interface Workspace {
@@ -74,6 +79,49 @@ async function requireWorkspace(orca: OrcaWorkerApi): Promise<Workspace> {
     throw Object.assign(new Error(ws.error), { code: 'unavailable' })
   }
   return ws
+}
+
+function findRepo(ws: Workspace, repo: string): RepoInfo {
+  const info = ws.repos.find(r => repoKey(r) === repo)
+  if (!info) {
+    throw Object.assign(new Error(`No repository "${repo}" in this workspace.`), { code: 'invalid_params' })
+  }
+  return info
+}
+
+/**
+ * Writes the small `{ repo, path }` file the File History editor opens, and returns its path
+ * relative to the workspace. It goes in the repo's git dir, where git and Orca's file tree don't
+ * look; a linked worktree's git dir lies outside the workspace, so there it goes in a folder the
+ * repo's `info/exclude` hides from git. One folder per file keeps the tab titled by the file's name.
+ */
+async function writeHistoryRequest(ws: Workspace, repo: RepoInfo, filePath: string): Promise<string> {
+  const id = createHash('sha256').update(`${repoKey(repo)}\u0000${filePath}`).digest('hex').slice(0, 12)
+  const gitDir = normalizePath(repo.gitDir ?? `${repo.repoFullPath}/.git`)
+  const insideWorkspace = gitDir.toLowerCase().startsWith(`${ws.root.toLowerCase()}/`) && fs.statSync(gitDir, { throwIfNoEntry: false })?.isDirectory()
+  const base = insideWorkspace ? `${gitDir}/fresh-file-explorer` : `${normalizePath(repo.repoFullPath)}/${HIDDEN_FOLDER}`
+  if (!insideWorkspace) {
+    await excludeFromGit(normalizePath(repo.commonDir ?? gitDir), `/${HIDDEN_FOLDER}/`)
+  }
+  const dir = `${base}/${id}`
+  await fsp.mkdir(dir, { recursive: true })
+  const file = `${dir}/${path.posix.basename(filePath)}${HISTORY_SUFFIX}`
+  await fsp.writeFile(file, `${JSON.stringify({ repo: repoKey(repo), path: filePath })}\n`)
+  return path.posix.relative(ws.root, file)
+}
+
+const HISTORY_SUFFIX = '.ffehistory'
+const HIDDEN_FOLDER = '.fresh-file-explorer'
+
+/** Adds `pattern` to the repo's `info/exclude` (local, never committed) unless it's there. */
+async function excludeFromGit(commonDir: string, pattern: string): Promise<void> {
+  const exclude = `${commonDir}/info/exclude`
+  const current = await fsp.readFile(exclude, 'utf8').catch(() => '')
+  if (current.split(/\r?\n/).includes(pattern)) {
+    return
+  }
+  await fsp.mkdir(`${commonDir}/info`, { recursive: true })
+  await fsp.appendFile(exclude, `${current === '' || current.endsWith('\n') ? '' : '\n'}${pattern}\n`)
 }
 
 function repoKey(repo: RepoInfo): string {
@@ -166,6 +214,31 @@ export default function activate(orca: OrcaWorkerApi): void {
       return ws
     }
     return { name: ws.name, root: ws.root, repos: ws.repos.map(repoKey) }
+  })
+
+  orca.panels.handle('history.open', async ({ repo, path: filePath }) => {
+    const ws = await requireWorkspace(orca)
+    const info = findRepo(ws, repo)
+    try {
+      const requestFile = await writeHistoryRequest(ws, info, filePath)
+      await orca.host.call('editor.open', { workspaceId: ws.id, path: requestFile })
+      return { opened: true }
+    } catch (error) {
+      orca.log(`[warn] history.open ${repo}/${filePath}: ${errorText(error)}`)
+      return { opened: false, reason: errorText(error) || 'unknown error' }
+    }
+  })
+
+  orca.panels.handle('history.load', async ({ repo, path: filePath }) => {
+    const ws = await requireWorkspace(orca)
+    const info = findRepo(ws, repo)
+    const { commits, args } = await readFileHistory(info.repoFullPath, filePath)
+    return plainJson({
+      commits: toCommitData(commits, filePath),
+      label: path.posix.basename(filePath),
+      gitCommand: formatGitCommand(args),
+      mode: 'fileHistory' as const,
+    })
   })
 
   orca.panels.handle('watch.ensure', async () => {

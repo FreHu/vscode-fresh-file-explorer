@@ -125,7 +125,11 @@ export interface CommitData {
 }
 
 export type GitLogLToWebview =
-  | { command: "setCommits"; commits: CommitData[]; label: string; gitCommand?: string; mode: "logL" | "fileHistory" };
+  | {
+      command: "setCommits"; commits: CommitData[]; label: string; gitCommand?: string; mode: "logL" | "fileHistory";
+      /** False hides comparing and opening diffs, for a host that can't open them (Orca). Default true. */
+      canDiff?: boolean;
+    };
 
 export type GitLogLFromWebview =
   | { command: "ready" }

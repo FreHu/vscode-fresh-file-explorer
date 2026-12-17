@@ -117,9 +117,9 @@ window.addEventListener("message", (event: MessageEvent<GitLogLToWebview>) => {
       commits = msg.commits;
       focusedIndex = commits.length > 0 ? 0 : -1;
       titleEl.textContent = (msg.mode === "fileHistory" ? "File History: " : "Git Log -L: ") + msg.label;
-      subtitleEl.textContent =
-        plural(commits.length, "commit") +
-        " — click a commit to select A / B for comparison";
+      document.body.classList.toggle("no-diff", msg.canDiff === false);
+      subtitleEl.textContent = plural(commits.length, "commit") +
+        (msg.canDiff === false ? "" : " — click a commit to select A / B for comparison");
       if (msg.gitCommand) { gitCommandEl.textContent = msg.gitCommand; }
       renderTimeline();
       renderChart();

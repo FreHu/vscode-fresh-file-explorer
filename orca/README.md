@@ -5,11 +5,11 @@ See what changed lately, across every git repository inside your workspace folde
 - **Compare** lists the files changed between HEAD and any ref git understands, with your pending changes on top. `HEAD~10` rolls along with each commit; a branch shows what your work adds since it diverged; `<sha>^` shows one commit.
 - **Fresh** lists the files changed in the last day, week or month, pending first, newest first.
 
-Click a file to open it in Orca.
+The lists update as files change, including changes made by agents and in terminals. Select a file to open it or its **File History**: every commit that touched it, with each commit's changes and a chart of lines added and removed.
 
 ## What it can't do yet
 
-- **Diffs.** Orca doesn't let a plugin open its diff tab with content the plugin supplies ([stablyai/orca#64583](https://github.com/stablyai/orca/issues/64583)).
+- **Diffs.** Orca doesn't let a plugin open its diff tab with content the plugin supplies ([stablyai/orca#64583](https://github.com/stablyai/orca/issues/64583)). File History shows each commit's changes in place instead.
 - **Workspaces on another machine** (SSH, WSL, a paired Orca). The plugin runs git on this computer.
 
 ## Develop

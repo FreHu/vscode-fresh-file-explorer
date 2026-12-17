@@ -1,6 +1,7 @@
 // Components panel: Orca strips the types and compiles the JSX when the panel loads.
 import {
   atom,
+  Button,
   Callout,
   IconButton,
   Input,
@@ -225,13 +226,31 @@ function branchKeys(items: readonly TreeItem[]): string[] {
 
 const rowsByKey = new Map<string, FileRow>()
 
-async function openRow(key: string): Promise<void> {
+/** The file row the tree has selected; its actions show above the tree. */
+const selected = atom<string | null>(null)
+
+async function openRow(key: string, what: 'file' | 'history'): Promise<void> {
   const row = rowsByKey.get(key)
   if (!row) {
     return
   }
-  const result = await plugin.request('file.open', { repo: row.repo, path: row.path })
+  const result = await plugin.request(what === 'file' ? 'file.open' : 'history.open', { repo: row.repo, path: row.path })
   set(openError, result.opened ? null : `${row.path} didn't open: ${result.reason ?? 'unknown reason'}`)
+}
+
+function SelectionActions() {
+  const key = read(selected)
+  const row = key === null ? undefined : rowsByKey.get(key)
+  if (key === null || !row) {
+    return null
+  }
+  return (
+    <Row gap="xs" align="center">
+      <Text size="xs" truncate>{row.path}</Text>
+      <Button size="xs" variant="outline" icon="file" onPress={() => void openRow(key, 'file')}>Open</Button>
+      <Button size="xs" variant="outline" icon="activity" onPress={() => void openRow(key, 'history')}>History</Button>
+    </Row>
+  )
 }
 
 function Results(props: { load: Load; label: string; empty: string }) {
@@ -255,17 +274,20 @@ function Results(props: { load: Load; label: string; empty: string }) {
       {failed.map(r => (
         <Text key={r.repo} tone="warning" size="xs">{`${r.repo || '(root)'}: ${r.error}`}</Text>
       ))}
+      <SelectionActions />
       {items.length === 0
         ? <Text muted>{props.empty}</Text>
         : (
           <Tree
             label={props.label}
             items={items}
+            selected={read(selected) ?? undefined}
+            onSelect={({ key }) => set(selected, rowsByKey.has(key) ? key : null)}
             expanded={branchKeys(items).filter(key => !collapsedKeys.has(key))}
             onToggle={({ key, expanded }) => {
               update(collapsed, keys => (expanded ? keys.filter(k => k !== key) : [...keys, key]))
             }}
-            onAction={item => void openRow(item.key)}
+            onAction={item => void openRow(item.key, 'file')}
           />
         )}
     </Stack>
