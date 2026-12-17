@@ -1,0 +1,28 @@
+# Fresh File Explorer for Orca
+
+See what changed lately, across every git repository inside your workspace folder: a parent folder holding several checkouts, submodules, or a single repo.
+
+- **Compare** lists the files changed between HEAD and any ref git understands, with your pending changes on top. `HEAD~10` rolls along with each commit; a branch shows what your work adds since it diverged; `<sha>^` shows one commit.
+- **Fresh** lists the files changed in the last day, week or month, pending first, newest first.
+
+Click a file to open it in Orca.
+
+## What it can't do yet
+
+- **Diffs.** Orca doesn't let a plugin open its diff tab with content the plugin supplies ([stablyai/orca#64583](https://github.com/stablyai/orca/issues/64583)).
+- **Workspaces on another machine** (SSH, WSL, a paired Orca). The plugin runs git on this computer.
+
+## Develop
+
+The worker runs Fresh File Explorer's own git code from `../src`, bundled into `dist/worker.mjs`. The panel (`src/panel.tsx`) is an Orca components panel and needs no build.
+
+```sh
+npm run build:orca              # from the repository root; also part of npm run compile
+orca plugin types orca          # typings into orca/.orca/types, for npx tsc -p orca
+orca plugin dev load orca       # needs --approve <fingerprint> the first time
+orca plugin restart local.fresh-file-explorer   # after a rebuild
+orca plugin dev request orca compare.load --data '{"target":"HEAD~10"}'
+orca plugin shot local.fresh-file-explorer --panel fresh-file-explorer --width 420
+```
+
+`src/protocol.ts` types every request between the panel and the worker.

@@ -2683,7 +2683,8 @@
   "scripts": {
     "vscode:prepublish": "npm run compile && npm run compile:webview",
     "clean": "rimraf out dist",
-    "compile": "npm run clean && tsc -p ./ && npm run copy:fixtures && npm run copy:codicons && npm run compile:extension",
+    "compile": "npm run clean && tsc -p ./ && npm run copy:fixtures && npm run copy:codicons && npm run compile:extension && npm run build:orca",
+    "build:orca": "node orca/build.mjs",
     "copy:codicons": "node scripts/copyAssets.mjs codicons",
     "compile:webview": "tsc -p src/webview/tsconfig.json --noEmit && node scripts/buildWebview.mjs",
     "compile:extension": "node scripts/buildExtension.mjs",

@@ -1,0 +1,171 @@
+// The plugin's worker: runs git through Fresh File Explorer's own core (../../src), bundled into
+// dist/worker.mjs by build.mjs. That core must stay free of `vscode` imports; the build fails if
+// one sneaks in, since there is nothing to resolve it to.
+import type { OrcaWorkerApi } from 'orca/worker'
+import type { FileRow, RepoFiles } from 'orca'
+import * as path from 'node:path'
+import './protocol'
+
+import { setLogSink } from '../../src/utils/log'
+import { DataCollector, RepoInfo } from '../../src/fresh-files/dataCollector'
+import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
+import { FileMetadata, DatedFileMetadata } from '../../src/types'
+import { fetchComparisonFiles, HEAD_SOURCE, resolveComparisonBase } from '../../src/branch-compare/comparisonFiles'
+
+interface Workspace {
+  id: string
+  name: string
+  /** Workspace folder, forward slashes. */
+  root: AbsolutePath
+  repos: RepoInfo[]
+}
+
+/** Remembers the last discovery per workspace, so a compare or fresh load doesn't rescan folders. */
+const discovered = new Map<string, Workspace>()
+
+async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promise<Workspace | { error: string }> {
+  const context = await orca.host.call('workspace.readContext')
+  if (!context?.workspaceId) {
+    return { error: 'No workspace is focused.' }
+  }
+  const cached = discovered.get(context.workspaceId)
+  if (cached && !rediscover) {
+    return cached
+  }
+  const { workspaces } = await orca.host.call('workspace.list')
+  const row = workspaces.find(w => w.id === context.workspaceId)
+  if (!row) {
+    return { error: 'Orca did not list the focused workspace.' }
+  }
+  if (row.hostId !== null && row.hostId !== 'local') {
+    return { error: 'This workspace is on another machine. The plugin reads repositories on this computer only.' }
+  }
+  const root = asAbsolutePath(row.path)
+  const { repos } = await DataCollector.discoverAllRepos([{ path: root, name: row.name, gitRepos: [] }])
+  const workspace: Workspace = { id: context.workspaceId, name: row.name, root, repos: repos.filter(r => !r.isUninitialized) }
+  discovered.set(workspace.id, workspace)
+  return workspace
+}
+
+async function requireWorkspace(orca: OrcaWorkerApi): Promise<Workspace> {
+  const ws = await focusedWorkspace(orca, false)
+  if ('error' in ws) {
+    throw Object.assign(new Error(ws.error), { code: 'unavailable' })
+  }
+  return ws
+}
+
+function repoKey(repo: RepoInfo): string {
+  return normalizePath(repo.repoRelPath)
+}
+
+function rowKey(repo: string, filePath: string): string {
+  return `${repo}\u0000${filePath}`
+}
+
+/** Drops `undefined` fields at any depth: Orca refuses an answer that holds one as not JSON. */
+function plainJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** Reduces git's two-column porcelain code (` M`, `A `, `??`) to the one letter Compare shows too. */
+function statusLetter(meta: FileMetadata): string {
+  const code = (meta.status ?? '').trim()
+  if (code === '??') {
+    return 'U'
+  }
+  return code.charAt(0) || (meta.isDeleted ? 'D' : 'M')
+}
+
+/** Turns DataCollector's absolute-path map into rows relative to the repo, pending first, newest first. */
+function freshRows(repo: RepoInfo, files: Map<AbsolutePath, FileMetadata>): FileRow[] {
+  const repoRoot = normalizePath(repo.repoFullPath)
+  const rows: FileRow[] = []
+  for (const [absolute, meta] of files) {
+    const filePath = path.posix.relative(repoRoot, absolute)
+    rows.push({
+      key: rowKey(repoKey(repo), filePath),
+      repo: repoKey(repo),
+      path: filePath,
+      status: statusLetter(meta),
+      pending: meta.isPending === true,
+      date: meta.date?.getTime(),
+      author: meta.author,
+      message: meta.commitMessage,
+    })
+  }
+  return rows.sort((a, b) => Number(b.pending) - Number(a.pending) || (b.date ?? 0) - (a.date ?? 0))
+}
+
+async function loadFresh(repo: RepoInfo, days: number): Promise<RepoFiles> {
+  const pending = new Map<AbsolutePath, FileMetadata>()
+  const shown = new Map<AbsolutePath, FileMetadata>()
+  const history = new Map<AbsolutePath, DatedFileMetadata>()
+  const pendingError = await DataCollector.collectPendingForRepo(repo.folder, repo.repoRelPath, pending)
+  const { error } = await DataCollector.collectHistoricalForRepo(repo.folder, repo.repoRelPath, days, shown, history, days)
+  // A pending change is newer than any commit of the same file.
+  for (const [file, meta] of pending) {
+    shown.set(file, meta)
+  }
+  return { repo: repoKey(repo), files: freshRows(repo, shown), error: pendingError ?? error?.message }
+}
+
+async function loadCompare(repo: RepoInfo, target: string): Promise<RepoFiles> {
+  const key = repoKey(repo)
+  try {
+    const { base } = await resolveComparisonBase(repo.repoFullPath, target, HEAD_SOURCE, 'merge')
+    const { files, mergeCone } = await fetchComparisonFiles(asAbsolutePath(repo.repoFullPath), base, HEAD_SOURCE, { withCommitInfo: true })
+    const rows: FileRow[] = files.map(f => ({
+      key: rowKey(key, f.pathInRepo),
+      repo: key,
+      path: f.pathInRepo,
+      status: f.status,
+      pending: f.isPending,
+      date: (f.commit?.date ?? f.modifiedAt)?.getTime(),
+      author: f.commit?.author,
+      message: f.commit?.message,
+    }))
+    rows.sort((a, b) => Number(b.pending) - Number(a.pending) || (b.date ?? 0) - (a.date ?? 0))
+    return { repo: key, files: rows, commits: mergeCone }
+  } catch (error) {
+    return { repo: key, files: [], error: errorText(error) }
+  }
+}
+
+export default function activate(orca: OrcaWorkerApi): void {
+  setLogSink((level, line) => orca.log(`[${level}] ${line}`))
+
+  orca.panels.handle('workspace.current', async () => {
+    const ws = await focusedWorkspace(orca, true)
+    if ('error' in ws) {
+      return ws
+    }
+    return { name: ws.name, root: ws.root, repos: ws.repos.map(repoKey) }
+  })
+
+  orca.panels.handle('compare.load', async ({ target }) => {
+    const ws = await requireWorkspace(orca)
+    return plainJson({ repos: await Promise.all(ws.repos.map(r => loadCompare(r, target.trim() || 'HEAD~10'))) })
+  })
+
+  orca.panels.handle('fresh.load', async ({ days }) => {
+    const ws = await requireWorkspace(orca)
+    return plainJson({ repos: await Promise.all(ws.repos.map(r => loadFresh(r, days))) })
+  })
+
+  orca.panels.handle('file.open', async ({ repo, path: filePath }) => {
+    const ws = await requireWorkspace(orca)
+    const inWorkspace = repo ? `${repo}/${filePath}` : filePath
+    try {
+      await orca.host.call('editor.open', { workspaceId: ws.id, path: inWorkspace })
+      return { opened: true }
+    } catch (error) {
+      orca.log(`[warn] editor.open ${inWorkspace}: ${errorText(error)}`)
+      return { opened: false, reason: errorText(error) || 'unknown error' }
+    }
+  })
+}

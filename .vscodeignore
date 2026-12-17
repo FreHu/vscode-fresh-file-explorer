@@ -28,3 +28,6 @@ CLAUDE.md
 settings.local.json
 # Contributor docs. The other docs/ pages ship: the extension opens them.
 docs/webview-message-protocol.md
+
+# Orca plugin: its own package, not part of the VS Code extension.
+orca/**

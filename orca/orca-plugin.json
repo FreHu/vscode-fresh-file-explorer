@@ -1,0 +1,31 @@
+{
+  "manifestVersion": 2,
+  "id": "fresh-file-explorer",
+  "name": "Fresh File Explorer",
+  "version": "0.1.0",
+  "description": "What changed lately: files changed since any ref (HEAD~10, a branch, a commit) and files changed in the last days, across every git repository inside the workspace folder.",
+  "license": "MIT",
+  "author": { "name": "Frederik Hudák" },
+  "repository": "https://github.com/FreHu/fresh-file-explorer",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "dist/worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "fresh-file-explorer",
+        "title": "Fresh Files",
+        "icon": "branch",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" }
+  ]
+}

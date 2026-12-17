@@ -1,0 +1,44 @@
+// The panel <-> worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
+export {}
+
+declare module 'orca' {
+  /** One changed file, JSON-safe for `plugin.request`. */
+  interface FileRow {
+    /** Unique across repos: `<repo>\u0000<path>`. */
+    key: string
+    /** The repo's path relative to the workspace root, '' for the root itself. */
+    repo: string
+    /** Path inside the repo, forward slashes. */
+    path: string
+    /** A, M, D, R, T, U (untracked), or git's porcelain code for pending files. */
+    status: string
+    pending: boolean
+    /** Commit date, or a pending file's mtime; epoch ms. */
+    date?: number
+    author?: string
+    /** Subject line of the newest commit that touched the file. */
+    message?: string
+  }
+
+  interface RepoFiles {
+    repo: string
+    files: FileRow[]
+    /** Set when git failed for this repo, e.g. a branch name only other repos have. */
+    error?: string
+    /** Commits in the compared range; `firstParent` lower than `total` means merged-in commits. */
+    commits?: { total: number; firstParent: number }
+  }
+
+  interface PluginRequests {
+    /** The focused workspace and the git repos found in it. */
+    'workspace.current': {
+      output: { name: string; root: string; repos: string[] } | { error: string }
+    }
+    /** Files changed between `target` and HEAD, plus pending changes, per repo. */
+    'compare.load': { input: { target: string }; output: { repos: RepoFiles[] } }
+    /** Files changed in the last `days` days, pending first, per repo. */
+    'fresh.load': { input: { days: number }; output: { repos: RepoFiles[] } }
+    /** Opens a file of the focused workspace in an Orca editor tab. */
+    'file.open': { input: { repo: string; path: string }; output: { opened: boolean; reason?: string } }
+  }
+}

@@ -166,6 +166,14 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 - Counted words go through `plural(n, "file")` (`src/utils/plural.ts`, webview-safe), not `file(s)` or an `n === 1` ternary.
 - No file-header boilerplate ("Pure, vscode-free: tested against …"). A file-level note earns its place only for a constraint someone would otherwise break, e.g. "bundled into the settings webview" (no `vscode` import there).
 
+## Orca plugin
+
+`orca/` is a second host for the same core: an [Orca](https://github.com/stablyai/orca) plugin with a components panel (`orca/src/panel.tsx`) and a Node worker (`orca/src/worker.ts`) bundled with the vscode-free core into `orca/dist/worker.mjs`. [orca/README.md](orca/README.md) has the commands to build, load, call and screenshot it.
+
+- `npm run compile` builds it, so a `vscode` import that reaches the core fails the build and the pre-push hook.
+- Orca refuses a worker answer that holds an `undefined` field as not JSON; handlers return through `plainJson()`.
+- Orca gives a plugin no editor selection, no decorations and no diff tab, so line history, the heatmap and diffs don't carry over yet.
+
 ## Installing a dev build
 
 `npm run install:vscode` packs the extension (`vscode:prepublish` compiles it) and installs the .vsix into this machine's VS Code over the Marketplace copy. Reload VS Code's windows after. It uses the vsce version `release.yml` pins; bump both together.
