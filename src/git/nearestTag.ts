@@ -19,12 +19,12 @@ export function parseNameRev(output: string): (string | null)[] {
 }
 
 /**
- * Sets each commit's `release`: the tag `name-rev` names it after, which on a linear history is
- * the first release that shipped it, or null when no tag contains it yet. Leaves commits as they
- * are when the repo has no tags, or when git fails: the release is a hint, not worth failing for.
- * On a history with release branches, the nearest tag may be a later release than the first.
+ * Sets each commit's `nearestTag`: the tag `name-rev` names it after, which on a linear history is
+ * the first tag that contains it, or null when no tag contains it yet. Leaves commits as they are
+ * when the repo has no tags, or when git fails: the tag is a hint, not worth failing for. With
+ * branches, the nearest tag may be a later one than the first that took the commit.
  */
-export async function annotateReleases(repoRoot: string, commits: { hash: string; release?: string | null }[]): Promise<void> {
+export async function annotateNearestTags(repoRoot: string, commits: { hash: string; nearestTag?: string | null }[]): Promise<void> {
   if (commits.length === 0) { return; }
   const opts = { timeout: coreSettings().gitTimeoutMs() };
   try {
@@ -35,10 +35,10 @@ export async function annotateReleases(repoRoot: string, commits: { hash: string
       const batch = commits.slice(start, start + NAME_REV_BATCH).map(c => c.hash);
       names.push(...parseNameRev(await execGitWithArgs(["name-rev", "--tags", "--name-only", ...batch], repoRoot, opts)));
     }
-    // All or none: a commit without a release would read as "no tags in this repo".
+    // All or none: a commit left unset would read as "no tags in this repo".
     if (names.length !== commits.length) { return; }
-    commits.forEach((c, i) => { c.release = names[i]; });
+    commits.forEach((c, i) => { c.nearestTag = names[i]; });
   } catch (error) {
-    log(`annotateReleases: ${error instanceof Error ? error.message : String(error)}`, "warn");
+    log(`annotateNearestTags: ${error instanceof Error ? error.message : String(error)}`, "warn");
   }
 }

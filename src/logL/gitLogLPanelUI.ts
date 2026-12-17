@@ -273,8 +273,8 @@ export function getGitLogLPanelHtml(cspSource: string, scriptUri: string, codico
       min-width: 0;
       cursor: default;
     }
-    /* The release a run of commits shipped in, on the newest of them. */
-    .release {
+    /* The tag that first contains a run of commits, on the newest of them. */
+    .tag {
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
@@ -288,12 +288,7 @@ export function getGitLogLPanelHtml(cspSource: string, scriptUri: string, codico
       white-space: nowrap;
       cursor: default;
     }
-    .release.unreleased {
-      border-style: dashed;
-      border-color: var(--vscode-descriptionForeground);
-      color: var(--vscode-descriptionForeground);
-    }
-    .release .codicon {
+    .tag .codicon {
       font-size: 12px;
     }
     .hunk {

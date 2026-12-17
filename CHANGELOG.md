@@ -7,7 +7,7 @@
 - **Display settings across the extension.** `freshFileExplorer.showAuthor`, `freshFileExplorer.showDate` and the new `freshFileExplorer.dateFormat` apply to rows, group headers, commit pickers, Diff Search and the File History and Line/Function History pages, not only to Fresh Files descriptions. Hover tooltips always show the author and both date forms.
   - `dateFormat`: `relative` (`2h`, the default) or `exact` (`2026-12-14 14:47`, local time). File History rows and tooltips now carry the time, so commits of one day tell apart.
   - `freshFileExplorer.showGitCommand` shows the git command File History, Line/Function History and Diff Search ran. It's off by default; File History keeps it on hover over the commit count.
-- **Releases in File History and Line/Function History.** In a repo with tags, the newest commit of each release wears its tag, commits no tag holds yet say "unreleased", and hovering any row's date names its release. The tag is the one `git name-rev --tags` finds: on a linear history, the first release that shipped the commit.
+- **Tags in File History and Line/Function History.** In a repo with tags, the newest commit of each run that a tag first contains wears that tag, and hovering any row's date names it. If you tag releases, that's the release that shipped each change. The tag is the one `git name-rev --tags` finds: on a linear history, the first tag that contains the commit.
 - `freshFileExplorer.description.showAuthor` and `description.showDate` are renamed to the keys above. A value you set under the old name still applies while the new one isn't set.
 
 ### Fixes

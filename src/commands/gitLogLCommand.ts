@@ -3,7 +3,7 @@ import * as nodePath from "path";
 import { execGitWithArgs } from "../git/gitOperations";
 import { ConfigService } from "../config/configService";
 import { parseGitLogL } from "../git/gitLogLParser";
-import { annotateReleases } from "../git/releaseTags";
+import { annotateNearestTags } from "../git/nearestTag";
 import { GitLogLPanel } from "../logL/gitLogLPanel";
 import { readFileHistory } from "../logL/fileHistoryData";
 import { log, showWarning, showError } from "../extension/logger";
@@ -95,7 +95,7 @@ export async function handleGitLogL(extensionUri: vscode.Uri): Promise<void> {
     const args = ["log", "--use-mailmap", "-L", lArg];
     const rawOutput = await execGitWithArgs(args, repoRoot, { timeout: ConfigService.getGitTimeoutMs() });
     const commits = parseGitLogL(rawOutput);
-    await annotateReleases(repoRoot, commits);
+    await annotateNearestTags(repoRoot, commits);
     log(`git log -L: parsed ${commits.length} commits`, "info");
 
     GitLogLPanel.createOrShow(extensionUri, repoRoot, filePath, lArg, label, commits, formatGitCommand(args), "logL");

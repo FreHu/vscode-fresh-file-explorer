@@ -167,7 +167,7 @@ function renderTimeline(): void {
     const statHtml = (commit.added || commit.removed)
       ? html`<span class="stat"><span class="stat-add">+${commit.added}</span> <span class="stat-del">-${commit.removed}</span></span>`
       : html`<span class="stat"><span class="stat-add"></span> <span class="stat-del"></span></span>`;
-    const releaseHtml = releaseChip(commit, commits[idx - 1]);
+    const tagHtml = tagChip(commit, commits[idx - 1]);
     const renameHtml = commit.filePathAtCommit
       ? html`<span class="rename" title="File was at ${commit.filePathAtCommit} in this commit">↪ ${commit.filePathAtCommit}</span>`
       : "";
@@ -177,10 +177,10 @@ function renderTimeline(): void {
       <button class="diff-btn" data-action="openFileDiff" title="Open this file's change as a diff to the side"><i class="codicon codicon-diff-single"></i></button>
       ${raw(statHtml)}
       <span class="hash" data-action="openCommit" title="Open commit in multi-diff editor">${commit.shortHash}</span>
-      ${raw(releaseHtml)}
+      ${raw(tagHtml)}
       <span class="message">${raw(subjectHtml(commit.message))}</span>
       ${raw(renameHtml)}
-      <span class="meta" title="${[authorName(commit.author), releaseText(commit)].filter(Boolean).join("\n")}">${metaText}</span>`;
+      <span class="meta" title="${[authorName(commit.author), tagText(commit)].filter(Boolean).join("\n")}">${metaText}</span>`;
 
     const hunkEl = document.createElement("div");
     hunkEl.className = "hunk";
@@ -384,21 +384,20 @@ function bodyHtml(message: string, ranges: readonly MatchRange[] = []): string {
   return bodyStart < 0 ? "" : renderMessageSlice(message, bodyStart, message.length, ranges);
 }
 
-/** Says which release shipped a commit, for hovering any row; empty when the repo has no tags. */
-function releaseText(commit: CommitData): string {
-  if (commit.release === undefined) { return ""; }
-  return commit.release === null ? "Not released yet: no tag contains this commit" : `Shipped in ${commit.release}`;
+/** Names the first tag that contains a commit, for hovering any row; empty when the repo has no tags. */
+function tagText(commit: CommitData): string {
+  if (commit.nearestTag === undefined) { return ""; }
+  return commit.nearestTag === null ? "No tag contains this commit yet" : `First in tag ${commit.nearestTag}`;
 }
 
 /**
- * Marks where a release begins: the newest commit of each run that shipped in the same release
- * (commits are newest first) gets its tag, or "unreleased" for those no tag contains yet.
+ * Marks where a tag begins: the newest commit of each run that the same tag first contains
+ * (commits are newest first) gets the tag. Commits no tag contains get no mark: a tag may be a
+ * release, a deploy or a milestone, so "untagged" says nothing about whether they shipped.
  */
-function releaseChip(commit: CommitData, newer: CommitData | undefined): string {
-  if (commit.release === undefined || (newer && newer.release === commit.release)) { return ""; }
-  return commit.release === null
-    ? html`<span class="release unreleased" title="${releaseText(commit)}">unreleased</span>`
-    : html`<span class="release" title="${releaseText(commit)}"><i class="codicon codicon-tag"></i>${commit.release}</span>`;
+function tagChip(commit: CommitData, newer: CommitData | undefined): string {
+  if (!commit.nearestTag || (newer && newer.nearestTag === commit.nearestTag)) { return ""; }
+  return html`<span class="tag" title="${tagText(commit)}"><i class="codicon codicon-tag"></i>${commit.nearestTag}</span>`;
 }
 
 /** Re-renders one row's message + hunk, with marks when `highlight` is given. */

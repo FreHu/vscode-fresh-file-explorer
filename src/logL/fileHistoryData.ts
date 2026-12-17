@@ -2,15 +2,15 @@
 import { coreSettings } from "../config/coreSettings";
 import { execGitWithArgs } from "../git/gitOperations";
 import { GitLogLCommit, parseGitLogL } from "../git/gitLogLParser";
-import { annotateReleases } from "../git/releaseTags";
+import { annotateNearestTags } from "../git/nearestTag";
 import type { CommitData } from "../webview/messages";
 
-/** Runs `git log --follow -p` for one file and parses each commit's hunk and the release that shipped it. */
+/** Runs `git log --follow -p` for one file and parses each commit's hunk and the first tag that contains it. */
 export async function readFileHistory(repoRoot: string, relativePath: string): Promise<{ commits: GitLogLCommit[]; args: string[] }> {
   const args = ["log", "--use-mailmap", "--follow", "-p", "--", relativePath];
   const raw = await execGitWithArgs(args, repoRoot, { timeout: coreSettings().gitTimeoutMs() });
   const commits = parseGitLogL(raw);
-  await annotateReleases(repoRoot, commits);
+  await annotateNearestTags(repoRoot, commits);
   return { commits, args };
 }
 
@@ -32,7 +32,7 @@ export function toCommitData(commits: GitLogLCommit[], currentRelative: string):
       added: c.added,
       removed: c.removed,
       filePathAtCommit: thisPath !== newerPath ? thisPath : null,
-      ...(c.release !== undefined ? { release: c.release } : {}),
+      ...(c.nearestTag !== undefined ? { nearestTag: c.nearestTag } : {}),
     };
   });
 }

@@ -1,5 +1,5 @@
 import * as assert from "assert";
-import { parseNameRev } from "../../git/releaseTags";
+import { parseNameRev } from "../../git/nearestTag";
 
 suite("parseNameRev", () => {
   test("names the tag a commit is reached from, or null when no tag contains it", () => {

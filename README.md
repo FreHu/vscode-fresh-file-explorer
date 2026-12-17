@@ -110,7 +110,7 @@ Deleted files appear in the tree where they used to be, ready for necromancy.
 |---|---|---|
 | **Diff Search** | When was `x` ever added or removed? | Commits whose diff adds or removes a line matching `x` `(git log -G, pickaxe)`. Surfaces a not widely known but extremely useful git feature. |
 | **Line / Function History** | What's the full history of this function or code block? | Git log for a specific line range or function name `(log -L)` |
-| **File History** | What's the full history of this file, and which release shipped each change? | Git log for an entire file, following renames, with a line-changes chart. In a repo with tags, the newest commit of each release wears its tag, and commits no tag holds yet say "unreleased" |
+| **File History** | What's the full history of this file, and which tag first held each change? | Git log for an entire file, following renames, with a line-changes chart. In a repo with tags, each tag marks the newest commit it first contains |
 | **Search in Fresh Files** | Where is `x` in my current work? | File contents, on disk, scoped to fresh files |
 | **Search in Found Files** | I want to find `y` in all files that contain `x`. Then find `z` only in those. | File contents, on disk, chained from a previous search |
 

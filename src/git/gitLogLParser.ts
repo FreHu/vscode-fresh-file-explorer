@@ -38,8 +38,8 @@ export interface GitLogLCommit {
   removed: number;
   /** Path of the file at this commit (may differ from current path due to renames) */
   filePathAtCommit: string | null;
-  /** The release tag that shipped this commit, null while none has; set by `annotateReleases`, unset when the repo has no tags. */
-  release?: string | null;
+  /** The nearest tag that contains this commit, null while none does; set by `annotateNearestTags`, unset when the repo has no tags. */
+  nearestTag?: string | null;
 }
 
 export function parseGitLogL(raw: string): GitLogLCommit[] {
