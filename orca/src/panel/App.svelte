@@ -11,6 +11,7 @@
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
+  import { filterRepos, searchTerms } from './search'
 
   type TabName = 'compare' | 'fresh'
   type Load = { state: 'idle' } | { state: 'loading' } | { state: 'done'; repos: RepoFiles[] } | { state: 'failed'; message: string }
@@ -57,6 +58,14 @@
   /** Marks which tab's list predates the last change, so switching to it reloads. */
   const stale: Record<TabName, boolean> = { compare: false, fresh: false }
   let collapsed = $state(new Set<string>())
+  /** Filters the tree by path; empty shows everything. */
+  let query = $state('')
+  /**
+   * Folds folders while searching, apart from `collapsed`: a search opens every folder, and
+   * clearing it brings back what was folded before.
+   */
+  let searchCollapsed = $state(new Set<string>())
+  let searchBox: HTMLInputElement | undefined = $state()
   let selected = $state<string | undefined>()
   let notice = $state<string | null>(null)
   /** Confirms a copy for a moment: copying has no other visible result. */
@@ -76,13 +85,18 @@
   }, () => undefined)
 
   const current = $derived(loads[tab])
-  const tree = $derived(current.state === 'done' ? buildTree(current.repos, grouping[tab]) : [])
+  const terms = $derived(searchTerms(query))
+  const shownRepos = $derived(current.state === 'done' ? filterRepos(current.repos, terms) : [])
+  const tree = $derived(buildTree(shownRepos, grouping[tab]))
+  const fileCount = (repos: readonly RepoFiles[]) => repos.reduce((n, r) => n + r.files.length, 0)
+  const totalFiles = $derived(current.state === 'done' ? fileCount(current.repos) : 0)
+  const shownFiles = $derived(fileCount(shownRepos))
   // The Fresh tab scales over its time window, as the extension does; Compare has none, so over its oldest file.
   const heatDays = $derived(current.state !== 'done' ? 0
     : tab === 'fresh' && currentWindow.type === 'historical' ? currentWindow.days
     : spanDays(current.repos))
   const heat = $derived(heatmap ? (date: number | undefined) => heatLevel(date, heatDays) : undefined)
-  const rows = $derived(visibleRows(tree, collapsed))
+  const rows = $derived(visibleRows(tree, terms.length ? searchCollapsed : collapsed))
   const failedRepos = $derived(current.state === 'done' ? current.repos.filter(r => r.error) : [])
   const fileRows = $derived(new Map(rows.flatMap(r => (r.kind === 'file' ? [[r.key, r.row] as [string, FileRow]] : []))))
 
@@ -144,12 +158,48 @@
     void loaders.compare(false)
   }
 
+  /** Changes the folded folders of the view on screen: the search's own while searching. */
+  function updateCollapsed(change: (next: Set<string>) => void): void {
+    const next = new Set(terms.length ? searchCollapsed : collapsed)
+    change(next)
+    if (terms.length) searchCollapsed = next
+    else collapsed = next
+  }
+
   function toggle(key: string): void {
-    const next = new Set(collapsed)
-    if (!next.delete(key)) {
-      next.add(key)
+    updateCollapsed(next => {
+      if (!next.delete(key)) next.add(key)
+    })
+  }
+
+  function setQuery(text: string): void {
+    query = text
+    searchCollapsed = new Set()
+  }
+
+  /** Escape clears the box; Down moves to the first file, and Enter opens its diff. */
+  function onSearchKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && query) {
+      event.preventDefault()
+      setQuery('')
+      return
     }
-    collapsed = next
+    if (event.key !== 'ArrowDown' && !(event.key === 'Enter' && query)) return
+    const first = rows.find(r => r.kind === 'file')
+    if (!first) return
+    event.preventDefault()
+    selected = first.key
+    if (event.key === 'Enter') void open(first.key, 'diff')
+    else document.querySelector<HTMLElement>('.tree')?.focus()
+  }
+
+  /** Ctrl+F (Cmd+F) anywhere in the panel goes to the search box. */
+  function onPanelKey(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault()
+      searchBox?.focus()
+      searchBox?.select()
+    }
   }
 
   /** Swaps the compared refs: the left side becomes the target, and the target (or HEAD) the left side. */
@@ -195,12 +245,12 @@
     if (!key) return
     if (action === 'expand' || action === 'collapse') {
       const keys = subtreeKeys(tree, key)
-      const next = new Set(collapsed)
-      for (const k of keys) {
-        if (action === 'expand') next.delete(k)
-        else next.add(k)
-      }
-      collapsed = next
+      updateCollapsed(next => {
+        for (const k of keys) {
+          if (action === 'expand') next.delete(k)
+          else next.add(k)
+        }
+      })
       return
     }
     const file = fileRows.get(key)
@@ -311,6 +361,8 @@
   })
 </script>
 
+<svelte:window onkeydown={onPanelKey} />
+
 <div class="panel">
   <header>
     {#if workspaceName}<div class="workspace">{workspaceName}</div>{/if}
@@ -361,6 +413,19 @@
         <i class="codicon codicon-color-mode"></i>
       </button>
     </div>
+    <div class="search" class:active={terms.length > 0}>
+      <i class="codicon codicon-search"></i>
+      <input type="search" aria-label="Search files" placeholder="Search files (Ctrl+F)" spellcheck="false"
+        bind:this={searchBox} value={query} oninput={event => setQuery(event.currentTarget.value)} onkeydown={onSearchKey} />
+      {#if terms.length && current.state === 'done'}
+        <span class="matches" title="Files whose path holds every word">{shownFiles} of {totalFiles}</span>
+      {/if}
+      {#if query}
+        <button class="icon-button clear" title="Clear (Escape)" aria-label="Clear search" onclick={() => { setQuery(''); searchBox?.focus() }}>
+          <i class="codicon codicon-close"></i>
+        </button>
+      {/if}
+    </div>
   </header>
 
   {#if notice}<div class="notice">{notice}</div>{/if}
@@ -373,6 +438,8 @@
       <div class="empty">Reading git…</div>
     {:else if current.state === 'failed'}
       <div class="notice">{current.message}</div>
+    {:else if rows.length === 0 && totalFiles > 0}
+      <div class="empty">No file path holds “{query.trim()}”.</div>
     {:else if rows.length === 0}
       <div class="empty">{tab === 'compare' ? 'No changes in this range.' : 'Nothing changed in this window.'}</div>
     {:else}
@@ -381,6 +448,7 @@
         {selected}
         {display}
         {heat}
+        {terms}
         label={tab === 'compare' ? 'Changed files' : 'Fresh files'}
         onselect={key => (selected = key)}
         ontoggle={toggle}
@@ -499,6 +567,43 @@
   }
   .swap {
     flex: 0 0 auto;
+  }
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search > .codicon-search {
+    position: absolute;
+    left: 7px;
+    color: var(--vscode-descriptionForeground);
+    pointer-events: none;
+  }
+  .search input {
+    padding-left: 26px;
+    padding-right: 4px;
+  }
+  /* The box keeps its own clear button and count, so drop the browser's. */
+  .search input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .search.active input {
+    border-color: var(--vscode-focusBorder);
+    padding-right: 96px;
+  }
+  .matches {
+    position: absolute;
+    right: 30px;
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .search .clear {
+    position: absolute;
+    right: 1px;
+    width: 22px;
+    height: 22px;
   }
   .toast {
     position: fixed;

@@ -4,6 +4,7 @@
   import type { TreeKey, VisibleRow } from './rows'
   import { treeKeyAction } from './rows'
   import { fileIconFor, iconSvg } from './fileIcon'
+  import { highlightParts } from './search'
   import { Folder, FolderOpen } from 'lucide'
 
   let {
@@ -12,6 +13,7 @@
     label,
     display,
     heat,
+    terms,
     onselect,
     ontoggle,
     ondiff,
@@ -25,6 +27,8 @@
     display: CommitDisplayOptions
     /** Gives a file's age colour (1 freshest … 7) while the heatmap is on; undefined leaves git's colours. */
     heat: ((date: number | undefined) => number | undefined) | undefined
+    /** Highlights these search words in names and folders. */
+    terms: readonly string[]
     onselect: (key: string) => void
     ontoggle: (key: string) => void
     ondiff: (key: string) => void
@@ -105,6 +109,10 @@
   }
 </script>
 
+{#snippet marked(text: string)}
+  {#each highlightParts(text, terms) as part, i (i)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="tree" role="tree" aria-label={label} tabindex="0" bind:this={tree} {onkeydown}>
   {#each rows as row (row.key)}
@@ -128,10 +136,10 @@
         <span class="label {level ? '' : row.row.pending ? `pending ${statusClass(row.row.status)}` : ''}" class:deleted-file={row.row.status === 'D'}
           style:color={level ? `var(--ffe-age${level})` : undefined}
           title={row.row.message ? `${row.row.path}\n${row.row.author ?? ''}\n${row.row.message}` : row.row.path}>
-          {row.row.path.slice(row.row.path.lastIndexOf('/') + 1)}
+          {@render marked(row.row.path.slice(row.row.path.lastIndexOf('/') + 1))}
         </span>
         {#if row.showFolder && row.row.path.includes('/')}
-          <span class="folder">{row.row.path.slice(0, row.row.path.lastIndexOf('/'))}</span>
+          <span class="folder">{@render marked(row.row.path.slice(0, row.row.path.lastIndexOf('/')))}</span>
         {/if}
         <span class="spacer"></span>
         <button class="action" title="Open the file (Ctrl+Enter)" aria-label="Open the file"
@@ -159,7 +167,7 @@
           {:else}
             <span class="icon file-icon">{@html iconSvg(row.expanded ? FolderOpen : Folder)}</span>
           {/if}
-          <span class="label" class:repo={row.kind === 'repo'}>{row.label}</span>
+          <span class="label" class:repo={row.kind === 'repo'}>{#if row.kind === 'folder'}{@render marked(row.label)}{:else}{row.label}{/if}</span>
         {/if}
         <span class="spacer"></span>
         {#if row.kind === 'repo' && row.error}
@@ -214,6 +222,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
+  }
+  mark {
+    color: inherit;
+    background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, 0.33));
+    border-radius: 2px;
   }
   .label.repo {
     font-weight: 600;
