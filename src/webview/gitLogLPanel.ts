@@ -180,7 +180,7 @@ function renderTimeline(): void {
       ${raw(releaseHtml)}
       <span class="message">${raw(subjectHtml(commit.message))}</span>
       ${raw(renameHtml)}
-      <span class="meta" title="${[commit.author, releaseText(commit)].filter(Boolean).join("\n")}">${metaText}</span>`;
+      <span class="meta" title="${[authorName(commit.author), releaseText(commit)].filter(Boolean).join("\n")}">${metaText}</span>`;
 
     const hunkEl = document.createElement("div");
     hunkEl.className = "hunk";
