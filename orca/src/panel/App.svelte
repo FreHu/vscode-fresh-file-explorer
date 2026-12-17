@@ -411,7 +411,8 @@
       <div class="dialog-buttons">
         <button onclick={() => (confirming = null)}>Cancel</button>
         <!-- svelte-ignore a11y_autofocus -->
-        <button class="danger" autofocus onclick={() => { confirming = null; void ask.run() }}>{ask.verb}</button>
+        <!-- `ask` follows `confirming`: take the action out before closing the dialog nulls both. -->
+        <button class="danger" autofocus onclick={() => { const run = ask.run; confirming = null; void run() }}>{ask.verb}</button>
       </div>
     </div>
   </div>
