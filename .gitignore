@@ -1,5 +1,7 @@
 out
 dist
+# The released Orca plugin is committed as built: Orca installs it from the repository.
+!orca/plugin/dist/
 media
 node_modules
 .vscode-test/

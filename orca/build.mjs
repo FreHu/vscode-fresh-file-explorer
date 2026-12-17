@@ -97,7 +97,7 @@ function licenceTexts(dir) {
   return readdirSync(dir)
     .filter(name => /^licen[cs]e/i.test(name))
     .sort()
-    .map(name => readFileSync(join(dir, name), "utf8").trim());
+    .map(name => readFileSync(join(dir, name), "utf8").replace(/\r\n/g, "\n").trim());
 }
 
 /**

@@ -122,6 +122,10 @@ function release(version) {
   rmSync(PLUGIN, { recursive: true, force: true });
   cpSync(BUILD, PLUGIN, { recursive: true });
   git(["add", "--", "orca/plugin-source.json", "orca/plugin"]);
+  // An ignore rule (such as a global `dist`) would leave built files out of the commit silently.
+  const tracked = new Set(git(["ls-files", "--", "orca/plugin"]).split("\n").map(f => f.replace(/^orca\/plugin\//, "")));
+  const untracked = files(PLUGIN).filter(f => !tracked.has(f));
+  if (untracked.length) fail(["git would leave these out of the release; un-ignore them first:", ...untracked]);
   git(["commit", "-q", "-m", `Orca plugin ${version}`]);
   writeCatalog();
   git(["add", "--", "orca-catalog.json"]);

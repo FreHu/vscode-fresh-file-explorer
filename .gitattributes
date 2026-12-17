@@ -12,3 +12,6 @@
 *.woff binary
 *.woff2 binary
 *.ttf binary
+
+# The released Orca plugin is committed byte for byte: Orca checks its content hash on install.
+orca/plugin/** -text
