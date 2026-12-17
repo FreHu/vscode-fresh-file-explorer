@@ -18,9 +18,9 @@
       ],
       "releases": [
         {
-          "version": "0.2.0",
-          "commit": "1142d9c7e3116895b7796693b0cd291cd9109943",
-          "contentHash": "fec06f939feb43d83b131d33bdeba0520faf7c3ac692427f3de8ffaae74ae09e",
+          "version": "0.2.1",
+          "commit": "2dba44ac058828288f1851f04572ac94502b44a4",
+          "contentHash": "24849a89084602f2f9195f431ed1a9c43c0c32a7bb0f63673c2f99540810a329",
           "execution": "trusted-worker",
           "minimumOrca": "1.4.291",
           "name": "Fresh File Explorer",
@@ -92,6 +92,46 @@
               }
             ]
           },
+          "license": "MIT",
+          "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
+          "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer"
+        },
+        {
+          "version": "0.2.0",
+          "commit": "1142d9c7e3116895b7796693b0cd291cd9109943",
+          "contentHash": "fec06f939feb43d83b131d33bdeba0520faf7c3ac692427f3de8ffaae74ae09e",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "Fresh File Explorer",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Fresh Files"
+            },
+            {
+              "kind": "customEditors",
+              "name": "File History",
+              "detail": ".ffehistory"
+            },
+            {
+              "kind": "customEditors",
+              "name": "Diff",
+              "detail": ".ffediff"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "settings:own"
+          ],
+          "fileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
+          "editorFileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
           "license": "MIT",
           "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
           "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer"
