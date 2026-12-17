@@ -5,7 +5,7 @@ See what changed lately, across every git repository inside your workspace folde
 - **Compare** lists the files changed between HEAD and any ref git understands, with your pending changes on top. `HEAD~10` rolls along with each commit; a branch shows what your work adds since it diverged; `<sha>^` shows one commit.
 - **Fresh** lists the files changed in the last day, week or month, pending first, newest first.
 
-The lists update as files change, including changes made by agents and in terminals. Select a file to open it or its **File History**: every commit that touched it, with each commit's changes and a chart of lines added and removed.
+The lists update as files change, including changes made by agents and in terminals. Click a file to open it. The clock on its row, or Shift+Enter, opens its **File History**: every commit that touched it, with each commit's changes and a chart of lines added and removed.
 
 ## What it can't do yet
 
@@ -14,7 +14,7 @@ The lists update as files change, including changes made by agents and in termin
 
 ## Develop
 
-The worker runs Fresh File Explorer's own git code from `../src`, bundled into `dist/worker.mjs`. The panel (`src/panel.tsx`) is an Orca components panel and needs no build.
+The worker runs Fresh File Explorer's own git code from `../src`, bundled into `dist/worker.mjs`. The panel is a Svelte app (`src/panel/`), compiled into `dist/panel.js`; its tree logic is plain TypeScript in `src/panel/rows.ts`, tested with `orca plugin test orca`. File History is the extension's own history page with a shim (`src/history/`).
 
 ```sh
 npm run build:orca              # from the repository root; also part of npm run compile

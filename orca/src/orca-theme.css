@@ -1,4 +1,4 @@
-/* Orca's frame colours and fonts under the --vscode-* names the history page's stylesheet reads. */
+/* Orca's frame colours and fonts under the --vscode-* names the panel and the history page read. */
 :root {
   --vscode-font-family: var(--orca-font-sans, system-ui, sans-serif);
   --vscode-font-size: 13px;
@@ -35,8 +35,6 @@
   --vscode-errorForeground: var(--orca-destructive, #e5534b);
   --vscode-inputValidation-errorBorder: var(--orca-destructive, #e5534b);
   --vscode-editor-findMatchHighlightBackground: rgba(234, 179, 8, 0.35);
-  --vscode-gitDecoration-addedResourceForeground: #3fb950;
-  --vscode-gitDecoration-deletedResourceForeground: #f85149;
   --vscode-charts-green: #3fb950;
   --vscode-charts-red: #f85149;
   --vscode-charts-blue: #58a6ff;
@@ -49,9 +47,26 @@
   background: var(--orca-background, Canvas);
 }
 
-/* Orca sets light or dark on <html>; native controls (checkboxes, selects) follow it. */
-html.dark { color-scheme: dark; }
-html.light { color-scheme: light; }
+/* Orca sets light or dark on <html>; native controls (checkboxes, selects) follow it. Git colours
+   are VS Code's default theme's. */
+html.dark {
+  color-scheme: dark;
+  --vscode-gitDecoration-modifiedResourceForeground: #e2c08d;
+  --vscode-gitDecoration-addedResourceForeground: #81b88b;
+  --vscode-gitDecoration-untrackedResourceForeground: #73c991;
+  --vscode-gitDecoration-renamedResourceForeground: #73c991;
+  --vscode-gitDecoration-deletedResourceForeground: #c74e39;
+  --ffe-selection: rgba(255, 255, 255, 0.08);
+}
+html.light {
+  color-scheme: light;
+  --vscode-gitDecoration-modifiedResourceForeground: #895503;
+  --vscode-gitDecoration-addedResourceForeground: #587c0c;
+  --vscode-gitDecoration-untrackedResourceForeground: #007100;
+  --vscode-gitDecoration-renamedResourceForeground: #007100;
+  --vscode-gitDecoration-deletedResourceForeground: #ad0707;
+  --ffe-selection: rgba(0, 0, 0, 0.07);
+}
 
 /* VS Code styles a webview's scrollbars itself; Orca's frame leaves them to Chromium. Same rules as VS Code. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }

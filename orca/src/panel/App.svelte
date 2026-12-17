@@ -1,0 +1,298 @@
+<script lang="ts">
+  import type { FileRow, RepoFiles } from 'orca'
+  import type { OrcaFrameApi } from 'orca/frame'
+  import FileTree from './FileTree.svelte'
+  import { buildTree, visibleRows } from './rows'
+  import { singleFlight } from './singleFlight'
+
+  type TabName = 'compare' | 'fresh'
+  type Load = { state: 'idle' } | { state: 'loading' } | { state: 'done'; repos: RepoFiles[] } | { state: 'failed'; message: string }
+
+  const orca = (window as unknown as { orca: OrcaFrameApi }).orca
+
+  const DAY_OPTIONS = [
+    { value: 1, label: 'Today' },
+    { value: 3, label: '3 days' },
+    { value: 7, label: 'Week' },
+    { value: 14, label: '2 weeks' },
+    { value: 30, label: 'Month' },
+  ]
+  /** Asks often enough that a worker Orca stopped while idle is back watching within this time. */
+  const WATCH_CHECK_MS = 30_000
+
+  // Choices survive a restart in the frame's own localStorage (per plugin in Orca).
+  const saved = (key: string, fallback: string): string => localStorage.getItem(`ffe.${key}`) ?? fallback
+  let tab = $state<TabName>(saved('tab', 'compare') === 'fresh' ? 'fresh' : 'compare')
+  let target = $state(saved('target', 'HEAD~10'))
+  let targetDraft = $state(saved('target', 'HEAD~10'))
+  let days = $state(Number(saved('days', '7')) || 7)
+  $effect(() => localStorage.setItem('ffe.tab', tab))
+  $effect(() => localStorage.setItem('ffe.target', target))
+  $effect(() => localStorage.setItem('ffe.days', String(days)))
+
+  let workspaceName = $state<string | null>(null)
+  let loads = $state<Record<TabName, Load>>({ compare: { state: 'idle' }, fresh: { state: 'idle' } })
+  /** Marks which tab's list predates the last change, so switching to it reloads. */
+  const stale: Record<TabName, boolean> = { compare: false, fresh: false }
+  let collapsed = $state(new Set<string>())
+  let selected = $state<string | undefined>()
+  let notice = $state<string | null>(null)
+
+  const current = $derived(loads[tab])
+  const tree = $derived(current.state === 'done' ? buildTree(current.repos) : [])
+  const rows = $derived(visibleRows(tree, collapsed))
+  const failedRepos = $derived(current.state === 'done' ? current.repos.filter(r => r.error) : [])
+  const fileRows = $derived(new Map(rows.flatMap(r => (r.kind === 'file' ? [[r.key, r.row] as [string, FileRow]] : []))))
+
+  function message(error: unknown): string {
+    return error instanceof Error ? error.message : String(error)
+  }
+
+  function loader(name: TabName, request: () => Promise<{ repos: RepoFiles[] }>) {
+    return singleFlight<boolean>(async quiet => {
+      stale[name] = false
+      if (!quiet || loads[name].state !== 'done') {
+        loads[name] = { state: 'loading' }
+      }
+      try {
+        loads[name] = { state: 'done', repos: (await request()).repos }
+      } catch (error) {
+        loads[name] = { state: 'failed', message: message(error) }
+      }
+    })
+  }
+
+  const loaders: Record<TabName, (quiet: boolean) => Promise<void>> = {
+    compare: loader('compare', () => orca.plugin.request('compare.load', { target })),
+    fresh: loader('fresh', () => orca.plugin.request('fresh.load', { days })),
+  }
+
+  async function loadWorkspace(): Promise<void> {
+    const answer = await orca.plugin.request('workspace.current').catch(error => ({ error: message(error) }))
+    if ('error' in answer) {
+      workspaceName = null
+      loads = { compare: { state: 'failed', message: answer.error }, fresh: { state: 'failed', message: answer.error } }
+      return
+    }
+    workspaceName = answer.name
+    stale.compare = true
+    stale.fresh = true
+    await loaders[tab](false)
+  }
+
+  function showTab(name: TabName): void {
+    tab = name
+    if (stale[name] || loads[name].state === 'idle') {
+      void loaders[name](true)
+    }
+  }
+
+  function submitTarget(): void {
+    target = targetDraft.trim() || 'HEAD~10'
+    targetDraft = target
+    void loaders.compare(false)
+  }
+
+  function toggle(key: string): void {
+    const next = new Set(collapsed)
+    if (!next.delete(key)) {
+      next.add(key)
+    }
+    collapsed = next
+  }
+
+  async function open(key: string, what: 'file' | 'history'): Promise<void> {
+    const row = fileRows.get(key)
+    if (!row) {
+      return
+    }
+    const result = await orca.plugin.request(what === 'file' ? 'file.open' : 'history.open', { repo: row.repo, path: row.path })
+    notice = result.opened ? null : `${row.path} didn't open: ${result.reason ?? 'unknown reason'}`
+  }
+
+  $effect(() => {
+    // Each new subscriber first gets the current context, so this also does the first load.
+    const workspace = orca.on('workspace.changed', () => void loadWorkspace())
+    const changes = orca.plugin.on('repos.changed', () => {
+      stale[tab === 'compare' ? 'fresh' : 'compare'] = true
+      void loaders[tab](true)
+    })
+    // A restarted worker has no watch until something asks it for the workspace.
+    const timer = setInterval(() => void orca.plugin.request('watch.ensure').catch(() => undefined), WATCH_CHECK_MS)
+    return () => {
+      workspace.dispose()
+      changes.dispose()
+      clearInterval(timer)
+    }
+  })
+</script>
+
+<div class="panel">
+  <header>
+    {#if workspaceName}<div class="workspace">{workspaceName}</div>{/if}
+    <div class="tabs" role="tablist">
+      <button role="tab" class:active={tab === 'compare'} aria-selected={tab === 'compare'} onclick={() => showTab('compare')}>
+        <i class="codicon codicon-git-compare"></i> Compare
+      </button>
+      <button role="tab" class:active={tab === 'fresh'} aria-selected={tab === 'fresh'} onclick={() => showTab('fresh')}>
+        <i class="codicon codicon-pulse"></i> Fresh
+      </button>
+    </div>
+    <div class="controls">
+      {#if tab === 'compare'}
+        <form onsubmit={event => { event.preventDefault(); submitTarget() }}>
+          <label>
+            <span class="caption">HEAD against</span>
+            <input bind:value={targetDraft} placeholder="HEAD~10, main, a commit" spellcheck="false" onblur={() => { if (targetDraft.trim() !== target) submitTarget() }} />
+          </label>
+        </form>
+      {:else}
+        <label>
+          <span class="caption">Changed within</span>
+          <select bind:value={days} onchange={() => void loaders.fresh(false)}>
+            {#each DAY_OPTIONS as option (option.value)}
+              <option value={option.value}>{option.label}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      <button class="icon-button" title="Refresh" aria-label="Refresh" onclick={() => void loaders[tab](false)}>
+        <i class="codicon codicon-refresh"></i>
+      </button>
+    </div>
+  </header>
+
+  {#if notice}<div class="notice">{notice}</div>{/if}
+  {#each failedRepos as repo (repo.repo)}
+    <div class="notice">{repo.repo || '(root)'}: {repo.error}</div>
+  {/each}
+
+  <main>
+    {#if current.state === 'idle' || current.state === 'loading'}
+      <div class="empty">Reading git…</div>
+    {:else if current.state === 'failed'}
+      <div class="notice">{current.message}</div>
+    {:else if rows.length === 0}
+      <div class="empty">{tab === 'compare' ? 'No changes in this range.' : 'Nothing changed in this window.'}</div>
+    {:else}
+      <FileTree
+        {rows}
+        {selected}
+        label={tab === 'compare' ? 'Changed files' : 'Fresh files'}
+        onselect={key => (selected = key)}
+        ontoggle={toggle}
+        onopen={key => void open(key, 'file')}
+        onhistory={key => void open(key, 'history')}
+      />
+    {/if}
+  </main>
+</div>
+
+<style>
+  .panel {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  header {
+    padding: 8px 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-bottom: 1px solid var(--vscode-panel-border);
+  }
+  .workspace {
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tabs {
+    display: flex;
+    gap: 2px;
+  }
+  .tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: none;
+    background: none;
+    color: var(--vscode-descriptionForeground);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font: inherit;
+    cursor: pointer;
+  }
+  .tabs button:hover {
+    color: var(--vscode-foreground);
+    background: var(--vscode-toolbar-hoverBackground);
+  }
+  .tabs button.active {
+    color: var(--vscode-foreground);
+    background: var(--vscode-button-secondaryBackground);
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .controls form,
+  .controls label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .caption {
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  input,
+  select {
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0 6px;
+    font: inherit;
+    color: var(--vscode-input-foreground);
+    background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border);
+    border-radius: 4px;
+  }
+  input:focus,
+  select:focus {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+  }
+  .icon-button {
+    border: none;
+    background: none;
+    color: var(--vscode-foreground);
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .icon-button:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+  }
+  main {
+    flex: 1;
+    overflow: auto;
+    padding: 4px 0;
+  }
+  .empty {
+    padding: 8px 12px;
+    color: var(--vscode-descriptionForeground);
+  }
+  .notice {
+    margin: 6px 8px 0;
+    padding: 4px 8px;
+    border-left: 2px solid var(--vscode-gitDecoration-modifiedResourceForeground);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+</style>

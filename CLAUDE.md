@@ -168,7 +168,7 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 
 ## Orca plugin
 
-`orca/` is a second host for the same core: an [Orca](https://github.com/stablyai/orca) plugin with a components panel (`orca/src/panel.tsx`) and a Node worker (`orca/src/worker.ts`) bundled with the vscode-free core into `orca/dist/worker.mjs`. [orca/README.md](orca/README.md) has the commands to build, load, call and screenshot it.
+`orca/` is a second host for the same core: an [Orca](https://github.com/stablyai/orca) plugin with an HTML panel in Svelte (`orca/src/panel/`) and a Node worker (`orca/src/worker.ts`) bundled with the vscode-free core into `orca/dist/worker.mjs`. [orca/README.md](orca/README.md) has the commands to build, load, call and screenshot it.
 
 - `npm run compile` builds it, so a `vscode` import that reaches the core fails the build and the pre-push hook.
 - File History is the extension's own history page (`src/webview/gitLogLPanel.ts`, `gitLogLPanelUI.ts`) as an Orca custom editor: `orca/src/history/shim.ts` stands in for `acquireVsCodeApi`, `orca-theme.css` maps Orca's colours onto `--vscode-*`. A change to that page shows in both hosts. Orca opens a plugin editor only on a file, so the worker writes `{ repo, path }` to `<git dir>/fresh-file-explorer/<id>/<name>.ffehistory` and opens that.

@@ -8,7 +8,7 @@
   "author": { "name": "Frederik Hudák" },
   "repository": "https://github.com/FreHu/fresh-file-explorer",
   "engines": {
-    "orca": ">=1.4.248"
+    "orca": ">=1.4.291"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
@@ -19,8 +19,8 @@
         "id": "fresh-file-explorer",
         "title": "Fresh Files",
         "icon": "branch",
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "entry": "dist/panel.html",
+        "whenHidden": "keep"
       }
     ],
     "customEditors": [

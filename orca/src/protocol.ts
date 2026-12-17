@@ -1,4 +1,4 @@
-// The panel <-> worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
+// The panel <-> worker contract, declared once: the panel (src/panel/) and src/worker.ts both read it.
 import type { CommitData } from '../../src/webview/messages'
 export {}
 

@@ -1,0 +1,222 @@
+<script lang="ts">
+  import type { TreeKey, VisibleRow } from './rows'
+  import { age, treeKeyAction } from './rows'
+
+  let {
+    rows,
+    selected,
+    label,
+    onselect,
+    ontoggle,
+    onopen,
+    onhistory,
+  }: {
+    rows: VisibleRow[]
+    selected: string | undefined
+    label: string
+    onselect: (key: string) => void
+    ontoggle: (key: string) => void
+    onopen: (key: string) => void
+    onhistory: (key: string) => void
+  } = $props()
+
+  let tree: HTMLDivElement | undefined = $state()
+
+  const TREE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
+
+  /** Names the status letter's colour class: pending changes, added, deleted, renamed, untracked. */
+  function statusClass(status: string): string {
+    switch (status) {
+      case 'A': return 'added'
+      case 'D': return 'deleted'
+      case 'R': return 'renamed'
+      case 'U': return 'untracked'
+      default: return 'modified'
+    }
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (TREE_KEYS.has(event.key)) {
+      const action = treeKeyAction(rows, selected, event.key as TreeKey)
+      event.preventDefault()
+      if (action && 'select' in action) {
+        onselect(action.select)
+        reveal(action.select)
+      } else if (action) {
+        ontoggle(action.toggle)
+      }
+      return
+    }
+    const row = rows.find(r => r.key === selected)
+    if (!row) {
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (row.kind === 'file') {
+        if (event.shiftKey) {
+          onhistory(row.key)
+        } else {
+          onopen(row.key)
+        }
+      } else {
+        ontoggle(row.key)
+      }
+    }
+  }
+
+  function reveal(key: string): void {
+    queueMicrotask(() => tree?.querySelector(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' }))
+  }
+
+  function onrowclick(row: VisibleRow): void {
+    onselect(row.key)
+    if (row.kind === 'file') {
+      onopen(row.key)
+    } else {
+      ontoggle(row.key)
+    }
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="tree" role="tree" aria-label={label} tabindex="0" bind:this={tree} {onkeydown}>
+  {#each rows as row (row.key)}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div
+      class="row"
+      class:selected={row.key === selected}
+      role="treeitem"
+      tabindex="-1"
+      aria-selected={row.key === selected}
+      aria-expanded={row.kind === 'file' ? undefined : row.expanded}
+      data-key={row.key}
+      style:padding-left="{row.depth * 12 + 4}px"
+      onclick={() => onrowclick(row)}
+    >
+      {#if row.kind === 'file'}
+        <span class="twistie"></span>
+        <i class="codicon codicon-file icon"></i>
+        <span class="label {row.row.pending ? `pending ${statusClass(row.row.status)}` : ''}" class:deleted-file={row.row.status === 'D'}
+          title={row.row.message ? `${row.row.path}\n${row.row.author ?? ''}\n${row.row.message}` : row.row.path}>
+          {row.row.path.slice(row.row.path.lastIndexOf('/') + 1)}
+        </span>
+        <span class="spacer"></span>
+        <button class="action" title="File History (Shift+Enter)" aria-label="File History"
+          onclick={event => { event.stopPropagation(); onselect(row.key); onhistory(row.key) }}>
+          <i class="codicon codicon-history"></i>
+        </button>
+        <span class="age">{age(row.row.date)}</span>
+        <span class="status {statusClass(row.row.status)}" class:committed={!row.row.pending}
+          title={row.row.pending ? 'Not committed' : 'Committed'}>{row.row.status}</span>
+      {:else}
+        <i class="codicon twistie {row.expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
+        <i class="codicon icon {row.kind === 'repo' ? 'codicon-repo' : row.expanded ? 'codicon-folder-opened' : 'codicon-folder'}"></i>
+        <span class="label" class:repo={row.kind === 'repo'}>{row.label}</span>
+        <span class="spacer"></span>
+        {#if row.error}
+          <span class="error" title={row.error}>git failed</span>
+        {:else}
+          <span class="count">{row.count}</span>
+        {/if}
+      {/if}
+    </div>
+  {/each}
+</div>
+
+<style>
+  .tree {
+    outline: none;
+    font-size: 13px;
+    user-select: none;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding-right: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .row:hover {
+    background: var(--vscode-list-hoverBackground);
+  }
+  .row.selected {
+    background: var(--ffe-selection);
+  }
+  .tree:focus-visible .row.selected {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+  }
+  .twistie {
+    width: 16px;
+    flex-shrink: 0;
+    text-align: center;
+    opacity: 0.8;
+  }
+  .icon {
+    flex-shrink: 0;
+    opacity: 0.75;
+  }
+  .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .label.repo {
+    font-weight: 600;
+  }
+  .label.pending.modified { color: var(--vscode-gitDecoration-modifiedResourceForeground); }
+  .label.pending.added { color: var(--vscode-gitDecoration-addedResourceForeground); }
+  .label.pending.untracked { color: var(--vscode-gitDecoration-untrackedResourceForeground); }
+  .label.pending.renamed { color: var(--vscode-gitDecoration-renamedResourceForeground); }
+  .label.pending.deleted,
+  .label.deleted-file {
+    color: var(--vscode-gitDecoration-deletedResourceForeground);
+    text-decoration: line-through;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .age,
+  .count {
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .status {
+    width: 12px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .status.modified { color: var(--vscode-gitDecoration-modifiedResourceForeground); }
+  .status.added { color: var(--vscode-gitDecoration-addedResourceForeground); }
+  .status.deleted { color: var(--vscode-gitDecoration-deletedResourceForeground); }
+  .status.renamed { color: var(--vscode-gitDecoration-renamedResourceForeground); }
+  .status.untracked { color: var(--vscode-gitDecoration-untrackedResourceForeground); }
+  .status.committed {
+    opacity: 0.55;
+  }
+  .error {
+    color: var(--vscode-errorForeground);
+    font-size: 12px;
+  }
+  .action {
+    display: none;
+    border: none;
+    background: none;
+    color: inherit;
+    padding: 0 2px;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+  .action:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+  }
+  .row:hover .action,
+  .row.selected .action {
+    display: inline-flex;
+  }
+</style>
