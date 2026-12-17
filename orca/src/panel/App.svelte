@@ -6,13 +6,14 @@
   import { displayOptions, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import ContextMenu from './ContextMenu.svelte'
-  import RefField from './RefField.svelte'
+  import ComparisonRow from './ComparisonRow.svelte'
   import { folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
-  import { buildTree, heatLevel, spanDays, visibleRows } from './rows'
+  import { buildTree, heatLevel, spanDays, visibleRows, type VisibleRow } from './rows'
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
   import { filterRepos, searchTerms } from './search'
+  import { comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
 
   type TabName = 'compare' | 'fresh'
   type Load = { state: 'idle' } | { state: 'loading' } | { state: 'done'; repos: RepoFiles[] } | { state: 'failed'; message: string }
@@ -21,6 +22,11 @@
 
   /** Asks often enough that a worker Orca stopped while idle is back watching within this time. */
   const WATCH_CHECK_MS = 30_000
+  /**
+   * Shifts a comparison's files right, in pixels, so their first chevrons sit one tree level (12px)
+   * right of the comparison's own: its row starts 8px in and its chevron button is 24px wide.
+   */
+  const NESTED_INDENT = 20
 
   // Choices survive a restart in the frame's own localStorage (per plugin in Orca).
   const saved = (key: string, fallback: string): string => localStorage.getItem(`ffe.${key}`) ?? fallback
@@ -35,11 +41,9 @@
   /** Colours file names by age, as the extension's file heatmap does in the Explorer. */
   let heatmap = $state(saved('heatmap', 'false') === 'true')
   $effect(() => localStorage.setItem('ffe.heatmap', String(heatmap)))
-  let target = $state(saved('target', 'HEAD~10'))
-  let targetDraft = $state(saved('target', 'HEAD~10'))
-  /** Empty means HEAD: the checked-out commit plus pending changes. */
-  let source = $state(saved('source', ''))
-  let sourceDraft = $state(saved('source', ''))
+  /** Lists the Compare tab's comparisons; an earlier version saved one as `source` and `target`. */
+  let comparisons = $state<Comparison[]>(readComparisons(localStorage.getItem('ffe.comparisons'), { source: saved('source', ''), target: saved('target', 'HEAD~10') }))
+  $effect(() => localStorage.setItem('ffe.comparisons', JSON.stringify(comparisons)))
   /** The chosen window by its label (`1 day`, `3 hours`), so it survives the setting's list changing. */
   let windowLabel = $state(saved('window', ''))
   let windows = $state<TimeWindow[]>(timeWindows({}))
@@ -50,12 +54,12 @@
       ?? windows[windows.length - 1],
   )
   $effect(() => localStorage.setItem('ffe.tab', tab))
-  $effect(() => localStorage.setItem('ffe.target', target))
-  $effect(() => localStorage.setItem('ffe.source', source))
   $effect(() => localStorage.setItem('ffe.window', currentWindow.label))
 
   let workspaceName = $state<string | null>(null)
-  let loads = $state<Record<TabName, Load>>({ compare: { state: 'idle' }, fresh: { state: 'idle' } })
+  let freshLoad = $state<Load>({ state: 'idle' })
+  /** Holds each comparison's files by its id. */
+  let compareLoads = $state<Record<string, Load>>({})
   /** Marks which tab's list predates the last change, so switching to it reloads. */
   const stale: Record<TabName, boolean> = { compare: false, fresh: false }
   let collapsed = $state(new Set<string>())
@@ -80,56 +84,97 @@
     display = displayOptions(all)
     const before = currentWindow.label
     windows = timeWindows(all)
-    if (currentWindow.label !== before && loads.fresh.state !== 'idle') {
+    if (currentWindow.label !== before && freshLoad.state !== 'idle') {
       void loaders.fresh(false)
     }
   }, () => undefined)
 
-  const current = $derived(loads[tab])
+  /** Sums up the Compare tab's loads as one, for the search count and the heatmap's span: every loaded comparison's repos. */
+  function compareSummary(): Load {
+    return { state: 'done', repos: comparisons.flatMap(c => { const l = compareLoads[c.id]; return l?.state === 'done' ? l.repos : [] }) }
+  }
+  const current = $derived(tab === 'fresh' ? freshLoad : compareSummary())
   const terms = $derived(searchTerms(query))
   const shownRepos = $derived(current.state === 'done' ? filterRepos(current.repos, terms) : [])
-  const tree = $derived(buildTree(shownRepos, grouping[tab]))
+  const foldedNow = $derived(terms.length ? searchCollapsed : collapsed)
+  /** Lists each comparison's rows on screen: none while it's folded or still loading. */
+  const sections = $derived(comparisons.map(c => {
+    const load = compareLoads[c.id]
+    const shown = load?.state === 'done' ? { state: 'done' as const, repos: filterRepos(load.repos, terms) } : load
+    const tree = foldedNow.has(`c:${c.id}`) ? [] : comparisonTree(c.id, shown, grouping.compare)
+    return { comparison: c, load, tree, rows: visibleRows(tree, foldedNow) }
+  }))
+  const tree = $derived(tab === 'fresh' ? buildTree(shownRepos, grouping.fresh) : sections.flatMap(s => s.tree))
   const fileCount = (repos: readonly RepoFiles[]) => repos.reduce((n, r) => n + r.files.length, 0)
   const totalFiles = $derived(current.state === 'done' ? fileCount(current.repos) : 0)
   const shownFiles = $derived(fileCount(shownRepos))
+  /** Finds the repos a row's file came from: its comparison's, or the Fresh tab's. */
+  function reposOf(key: string): RepoFiles[] {
+    const load = tab === 'fresh' ? freshLoad : compareLoads[splitScope(key).id ?? '']
+    return load?.state === 'done' ? load.repos : []
+  }
   // The Fresh tab scales over its time window, as the extension does; Compare has none, so over its oldest file.
   const heatDays = $derived(current.state !== 'done' ? 0
     : tab === 'fresh' && currentWindow.type === 'historical' ? currentWindow.days
     : spanDays(current.repos))
   const heat = $derived(heatmap ? (date: number | undefined) => heatLevel(date, heatDays) : undefined)
-  const rows = $derived(visibleRows(tree, terms.length ? searchCollapsed : collapsed))
-  const failedRepos = $derived(current.state === 'done' ? current.repos.filter(r => r.error) : [])
+  const rows = $derived(tab === 'fresh' ? visibleRows(tree, foldedNow) : sections.flatMap(s => s.rows))
+  // In Compare, a failing repo says so under its own comparison.
+  const failedRepos = $derived(tab === 'fresh' && current.state === 'done' ? current.repos.filter(r => r.error) : [])
   const fileRows = $derived(new Map(rows.flatMap(r => (r.kind === 'file' ? [[r.key, r.row] as [string, FileRow]] : []))))
 
   function message(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
   }
 
-  function loader(name: TabName, request: () => Promise<{ repos: RepoFiles[] }>) {
+  /** Runs `request` into the load `get` reads and `set` writes; quiet keeps the old list on screen meanwhile. */
+  function loader(get: () => Load | undefined, set: (load: Load) => void, request: () => Promise<{ repos: RepoFiles[] }>) {
     return singleFlight<boolean>(async quiet => {
-      stale[name] = false
-      if (!quiet || loads[name].state !== 'done') {
-        loads[name] = { state: 'loading' }
+      if (!quiet || get()?.state !== 'done') {
+        set({ state: 'loading' })
       }
       try {
-        loads[name] = { state: 'done', repos: (await request()).repos }
+        set({ state: 'done', repos: (await request()).repos })
       } catch (error) {
-        loads[name] = { state: 'failed', message: message(error) }
+        set({ state: 'failed', message: message(error) })
       }
     })
   }
 
+  /** Holds one single-flight loader per comparison, made on first use. */
+  const comparisonLoaders = new Map<string, (quiet: boolean) => Promise<void>>()
+  function loadComparison(id: string, quiet: boolean): Promise<void> {
+    let load = comparisonLoaders.get(id)
+    if (!load) {
+      load = loader(() => compareLoads[id], l => { if (comparisons.some(c => c.id === id)) compareLoads[id] = l }, () => {
+        // Reads the comparison when the load starts, so a queued rerun picks up edited refs.
+        const c = comparisons.find(c => c.id === id)
+        return c?.target ? orca.plugin.request('compare.load', { source: c.source, target: c.target }) : Promise.resolve({ repos: [] })
+      })
+      comparisonLoaders.set(id, load)
+    }
+    return load(quiet)
+  }
+
   const loaders: Record<TabName, (quiet: boolean) => Promise<void>> = {
-    compare: loader('compare', () => orca.plugin.request('compare.load', { source, target })),
+    compare: async quiet => {
+      stale.compare = false
+      await Promise.all(comparisons.map(c => loadComparison(c.id, quiet)))
+    },
     // days 0 asks for pending changes only.
-    fresh: loader('fresh', () => orca.plugin.request('fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 })),
+    fresh: (() => {
+      const load = loader(() => freshLoad, l => (freshLoad = l), () => orca.plugin.request('fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 }))
+      return quiet => { stale.fresh = false; return load(quiet) }
+    })(),
   }
 
   async function loadWorkspace(): Promise<void> {
     const answer = await orca.plugin.request('workspace.current').catch(error => ({ error: message(error) }))
     if ('error' in answer) {
       workspaceName = null
-      loads = { compare: { state: 'failed', message: answer.error }, fresh: { state: 'failed', message: answer.error } }
+      const failed: Load = { state: 'failed', message: answer.error }
+      freshLoad = failed
+      compareLoads = Object.fromEntries(comparisons.map(c => [c.id, failed]))
       return
     }
     workspaceName = answer.name
@@ -140,7 +185,8 @@
 
   function showTab(name: TabName): void {
     tab = name
-    if (stale[name] || loads[name].state === 'idle') {
+    const idle = name === 'fresh' ? freshLoad.state === 'idle' : comparisons.some(c => !compareLoads[c.id] || compareLoads[c.id].state === 'idle')
+    if (stale[name] || idle) {
       void loaders[name](true)
     }
   }
@@ -169,18 +215,45 @@
     refList = null
   }
 
-  /** Applies both ref fields when either changed. */
-  function submitRefs(): void {
-    const nextTarget = targetDraft.trim() || 'HEAD~10'
-    const nextSource = sourceDraft.trim() === 'HEAD' ? '' : sourceDraft.trim()
-    targetDraft = nextTarget
-    sourceDraft = nextSource
-    if (nextTarget === target && nextSource === source) {
+  /** Gives one comparison new refs and reloads it alone. */
+  function changeComparison(id: string, source: string, target: string): void {
+    comparisons = comparisons.map(c => (c.id === id ? { ...c, source, target } : c))
+    void loadComparison(id, false)
+  }
+
+  /** Unfolds a comparison and scrolls its row into view. */
+  function showComparison(id: string, focusTarget: boolean): void {
+    updateCollapsed(next => next.delete(`c:${id}`))
+    queueMicrotask(() => {
+      const row = document.querySelector(`[data-comparison="${CSS.escape(id)}"]`)
+      row?.scrollIntoView({ block: 'nearest' })
+      if (focusTarget) row?.querySelector<HTMLInputElement>('input[aria-label="Against"]')?.focus()
+    })
+  }
+
+  /**
+   * Adds a comparison below the others. An empty target leaves a blank row for you to fill in;
+   * a filled one loads at once, or shows the existing comparison with the same refs.
+   */
+  function addComparison(source: string, target: string): void {
+    const same = target && comparisons.find(c => c.source === source && c.target === target)
+    if (same) {
+      showComparison(same.id, false)
       return
     }
-    target = nextTarget
-    source = nextSource
-    void loaders.compare(false)
+    const id = newComparisonId(comparisons)
+    comparisons = [...comparisons, { id, source, target }]
+    if (target) void loadComparison(id, false)
+    showComparison(id, !target)
+  }
+
+  /** Removes a comparison; the last one always stays, so the tab has something to compare. */
+  function removeComparison(id: string): void {
+    if (comparisons.length < 2) return
+    comparisons = comparisons.filter(c => c.id !== id)
+    const { [id]: _removed, ...rest } = compareLoads
+    compareLoads = rest
+    comparisonLoaders.delete(id)
   }
 
   /** Changes the folded folders of the view on screen: the search's own while searching. */
@@ -227,14 +300,6 @@
     }
   }
 
-  /** Swaps the compared refs: the left side becomes the target, and the target (or HEAD) the left side. */
-  function swapSides(): void {
-    const nextSource = target === 'HEAD' ? '' : target
-    targetDraft = source || 'HEAD'
-    sourceDraft = nextSource
-    submitRefs()
-  }
-
   function showToast(text: string): void {
     toast = text
     clearTimeout(toastTimer)
@@ -258,7 +323,7 @@
   function openMenu(key: string, x: number, y: number): void {
     const row = rows.find(r => r.key === key)
     if (!row) return
-    const repo = current.state === 'done' && row.kind === 'file' ? current.repos.find(r => r.repo === row.row.repo) : undefined
+    const repo = row.kind === 'file' ? reposOf(key).find(r => r.repo === row.row.repo) : undefined
     const items = menuFor(row, { tab, hasBase: Boolean(repo?.base) })
     if (items.length) menu = { key, x, y, items }
   }
@@ -292,11 +357,10 @@
         return
       case 'openCommit':
         if (file?.commit) {
-          // The commit's own change, as a comparison: one diff per file, a click away.
-          sourceDraft = file.commit.slice(0, 12)
-          targetDraft = `${file.commit.slice(0, 12)}^`
+          // The commit's own change, as a comparison of its own beside the others: one diff per file, a click away.
+          const sha = file.commit.slice(0, 12)
           showTab('compare')
-          submitRefs()
+          addComparison(sha, `${sha}^`)
         }
         return
       case 'copyRelative':
@@ -331,7 +395,7 @@
         }
         return
       case 'restoreBase': {
-        const repo = current.state === 'done' && file ? current.repos.find(r => r.repo === file.repo) : undefined
+        const repo = file ? reposOf(key).find(r => r.repo === file.repo) : undefined
         if (file && repo?.base) report(await orca.plugin.request('file.act', { action: 'restoreBase', repo: file.repo, path: file.path, base: repo.base }), 'Restore')
         return
       }
@@ -349,7 +413,7 @@
     let result: { opened: boolean; reason?: string }
     if (what === 'diff') {
       // Compare diffs against the comparison's own base; Fresh against HEAD or the row's commit.
-      const repo = current.state === 'done' ? current.repos.find(r => r.repo === row.repo) : undefined
+      const repo = reposOf(key).find(r => r.repo === row.repo)
       const view = tab === 'compare' && repo?.base ? { tab: 'compare' as const, base: repo.base, source: repo.source ?? 'HEAD' } : { tab: 'fresh' as const }
       result = await orca.plugin.request('diff.open', diffRequestFor(row, view))
     } else {
@@ -372,7 +436,8 @@
     // failed until the next file change: once the worker answers again, load the tab again.
     const timer = setInterval(() => {
       orca.plugin.request('watch.ensure').then(({ watching }) => {
-        if (watching && loads[tab].state === 'failed') {
+        const failed = tab === 'fresh' ? freshLoad.state === 'failed' : comparisons.some(c => compareLoads[c.id]?.state === 'failed')
+        if (watching && failed) {
           void loadWorkspace()
         }
       }, () => undefined)
@@ -401,16 +466,10 @@
     </div>
     <div class="controls">
       {#if tab === 'compare'}
-        <form class="refs" onsubmit={event => { event.preventDefault(); submitRefs() }}>
-          <RefField label="Compare" title="Compare: empty for HEAD and your pending changes" placeholder="HEAD"
-            bind:value={sourceDraft} refs={refList} {display} onwant={loadRefs} onpick={submitRefs} />
-          <button type="button" class="icon-button swap" title="Swap sides" aria-label="Swap sides" onclick={swapSides}>
-            <i class="codicon codicon-arrow-swap"></i>
-          </button>
-          <RefField label="Against" title="Against: a branch, HEAD~10, a commit, or SHA^ for one commit" placeholder="HEAD~10, main, a commit"
-            bind:value={targetDraft} refs={refList} {display} onwant={loadRefs} onpick={submitRefs} />
-          <button type="submit" hidden aria-hidden="true"></button>
-        </form>
+        <button class="text-button" title="Add a comparison below the others, each with its own refs" onclick={() => addComparison('', '')}>
+          <i class="codicon codicon-add"></i> Add comparison
+        </button>
+        <span class="spacer"></span>
       {:else}
         <label>
           <span class="caption">Changed within</span>
@@ -460,30 +519,62 @@
     <div class="notice">{repo.repo || '(root)'}: {repo.error}</div>
   {/each}
 
-  <main>
-    {#if current.state === 'idle' || current.state === 'loading'}
+  {#snippet fileTree(treeRows: VisibleRow[], label: string, indent: number)}
+    <FileTree
+      rows={treeRows}
+      {selected}
+      {display}
+      {heat}
+      {terms}
+      {label}
+      {indent}
+      onselect={key => (selected = key)}
+      ontoggle={toggle}
+      ondiff={key => void open(key, 'diff')}
+      onopen={key => void open(key, 'file')}
+      onhistory={key => void open(key, 'history')}
+      onmenu={openMenu}
+    />
+  {/snippet}
+
+  {#snippet loadState(load: Load | undefined, shownRows: number, empty: string)}
+    {#if !load || load.state === 'idle' || load.state === 'loading'}
       <div class="empty">Reading git…</div>
-    {:else if current.state === 'failed'}
-      <div class="notice">{current.message}</div>
-    {:else if rows.length === 0 && totalFiles > 0}
+    {:else if load.state === 'failed'}
+      <div class="notice">{load.message}</div>
+    {:else if shownRows === 0 && fileCount(load.repos) > 0}
       <div class="empty">No file path holds “{query.trim()}”.</div>
-    {:else if rows.length === 0}
-      <div class="empty">{tab === 'compare' ? 'No changes in this range.' : 'Nothing changed in this window.'}</div>
+    {:else if shownRows === 0}
+      <div class="empty">{empty}</div>
+    {/if}
+  {/snippet}
+
+  <main>
+    {#if tab === 'fresh'}
+      {@render loadState(freshLoad, rows.length, 'Nothing changed in this window.')}
+      {#if freshLoad.state === 'done' && rows.length}{@render fileTree(rows, 'Fresh files', 0)}{/if}
     {:else}
-      <FileTree
-        {rows}
-        {selected}
-        {display}
-        {heat}
-        {terms}
-        label={tab === 'compare' ? 'Changed files' : 'Fresh files'}
-        onselect={key => (selected = key)}
-        ontoggle={toggle}
-        ondiff={key => void open(key, 'diff')}
-        onopen={key => void open(key, 'file')}
-        onhistory={key => void open(key, 'history')}
-        onmenu={openMenu}
-      />
+      {#each sections as s (s.comparison.id)}
+        {@const folded = foldedNow.has(`c:${s.comparison.id}`)}
+        <section class="comparison-section" data-comparison={s.comparison.id}>
+          <ComparisonRow comparison={s.comparison} expanded={!folded} removable={comparisons.length > 1} refs={refList} {display}
+            status={!s.comparison.target || !s.load || s.load.state === 'idle' || s.load.state === 'loading' ? { loading: true }
+              : s.load.state === 'failed' ? { error: s.load.message } : { files: fileCount(s.load.repos) }}
+            onwant={loadRefs}
+            onchange={(source, target) => changeComparison(s.comparison.id, source, target)}
+            onremove={() => removeComparison(s.comparison.id)}
+            ontoggle={() => toggle(`c:${s.comparison.id}`)} />
+          {#if !folded && s.comparison.target}
+            {#if s.load?.state === 'done'}
+              {#each s.load.repos.filter(r => r.error) as repo (repo.repo)}
+                <div class="notice">{repo.repo || '(root)'}: {repo.error}</div>
+              {/each}
+            {/if}
+            {@render loadState(s.load, s.rows.length, 'No changes in this range.')}
+            {#if s.load?.state === 'done' && s.rows.length}{@render fileTree(s.rows, `Changed files: ${s.comparison.source || 'HEAD'} against ${s.comparison.target}`, NESTED_INDENT)}{/if}
+          {/if}
+        </section>
+      {/each}
     {/if}
   </main>
   {#if toast}<div class="toast">{toast}</div>{/if}
@@ -562,10 +653,6 @@
     align-items: center;
     gap: 4px;
   }
-  .refs {
-    position: relative;
-  }
-  .controls form,
   .controls label {
     flex: 1;
     display: flex;
@@ -578,9 +665,8 @@
     font-size: 12px;
     white-space: nowrap;
   }
-  /* Global within the header, so RefField's inputs match the panel's own. */
-  header :global(input),
-  header :global(select) {
+  header input,
+  header select {
     flex: 1;
     min-width: 0;
     height: 24px;
@@ -591,13 +677,41 @@
     border: 1px solid var(--vscode-input-border);
     border-radius: 4px;
   }
-  header :global(input:focus),
-  header :global(select:focus) {
+  header input:focus,
+  header select:focus {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
   }
-  .swap {
-    flex: 0 0 auto;
+  .spacer {
+    flex: 1;
+  }
+  .text-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 4px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+    background: var(--vscode-button-secondaryBackground);
+    cursor: pointer;
+  }
+  .text-button:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+  }
+  /* Each comparison: its own row of refs, its files below, a line between comparisons. */
+  .comparison-section + .comparison-section {
+    border-top: 1px solid var(--vscode-panel-border);
+  }
+  /* A comparison's messages sit one level in, under its refs, as its files do. */
+  .comparison-section > .empty {
+    padding-left: 44px;
+  }
+  .comparison-section > .notice {
+    margin-left: 36px;
   }
   .search {
     position: relative;
@@ -697,18 +811,6 @@
   }
   .icon-button.on {
     color: var(--ffe-age1);
-    background: var(--vscode-toolbar-hoverBackground);
-  }
-  .icon-button {
-    border: none;
-    background: none;
-    color: var(--vscode-foreground);
-    width: 24px;
-    height: 24px;
-    border-radius: 4px;
-    cursor: pointer;
-  }
-  .icon-button:hover {
     background: var(--vscode-toolbar-hoverBackground);
   }
   main {

@@ -1,0 +1,66 @@
+// The Compare tab's list of comparisons, as plain data: what's saved, and each one's tree. Every
+// key in a comparison's tree carries the comparison's id, so the same file in two comparisons is
+// two rows, and a row says which comparison it belongs to.
+import type { RepoFiles } from 'orca'
+import type { GroupingMode } from '../../../src/fresh-files/groupingMode'
+import { buildTree, type TreeNode } from './rows'
+
+export interface Comparison {
+  id: string
+  /** Empty means HEAD: the checked-out commit plus pending changes. */
+  source: string
+  target: string
+}
+
+/** Holds what a comparison's files are: still loading, failed, or loaded. */
+export type ComparisonLoad = { state: 'idle' } | { state: 'loading' } | { state: 'done'; repos: RepoFiles[] } | { state: 'failed'; message: string }
+
+const SCOPE = '\u0001'
+
+/** Puts a comparison's id in front of a key from its tree. */
+export function scopedKey(id: string, key: string): string {
+  return `${id}${SCOPE}${key}`
+}
+
+/** Splits a key into its comparison's id and the key inside that comparison's tree. */
+export function splitScope(key: string): { id?: string; key: string } {
+  const at = key.indexOf(SCOPE)
+  return at < 0 ? { key } : { id: key.slice(0, at), key: key.slice(at + 1) }
+}
+
+function scopeTree(nodes: readonly TreeNode[], id: string): TreeNode[] {
+  return nodes.map(node => (node.kind === 'file'
+    ? { ...node, key: scopedKey(id, node.key) }
+    : { ...node, key: scopedKey(id, node.key), children: scopeTree(node.children, id) }))
+}
+
+/** Makes a short id that no comparison in `taken` has. */
+export function newComparisonId(taken: readonly Comparison[], random: () => number = Math.random): string {
+  for (;;) {
+    const id = random().toString(36).slice(2, 8)
+    if (id && !taken.some(c => c.id === id)) return id
+  }
+}
+
+/**
+ * Reads the saved list, falling back to the one comparison an earlier version saved as two
+ * fields; anything unreadable gives that one comparison too.
+ */
+export function readComparisons(saved: string | null, legacy: { source: string; target: string }): Comparison[] {
+  try {
+    const list: unknown = saved ? JSON.parse(saved) : null
+    if (Array.isArray(list)) {
+      const valid = list.filter((c): c is Comparison =>
+        typeof c?.id === 'string' && c.id !== '' && typeof c.source === 'string' && typeof c.target === 'string' && c.target !== '')
+      if (valid.length) return valid
+    }
+  } catch {
+    // Falls through to the legacy pair.
+  }
+  return [{ id: 'main', source: legacy.source, target: legacy.target || 'HEAD~10' }]
+}
+
+/** Builds one comparison's tree, every key carrying the comparison's id; empty until it has loaded. */
+export function comparisonTree(id: string, load: ComparisonLoad | undefined, mode: GroupingMode): TreeNode[] {
+  return load?.state === 'done' ? scopeTree(buildTree(load.repos, mode), id) : []
+}

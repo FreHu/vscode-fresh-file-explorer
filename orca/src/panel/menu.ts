@@ -1,6 +1,7 @@
 // Which right-click entries a row gets. Pure, so it's tested; ContextMenu.svelte only draws them.
 import type { FileRow } from 'orca'
 import type { TreeNode, VisibleRow } from './rows'
+import { splitScope } from './comparisons'
 
 export type MenuAction =
   | 'diff' | 'open' | 'history' | 'openCommit'
@@ -84,7 +85,8 @@ export function menuFor(row: VisibleRow, view: { tab: 'compare' | 'fresh'; hasBa
 }
 
 /** Reads a folder's or repo's repo and path from its row key; files carry theirs, groups have none. */
-export function folderOfKey(key: string): { repo: string; path: string } | undefined {
+export function folderOfKey(scoped: string): { repo: string; path: string } | undefined {
+  const { key } = splitScope(scoped)
   if (key.startsWith('r:')) {
     return { repo: key.slice(2), path: '' }
   }

@@ -111,10 +111,10 @@
         <div class="choice" class:active={active === i} class:current={isCurrent(c)} role="option" tabindex="-1" aria-selected={active === i}
           title="{c.subject}\n{c.hash}\n{c.author} · {formatExactDateTime(new Date(c.date))}"
           onclick={() => pick(c.value)}>
-          <button class="back" title="Use HEAD~{c.back}: it moves along with each new commit, where the hash stays on this one"
+          <button type="button" class="back" title="Use HEAD~{c.back}: it moves along with each new commit, where the hash stays on this one"
             onclick={event => { event.stopPropagation(); pick(c.back === 0 ? 'HEAD' : `HEAD~${c.back}`) }}>{c.back === 0 ? 'HEAD' : `~${c.back}`}</button>
           {#each c.tags as tag (tag)}
-            <button class="tag" title="Use the tag {tag}"
+            <button type="button" class="tag" title="Use the tag {tag}"
               onclick={event => { event.stopPropagation(); pick(tag) }}><i class="codicon codicon-tag"></i>{tag}</button>
           {/each}
           <span class="name">{c.subject}</span>

@@ -14,6 +14,7 @@
     display,
     heat,
     terms,
+    indent = 0,
     onselect,
     ontoggle,
     ondiff,
@@ -29,6 +30,8 @@
     heat: ((date: number | undefined) => number | undefined) | undefined
     /** Highlights these search words in names and folders. */
     terms: readonly string[]
+    /** Shifts every row this many pixels right, for a tree nested under a row of its own. */
+    indent?: number
     onselect: (key: string) => void
     ontoggle: (key: string) => void
     ondiff: (key: string) => void
@@ -125,7 +128,7 @@
       aria-selected={row.key === selected}
       aria-expanded={row.kind === 'file' ? undefined : row.expanded}
       data-key={row.key}
-      style:padding-left="{row.depth * 12 + 4}px"
+      style:padding-left="{row.depth * 12 + 4 + indent}px"
       onclick={() => onrowclick(row)}
       oncontextmenu={event => { event.preventDefault(); onselect(row.key); onmenu(row.key, event.clientX, event.clientY) }}
     >
