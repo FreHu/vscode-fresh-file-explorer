@@ -1,6 +1,6 @@
 // The worker's git reads, free of Orca's API, so tests and the listing's screenshots run them on a
 // fixture repo. Each answer is plain JSON, as `plugin.request` needs.
-import type { FileRow, RepoFiles } from 'orca'
+import type { FileRow, RepoFiles, RepoRefs } from 'orca'
 import type { CommitData } from '../../src/webview/messages'
 import { readFile } from 'node:fs/promises'
 import * as path from 'node:path'
@@ -14,6 +14,7 @@ import { FileMetadata, DatedFileMetadata } from '../../src/types'
 import { fetchComparisonFiles, HEAD_SOURCE, resolveComparisonBase } from '../../src/branch-compare/comparisonFiles'
 import { readFileHistory, toCommitData } from '../../src/logL/fileHistoryData'
 import { formatGitCommand } from '../../src/utils/formatUtils'
+import { getAvailableBranches } from '../../src/git/gitCommitQueries'
 
 export { HEAD_SOURCE }
 export type { RepoInfo }
@@ -124,6 +125,29 @@ export async function loadHistory(repo: RepoInfo, filePath: string): Promise<{ c
   // The file's path at each commit, so a diff of a renamed file reads both sides at their own paths.
   const paths = Object.fromEntries(commits.map(c => [c.hash, c.filePathAtCommit ?? filePath]))
   return plainJson({ commits: toCommitData(commits, filePath), label: path.posix.basename(filePath), gitCommand: formatGitCommand(args), paths })
+}
+
+/** Holds how many commits back from HEAD the ref picker lists. */
+export const RECENT_COMMITS = 40
+
+/** Lists a repo's branches and tags, newest first, and the latest commits on HEAD's first-parent line. */
+export async function loadRefs(repo: RepoInfo): Promise<RepoRefs> {
+  const key = repoKey(repo)
+  const opts = { timeout: coreSettings().gitTimeoutMs() }
+  try {
+    const [branches, log] = await Promise.all([
+      getAvailableBranches(repo.repoFullPath),
+      // An unborn branch has no HEAD to read: list no commits rather than fail the repo.
+      execGitWithArgs(['log', '--first-parent', `-n${RECENT_COMMITS}`, '--format=%H%x1f%ct%x1f%an%x1f%s', 'HEAD', '--'], repo.repoFullPath, opts).catch(() => ''),
+    ])
+    const commits = log.split('\n').filter(Boolean).map((line, back) => {
+      const [hash, seconds, author, subject] = line.split('\u001f')
+      return { hash, date: Number(seconds) * 1000, author, subject, back }
+    })
+    return plainJson({ repo: key, refs: branches.map(b => ({ name: b.name, date: b.date, tag: b.isTag })), commits })
+  } catch (error) {
+    return { repo: key, refs: [], commits: [], error: errorText(error) }
+  }
 }
 
 /** Reads a file at a rev, or null when it doesn't exist there. */

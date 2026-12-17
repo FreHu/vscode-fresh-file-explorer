@@ -1,11 +1,12 @@
 <script lang="ts">
-  import type { FileRow, RepoFiles } from 'orca'
+  import type { FileRow, RepoFiles, RepoRefs } from 'orca'
   import type { OrcaFrameApi } from 'orca/frame'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
   import { displayOptions, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import ContextMenu from './ContextMenu.svelte'
+  import RefField from './RefField.svelte'
   import { folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
   import { buildTree, heatLevel, spanDays, visibleRows } from './rows'
   import { diffRequestFor } from '../diff/request'
@@ -142,6 +143,30 @@
     if (stale[name] || loads[name].state === 'idle') {
       void loaders[name](true)
     }
+  }
+
+  /** Holds the Compare fields' choices; null until first read, and after the workspace changes. */
+  let refList = $state<RepoRefs[] | null>(null)
+  /** Counts ref reads, so an answer for a workspace no longer focused is dropped. */
+  let refRead = 0
+  let refsReading = false
+  /**
+   * Reads the refs each time a field's list opens, showing the last answer meanwhile: a commit,
+   * checkout or fetch may have moved them, and two cheap git reads beat tracking every cause.
+   */
+  function loadRefs(): void {
+    if (refsReading) return
+    refsReading = true
+    const read = ++refRead
+    orca.plugin.request('refs.list').then(
+      answer => { if (read === refRead) refList = answer.repos },
+      () => { if (read === refRead) refList ??= [] },
+    ).finally(() => { if (read === refRead) refsReading = false })
+  }
+  function forgetRefs(): void {
+    refRead++
+    refsReading = false
+    refList = null
   }
 
   /** Applies both ref fields when either changed. */
@@ -335,7 +360,7 @@
 
   $effect(() => {
     // Each new subscriber first gets the current context, so this also does the first load.
-    const workspace = orca.on('workspace.changed', () => void loadWorkspace())
+    const workspace = orca.on('workspace.changed', () => { forgetRefs(); void loadWorkspace() })
     void readSettings()
     const settings = orca.settings.onDidChange(() => void readSettings())
     const changes = orca.plugin.on('repos.changed', () => {
@@ -377,11 +402,13 @@
     <div class="controls">
       {#if tab === 'compare'}
         <form class="refs" onsubmit={event => { event.preventDefault(); submitRefs() }}>
-          <input aria-label="Compare" title="Compare: empty for HEAD and your pending changes" bind:value={sourceDraft} placeholder="HEAD" spellcheck="false" onblur={submitRefs} />
+          <RefField label="Compare" title="Compare: empty for HEAD and your pending changes" placeholder="HEAD"
+            bind:value={sourceDraft} refs={refList} {display} onwant={loadRefs} onpick={submitRefs} />
           <button type="button" class="icon-button swap" title="Swap sides" aria-label="Swap sides" onclick={swapSides}>
             <i class="codicon codicon-arrow-swap"></i>
           </button>
-          <input aria-label="Against" title="Against: a branch, HEAD~10, a commit, or SHA^ for one commit" bind:value={targetDraft} placeholder="HEAD~10, main, a commit" spellcheck="false" onblur={submitRefs} />
+          <RefField label="Against" title="Against: a branch, HEAD~10, a commit, or SHA^ for one commit" placeholder="HEAD~10, main, a commit"
+            bind:value={targetDraft} refs={refList} {display} onwant={loadRefs} onpick={submitRefs} />
           <button type="submit" hidden aria-hidden="true"></button>
         </form>
       {:else}
@@ -535,6 +562,9 @@
     align-items: center;
     gap: 4px;
   }
+  .refs {
+    position: relative;
+  }
   .controls form,
   .controls label {
     flex: 1;
@@ -548,8 +578,9 @@
     font-size: 12px;
     white-space: nowrap;
   }
-  input,
-  select {
+  /* Global within the header, so RefField's inputs match the panel's own. */
+  header :global(input),
+  header :global(select) {
     flex: 1;
     min-width: 0;
     height: 24px;
@@ -560,8 +591,8 @@
     border: 1px solid var(--vscode-input-border);
     border-radius: 4px;
   }
-  input:focus,
-  select:focus {
+  header :global(input:focus),
+  header :global(select:focus) {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
   }

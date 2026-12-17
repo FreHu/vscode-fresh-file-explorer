@@ -7,7 +7,7 @@ import './protocol'
 
 import { log, setLogSink } from '../../src/utils/log'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
-import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, plainJson, repoKey, type RepoInfo } from './repoData'
+import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
 import { displayOptions } from './displaySettings'
@@ -182,6 +182,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const from = source?.trim() || HEAD_SOURCE
     return { repos: await Promise.all(ws.repos.map(r => loadCompare(r, from, target.trim() || 'HEAD~10'))) }
+  })
+
+  orca.panels.handle('refs.list', async () => {
+    const ws = await requireWorkspace(orca)
+    return { repos: await Promise.all(ws.repos.map(loadRefs)) }
   })
 
   orca.panels.handle('fresh.load', async ({ days }) => {

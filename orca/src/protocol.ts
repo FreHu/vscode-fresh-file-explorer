@@ -38,6 +38,16 @@ declare module 'orca' {
     source?: string
   }
 
+  /** What the Compare fields' picker offers for one repo. */
+  interface RepoRefs {
+    repo: string
+    /** Branches, remote branches and tags, newest commit first; `date` is epoch ms. */
+    refs: { name: string; date: number; tag: boolean }[]
+    /** The latest commits on HEAD's first-parent line; `back` is N in `HEAD~N`. */
+    commits: { hash: string; date: number; author: string; subject: string; back: number }[]
+    error?: string
+  }
+
   /** One right-click action on a file or folder of the focused workspace. */
   type FileAct =
     | { action: 'paths'; repo: string; path: string }
@@ -58,6 +68,8 @@ declare module 'orca' {
     /** Files changed between `target` and HEAD, plus pending changes, per repo. */
     /** `source` defaults to HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. */
     'compare.load': { input: { source?: string; target: string }; output: { repos: RepoFiles[] } }
+    /** Branches, tags and recent commits per repo, for the Compare fields' picker. */
+    'refs.list': { output: { repos: RepoRefs[] } }
     /** Files changed in the last `days` days (fractions for hours; 0 for pending only), pending first, per repo. */
     'fresh.load': { input: { days: number }; output: { repos: RepoFiles[] } }
     /** Opens a file of the focused workspace in an Orca editor tab. */

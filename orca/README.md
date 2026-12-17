@@ -2,7 +2,7 @@
 
 See what changed lately, across every git repository in your workspace folder: a folder holding several checkouts, a repo with submodules, or a single repo. It keeps up while you and your agents edit.
 
-- **Compare** lists the files changed between two refs. Leave the left side empty for HEAD plus your uncommitted changes. Against `HEAD~10` it rolls along with each commit; against a branch it shows what your work adds since you branched off; `<sha>` against `<sha>^` shows one commit.
+- **Compare** lists the files changed between two refs. Leave the left side empty for HEAD plus your uncommitted changes. Each field lists recent commits, branches and tags as you type: a commit's row puts in its hash, its `~N` button puts in `HEAD~N`. Against `HEAD~10` it rolls along with each commit; against a branch it shows what your work adds since you branched off; `<sha>` against `<sha>^` shows one commit.
 - **Fresh** lists the files changed in the last 3 hours, day, week or any window you set, uncommitted changes first.
 - **Search** (Ctrl+F) keeps the files whose path holds every word you type, with folders opened and matches highlighted. Down moves to the first match, Enter opens its diff, Escape clears.
 - **Group** either list by folder, flat, author, commit or moon phase. The heatmap toggle colours file names by age.
