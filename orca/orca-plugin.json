@@ -25,6 +25,14 @@
     ],
     "settings": [
       {
+        "key": "timeWindows",
+        "title": "Time windows",
+        "description": "The Fresh tab's choices, comma-separated: a number of days (14) or a duration such as 3h, 1d, 2w, 1mo, 1y. Pending changes is always there.",
+        "type": "string",
+        "default": "3h, 6h, 12h, 1d, 3d, 1w, 2w, 1mo, 3mo",
+        "placeholder": "3h, 6h, 12h, 1d, 3d, 1w, 2w, 1mo, 3mo"
+      },
+      {
         "key": "dateFormat",
         "title": "Date format",
         "description": "How dates of changes and commits show in the panel and File History. Hover shows both.",

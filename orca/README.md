@@ -14,7 +14,7 @@ The lists update as files change, including changes made by agents and in termin
 
 ## Develop
 
-The worker runs Fresh File Explorer's own git code from `../src`, bundled into `dist/worker.mjs`. The panel is a Svelte app (`src/panel/`), compiled into `dist/panel.js`; its tree logic is plain TypeScript in `src/panel/rows.ts`, tested with `orca plugin test orca`. File History is the extension's own history page with a shim (`src/history/`).
+The worker runs Fresh File Explorer's own git code from `../src`, bundled into `dist/worker.mjs`. The panel is a Svelte app (`src/panel/`), compiled into `dist/panel.js`; its tree logic is plain TypeScript in `src/panel/rows.ts`, tested with `npm run test:orca` (part of `npm run test:unit`). `orca plugin test` can't run them: it refuses imports from outside the plugin folder, and the tests use the extension's code. File History is the extension's own history page with a shim (`src/history/`).
 
 ```sh
 npm run build:orca              # from the repository root; also part of npm run compile

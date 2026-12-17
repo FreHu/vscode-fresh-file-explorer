@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { FileRow, RepoFiles } from 'orca'
-import { buildTree, treeKeyAction, visibleRows } from './rows.ts'
+import { buildTree, treeKeyAction, visibleRows } from './rows'
 
 function file(repo: string, path: string, date: number, pending = false): FileRow {
   return { key: `${repo}\u0000${path}`, repo, path, status: 'M', pending, date }

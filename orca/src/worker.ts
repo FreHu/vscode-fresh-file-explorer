@@ -176,7 +176,10 @@ async function loadFresh(repo: RepoInfo, days: number): Promise<RepoFiles> {
   const shown = new Map<AbsolutePath, FileMetadata>()
   const history = new Map<AbsolutePath, DatedFileMetadata>()
   const pendingError = await DataCollector.collectPendingForRepo(repo.folder, repo.repoRelPath, pending)
-  const { error } = await DataCollector.collectHistoricalForRepo(repo.folder, repo.repoRelPath, days, shown, history, days)
+  // days 0 is the Pending changes window: no history to read.
+  const { error } = days > 0
+    ? await DataCollector.collectHistoricalForRepo(repo.folder, repo.repoRelPath, days, shown, history, days)
+    : { error: undefined }
   // A pending change is newer than any commit of the same file.
   for (const [file, meta] of pending) {
     shown.set(file, meta)

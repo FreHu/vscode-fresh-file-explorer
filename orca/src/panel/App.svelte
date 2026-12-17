@@ -2,7 +2,8 @@
   import type { FileRow, RepoFiles } from 'orca'
   import type { OrcaFrameApi } from 'orca/frame'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
-  import { displayOptions } from '../displaySettings'
+  import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
+  import { displayOptions, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import { buildTree, visibleRows } from './rows'
   import { singleFlight } from './singleFlight'
@@ -12,13 +13,6 @@
 
   const orca = (window as unknown as { orca: OrcaFrameApi }).orca
 
-  const DAY_OPTIONS = [
-    { value: 1, label: 'Today' },
-    { value: 3, label: '3 days' },
-    { value: 7, label: 'Week' },
-    { value: 14, label: '2 weeks' },
-    { value: 30, label: 'Month' },
-  ]
   /** Asks often enough that a worker Orca stopped while idle is back watching within this time. */
   const WATCH_CHECK_MS = 30_000
 
@@ -27,10 +21,18 @@
   let tab = $state<TabName>(saved('tab', 'compare') === 'fresh' ? 'fresh' : 'compare')
   let target = $state(saved('target', 'HEAD~10'))
   let targetDraft = $state(saved('target', 'HEAD~10'))
-  let days = $state(Number(saved('days', '7')) || 7)
+  /** The chosen window by its label (`1 day`, `3 hours`), so it survives the setting's list changing. */
+  let windowLabel = $state(saved('window', ''))
+  let windows = $state<TimeWindow[]>(timeWindows({}))
+  /** Picks the chosen window, or one day when it's gone from the list, or the shortest. */
+  const currentWindow = $derived(
+    windows.find(w => w.label === windowLabel)
+      ?? windows.find(w => w.type === 'historical' && w.days >= 1)
+      ?? windows[windows.length - 1],
+  )
   $effect(() => localStorage.setItem('ffe.tab', tab))
   $effect(() => localStorage.setItem('ffe.target', target))
-  $effect(() => localStorage.setItem('ffe.days', String(days)))
+  $effect(() => localStorage.setItem('ffe.window', currentWindow.label))
 
   let workspaceName = $state<string | null>(null)
   let loads = $state<Record<TabName, Load>>({ compare: { state: 'idle' }, fresh: { state: 'idle' } })
@@ -40,7 +42,14 @@
   let selected = $state<string | undefined>()
   let notice = $state<string | null>(null)
   let display = $state<CommitDisplayOptions>(displayOptions({}))
-  const readDisplay = () => orca.settings.get().then(all => { display = displayOptions(all) }, () => undefined)
+  const readSettings = () => orca.settings.get().then(all => {
+    display = displayOptions(all)
+    const before = currentWindow.label
+    windows = timeWindows(all)
+    if (currentWindow.label !== before && loads.fresh.state !== 'idle') {
+      void loaders.fresh(false)
+    }
+  }, () => undefined)
 
   const current = $derived(loads[tab])
   const tree = $derived(current.state === 'done' ? buildTree(current.repos) : [])
@@ -68,7 +77,8 @@
 
   const loaders: Record<TabName, (quiet: boolean) => Promise<void>> = {
     compare: loader('compare', () => orca.plugin.request('compare.load', { target })),
-    fresh: loader('fresh', () => orca.plugin.request('fresh.load', { days })),
+    // days 0 asks for pending changes only.
+    fresh: loader('fresh', () => orca.plugin.request('fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 })),
   }
 
   async function loadWorkspace(): Promise<void> {
@@ -117,8 +127,8 @@
   $effect(() => {
     // Each new subscriber first gets the current context, so this also does the first load.
     const workspace = orca.on('workspace.changed', () => void loadWorkspace())
-    void readDisplay()
-    const settings = orca.settings.onDidChange(() => void readDisplay())
+    void readSettings()
+    const settings = orca.settings.onDidChange(() => void readSettings())
     const changes = orca.plugin.on('repos.changed', () => {
       stale[tab === 'compare' ? 'fresh' : 'compare'] = true
       void loaders[tab](true)
@@ -156,9 +166,9 @@
       {:else}
         <label>
           <span class="caption">Changed within</span>
-          <select bind:value={days} onchange={() => void loaders.fresh(false)}>
-            {#each DAY_OPTIONS as option (option.value)}
-              <option value={option.value}>{option.label}</option>
+          <select value={currentWindow.label} onchange={event => { windowLabel = event.currentTarget.value; void loaders.fresh(false) }}>
+            {#each windows as option (option.label)}
+              <option value={option.label}>{option.label}</option>
             {/each}
           </select>
         </label>
