@@ -40,5 +40,12 @@ declare module 'orca' {
     'fresh.load': { input: { days: number }; output: { repos: RepoFiles[] } }
     /** Opens a file of the focused workspace in an Orca editor tab. */
     'file.open': { input: { repo: string; path: string }; output: { opened: boolean; reason?: string } }
+    /** Starts watching the focused workspace again if the worker restarted since. */
+    'watch.ensure': { output: { watching: boolean } }
+  }
+
+  interface PluginPanelEvents {
+    /** A watched repo's files or HEAD changed; `head` when a commit, checkout or reset moved it. */
+    'repos.changed': { head: boolean }
   }
 }

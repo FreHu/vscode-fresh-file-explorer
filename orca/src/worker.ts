@@ -6,11 +6,12 @@ import type { FileRow, RepoFiles } from 'orca'
 import * as path from 'node:path'
 import './protocol'
 
-import { setLogSink } from '../../src/utils/log'
+import { log, setLogSink } from '../../src/utils/log'
 import { DataCollector, RepoInfo } from '../../src/fresh-files/dataCollector'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { FileMetadata, DatedFileMetadata } from '../../src/types'
 import { fetchComparisonFiles, HEAD_SOURCE, resolveComparisonBase } from '../../src/branch-compare/comparisonFiles'
+import { WorkspaceWatch } from './repoWatch'
 
 interface Workspace {
   id: string
@@ -30,6 +31,7 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
   }
   const cached = discovered.get(context.workspaceId)
   if (cached && !rediscover) {
+    await ensureWatch(orca, cached, false)
     return cached
   }
   const { workspaces } = await orca.host.call('workspace.list')
@@ -42,9 +44,28 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
   }
   const root = asAbsolutePath(row.path)
   const { repos } = await DataCollector.discoverAllRepos([{ path: root, name: row.name, gitRepos: [] }])
-  const workspace: Workspace = { id: context.workspaceId, name: row.name, root, repos: repos.filter(r => !r.isUninitialized) }
+  // A worktree workspace's own name is its branch; the folder says which checkout it is.
+  const folder = path.posix.basename(root)
+  const name = row.kind === 'worktree' && row.branch ? `${folder} · ${row.branch}` : row.name
+  const workspace: Workspace = { id: context.workspaceId, name, root, repos: repos.filter(r => !r.isUninitialized) }
   discovered.set(workspace.id, workspace)
+  await ensureWatch(orca, workspace, true)
   return workspace
+}
+
+/** Watches only the focused workspace; the panel shows nothing else. */
+let watch: WorkspaceWatch | undefined
+
+/** Starts watching `ws` unless it already is; `restart` picks up repos a rediscovery found. */
+async function ensureWatch(orca: OrcaWorkerApi, ws: Workspace, restart: boolean): Promise<void> {
+  if (watch?.workspaceId === ws.id && !restart) {
+    return
+  }
+  watch?.dispose()
+  watch = await WorkspaceWatch.start(ws.id, ws.repos, change => {
+    log(`Repos changed${change.head ? ' (HEAD moved)' : ''}, telling the panel`)
+    orca.panels.post('repos.changed', change)
+  })
 }
 
 async function requireWorkspace(orca: OrcaWorkerApi): Promise<Workspace> {
@@ -137,7 +158,7 @@ async function loadCompare(repo: RepoInfo, target: string): Promise<RepoFiles> {
 }
 
 export default function activate(orca: OrcaWorkerApi): void {
-  setLogSink((level, line) => orca.log(`[${level}] ${line}`))
+  setLogSink((level, line) => orca.log(level === 'info' ? line : `[${level}] ${line}`))
 
   orca.panels.handle('workspace.current', async () => {
     const ws = await focusedWorkspace(orca, true)
@@ -145,6 +166,11 @@ export default function activate(orca: OrcaWorkerApi): void {
       return ws
     }
     return { name: ws.name, root: ws.root, repos: ws.repos.map(repoKey) }
+  })
+
+  orca.panels.handle('watch.ensure', async () => {
+    const ws = await focusedWorkspace(orca, false)
+    return { watching: !('error' in ws) }
   })
 
   orca.panels.handle('compare.load', async ({ target }) => {
