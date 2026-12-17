@@ -2,6 +2,7 @@
 (() => {
   // orca/src/history/shim.ts
   var orcaFrame = window.orca;
+  var shown;
   function showError(text) {
     const subtitle = document.getElementById("subtitle");
     if (subtitle) {
@@ -17,11 +18,26 @@
       const doc = await orcaFrame.document.get();
       const text = doc.content.kind === "text" ? doc.content.text : "";
       const request = JSON.parse(text);
-      const answer = await orcaFrame.plugin.request("history.load", request);
-      window.postMessage({ command: "setCommits", ...answer, canDiff: false }, "*");
+      const { paths, ...answer } = await orcaFrame.plugin.request("history.load", request);
+      shown = { ...request, order: answer.commits.map((c) => c.hash), paths };
+      window.postMessage({ command: "setCommits", ...answer }, "*");
     } catch (error) {
       showError(`Couldn't read the history: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+  function pathAt(hash) {
+    return shown?.paths[hash] ?? shown?.path ?? "";
+  }
+  function openDiff(from, to, path, oldPath) {
+    if (!shown) {
+      return;
+    }
+    const request = { repo: shown.repo, path, ...oldPath !== path ? { oldPath } : {}, from, to };
+    void orcaFrame.plugin.request("diff.open", request);
+  }
+  function openCommitDiff(hash) {
+    const older = shown ? shown.order[shown.order.indexOf(hash) + 1] : void 0;
+    openDiff(`${hash}^`, hash, pathAt(hash), older ? pathAt(older) : pathAt(hash));
   }
   var api = {
     postMessage(msg) {
@@ -30,8 +46,12 @@
           void load();
           return;
         case "compare":
+          openDiff(msg.hashA, msg.hashB, pathAt(msg.hashB), pathAt(msg.hashA));
+          return;
         case "openCommit":
         case "openFileDiff":
+          openCommitDiff(msg.hash);
+          return;
         case "openSingle":
           return;
       }

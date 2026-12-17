@@ -56,6 +56,9 @@ html.dark {
   --vscode-gitDecoration-renamedResourceForeground: #73c991;
   --vscode-gitDecoration-deletedResourceForeground: #c74e39;
   --ffe-selection: rgba(255, 255, 255, 0.08);
+  --ffe-diff-added: rgba(46, 160, 67, 0.15);
+  --ffe-diff-deleted: rgba(248, 81, 73, 0.15);
+  --ffe-diff-hunk: rgba(56, 139, 253, 0.08);
   /* The file heatmap's colours, freshest first: the extension's freshFileExplorer.heatmap.age1-8. */
   --ffe-age1: #00E5FF;
   --ffe-age2: #26C6DA;
@@ -76,6 +79,9 @@ html.light {
   --vscode-gitDecoration-renamedResourceForeground: #007100;
   --vscode-gitDecoration-deletedResourceForeground: #ad0707;
   --ffe-selection: rgba(0, 0, 0, 0.07);
+  --ffe-diff-added: rgba(46, 160, 67, 0.12);
+  --ffe-diff-deleted: rgba(248, 81, 73, 0.12);
+  --ffe-diff-hunk: rgba(9, 105, 218, 0.06);
   --ffe-age1: #00ACC1;
   --ffe-age2: #0097A7;
   --ffe-age3: #0288D1;
@@ -96,3 +102,57 @@ html.light {
 ::-webkit-scrollbar-thumb:hover { background-color: var(--vscode-scrollbarSlider-hoverBackground); }
 ::-webkit-scrollbar-thumb:active { background-color: var(--vscode-scrollbarSlider-activeBackground); }
 
+
+/* Syntax colours in the diff editor: VS Code's Dark+ and Light+ for twinkleplop's token types. */
+html.dark .tk-comment { color: #6a9955; }
+html.dark .tk-keyword { color: #569cd6; }
+html.dark .tk-string { color: #ce9178; }
+html.dark .tk-template { color: #ce9178; }
+html.dark .tk-regex { color: #d16969; }
+html.dark .tk-number { color: #b5cea8; }
+html.dark .tk-boolean { color: #569cd6; }
+html.dark .tk-function { color: #dcdcaa; }
+html.dark .tk-type { color: #4ec9b0; }
+html.dark .tk-class_name { color: #4ec9b0; }
+html.dark .tk-builtin { color: #4ec9b0; }
+html.dark .tk-parameter { color: #9cdcfe; }
+html.dark .tk-property { color: #9cdcfe; }
+html.dark .tk-attr_name { color: #9cdcfe; }
+html.dark .tk-tag_name { color: #569cd6; }
+html.dark .tk-selector { color: #d7ba7d; }
+html.dark .tk-selector_class { color: #d7ba7d; }
+html.dark .tk-selector_pseudo { color: #d7ba7d; }
+html.dark .tk-unit { color: #b5cea8; }
+html.dark .tk-heading { color: #569cd6; }
+html.dark .tk-heading_marker { color: #569cd6; }
+html.dark .tk-link_text { color: #ce9178; }
+html.dark .tk-url { color: #3794ff; }
+html.dark .tk-url_link { color: #3794ff; }
+html.dark .tk-code { color: #ce9178; }
+html.dark .tk-list_marker { color: #6796e6; }
+html.light .tk-comment { color: #008000; }
+html.light .tk-keyword { color: #0000ff; }
+html.light .tk-string { color: #a31515; }
+html.light .tk-template { color: #a31515; }
+html.light .tk-regex { color: #811f3f; }
+html.light .tk-number { color: #098658; }
+html.light .tk-boolean { color: #0000ff; }
+html.light .tk-function { color: #795e26; }
+html.light .tk-type { color: #267f99; }
+html.light .tk-class_name { color: #267f99; }
+html.light .tk-builtin { color: #267f99; }
+html.light .tk-parameter { color: #001080; }
+html.light .tk-property { color: #001080; }
+html.light .tk-attr_name { color: #e50000; }
+html.light .tk-tag_name { color: #800000; }
+html.light .tk-selector { color: #800000; }
+html.light .tk-selector_class { color: #800000; }
+html.light .tk-selector_pseudo { color: #800000; }
+html.light .tk-unit { color: #098658; }
+html.light .tk-heading { color: #0000ff; }
+html.light .tk-heading_marker { color: #0000ff; }
+html.light .tk-link_text { color: #a31515; }
+html.light .tk-url { color: #006ab1; }
+html.light .tk-url_link { color: #006ab1; }
+html.light .tk-code { color: #a31515; }
+html.light .tk-list_marker { color: #0451a5; }
