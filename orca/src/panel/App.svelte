@@ -134,7 +134,15 @@
       void loaders[tab](true)
     })
     // A restarted worker has no watch until something asks it for the workspace.
-    const timer = setInterval(() => void orca.plugin.request('watch.ensure').catch(() => undefined), WATCH_CHECK_MS)
+    // A load that failed while the worker restarted (an update, a reload) would otherwise stay
+    // failed until the next file change: once the worker answers again, load the tab again.
+    const timer = setInterval(() => {
+      orca.plugin.request('watch.ensure').then(({ watching }) => {
+        if (watching && loads[tab].state === 'failed') {
+          void loadWorkspace()
+        }
+      }, () => undefined)
+    }, WATCH_CHECK_MS)
     return () => {
       workspace.dispose()
       settings.dispose()
