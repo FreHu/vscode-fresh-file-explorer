@@ -347,6 +347,9 @@ export interface BranchInfo {
   name: string;
   /** Human-readable relative committer date, e.g. "2 days ago". */
   relativeDate: string;
+  /** Committer date of the ref's commit, epoch ms. */
+  date: number;
+  isTag: boolean;
 }
 
 /**
@@ -379,27 +382,35 @@ export async function getBranchFileDeletedHunks(repoFullPath: string, mergeBaseS
 
 /**
  * List all local branches, remote-tracking branches, and tags sorted by
- * most-recently-committed first. `origin/HEAD` is excluded (symref, not a real branch).
- * Tags are suffixed with " (tag)" in the description to distinguish them visually.
+ * most-recently-committed first. A remote's `HEAD` is excluded (symref, not a real branch).
+ * Tags get "tag · " before their date to distinguish them visually.
  */
 export async function getAvailableBranches(repoFullPath: string): Promise<BranchInfo[]> {
   const output = await execGitWithArgs(
-    ["for-each-ref", "--sort=-committerdate", "--format=%(refname:short)\t%(refname)\t%(committerdate:relative)", "refs/heads", "refs/remotes", "refs/tags"],
+    ["for-each-ref", "--sort=-committerdate", `--format=${BRANCH_LIST_FORMAT}`, "refs/heads", "refs/remotes", "refs/tags"],
     repoFullPath,
     { timeout: coreSettings().gitTimeoutMs() },
   );
+  return parseBranchList(output);
+}
+
+export const BRANCH_LIST_FORMAT = "%(refname:short)\t%(refname)\t%(committerdate:relative)\t%(committerdate:unix)";
+
+/**
+ * Parses `for-each-ref` output in `BRANCH_LIST_FORMAT`. Skips each remote's `HEAD` by its full
+ * name: recent git shortens `refs/remotes/origin/HEAD` to plain `origin`.
+ */
+export function parseBranchList(output: string): BranchInfo[] {
   return output
     .split("\n")
     .map(line => line.trim())
     .filter(Boolean)
-    .map(line => {
-      const parts = line.split("\t");
-      const name = parts[0];
-      const isTag = parts[1].startsWith("refs/tags/");
-      const relativeDate = parts[2] ?? "";
-      return { name, relativeDate: isTag ? `tag · ${relativeDate}` : relativeDate };
-    })
-    .filter(b => b.name && b.name !== "origin/HEAD");
+    .map(line => line.split("\t"))
+    .filter(([name, fullName]) => name && !(fullName?.startsWith("refs/remotes/") && fullName.endsWith("/HEAD")))
+    .map(([name, fullName, relativeDate = "", seconds = "0"]) => {
+      const isTag = fullName?.startsWith("refs/tags/") ?? false;
+      return { name, relativeDate: isTag ? `tag · ${relativeDate}` : relativeDate, date: Number(seconds) * 1000, isTag };
+    });
 }
 
 /**

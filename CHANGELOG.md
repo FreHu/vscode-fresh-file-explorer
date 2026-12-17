@@ -12,6 +12,7 @@
 ### Fixes
 
 - The codicons font the webviews use now ships with its licence (CC-BY-4.0), which asks for it.
+- Branch pickers (Set Baseline, the heatmap's baseline, Branch Compare settings) no longer list a remote's `HEAD` as a branch named `origin`.
 
 ## [1.19.0]
 
