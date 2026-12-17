@@ -281,7 +281,10 @@ const REMOTE_ONLY = [
   { author: "bo", daysAgo: 0.1, message: "Payment FAQ" },
 ];
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Bundled into a test, import.meta.url is the bundle, which is also argv[1]: the name check keeps
+// a test run from rebuilding (and first deleting) the demo fixture.
+const self = fileURLToPath(import.meta.url);
+if (process.argv[1] && resolve(process.argv[1]) === self && self.endsWith("fixtureRepo.mjs")) {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   const target = resolve(process.argv[2] ?? join(repoRoot, ".scratch/claude/demo/orbit-shop"));
   buildFixtureRepo(target);

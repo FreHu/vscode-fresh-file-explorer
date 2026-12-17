@@ -1,5 +1,5 @@
 import * as assert from "assert";
-import { normalizeRemoteUrl, detectHostKind, buildRemoteFileUrl } from "../../commands/copyRemoteUrlCommand";
+import { normalizeRemoteUrl, detectHostKind, buildRemoteFileUrl } from "../../git/remoteUrl";
 
 // ---------------------------------------------------------------------------
 // normalizeRemoteUrl
