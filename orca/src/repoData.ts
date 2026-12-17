@@ -129,6 +129,33 @@ export async function loadHistory(repo: RepoInfo, filePath: string): Promise<{ c
 
 /** Holds how many commits back from HEAD the ref picker lists. */
 export const RECENT_COMMITS = 40
+/** Holds how far back HEAD's line is searched for tags, so a release older than the listed commits still shows its HEAD~N. */
+export const TAG_SCAN_COMMITS = 1000
+
+/** The `git log` format `parseLineLog` reads: hash, committer date, author, subject, tags. */
+export const LINE_LOG_FORMAT = '%H%x1f%ct%x1f%an%x1f%s%x1f%D'
+
+/** Holds the most commits listed when the newest tag lies further back than `RECENT_COMMITS`. */
+export const MAX_COMMITS_TO_TAG = 200
+
+/**
+ * Reads `git log --first-parent --decorate-refs=refs/tags` output in `LINE_LOG_FORMAT`: the commits
+ * back to the newest tag (at least `listed`, at most `MAX_COMMITS_TO_TAG`), each with its tags, and
+ * how many commits back each tag on the line sits.
+ */
+export function parseLineLog(log: string, listed: number): { commits: RepoRefs['commits']; tagBack: Map<string, number> } {
+  const all: RepoRefs['commits'] = []
+  const tagBack = new Map<string, number>()
+  log.split('\n').filter(Boolean).forEach((line, back) => {
+    const [hash, seconds, author, subject, decorations = ''] = line.split('\u001f')
+    const tags = decorations.split(', ').filter(d => d.startsWith('tag: ')).map(d => d.slice('tag: '.length))
+    for (const tag of tags) tagBack.set(tag, back)
+    all.push({ hash, date: Number(seconds) * 1000, author, subject, back, tags })
+  })
+  const newestTag = all.findIndex(c => c.tags.length > 0)
+  const count = newestTag < 0 ? listed : Math.min(Math.max(listed, newestTag + 1), MAX_COMMITS_TO_TAG)
+  return { commits: all.slice(0, count), tagBack }
+}
 
 /** Lists a repo's branches and tags, newest first, and the latest commits on HEAD's first-parent line. */
 export async function loadRefs(repo: RepoInfo): Promise<RepoRefs> {
@@ -138,13 +165,11 @@ export async function loadRefs(repo: RepoInfo): Promise<RepoRefs> {
     const [branches, log] = await Promise.all([
       getAvailableBranches(repo.repoFullPath),
       // An unborn branch has no HEAD to read: list no commits rather than fail the repo.
-      execGitWithArgs(['log', '--first-parent', `-n${RECENT_COMMITS}`, '--format=%H%x1f%ct%x1f%an%x1f%s', 'HEAD', '--'], repo.repoFullPath, opts).catch(() => ''),
+      execGitWithArgs(['log', '--first-parent', `-n${TAG_SCAN_COMMITS}`, '--decorate-refs=refs/tags', `--format=${LINE_LOG_FORMAT}`, 'HEAD', '--'], repo.repoFullPath, opts).catch(() => ''),
     ])
-    const commits = log.split('\n').filter(Boolean).map((line, back) => {
-      const [hash, seconds, author, subject] = line.split('\u001f')
-      return { hash, date: Number(seconds) * 1000, author, subject, back }
-    })
-    return plainJson({ repo: key, refs: branches.map(b => ({ name: b.name, date: b.date, tag: b.isTag })), commits })
+    const { commits, tagBack } = parseLineLog(log, RECENT_COMMITS)
+    const refs = branches.map(b => ({ name: b.name, date: b.date, tag: b.isTag, back: b.isTag ? tagBack.get(b.name) : undefined }))
+    return plainJson({ repo: key, refs, commits })
   } catch (error) {
     return { repo: key, refs: [], commits: [], error: errorText(error) }
   }

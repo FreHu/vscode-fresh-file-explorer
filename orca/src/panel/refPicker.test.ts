@@ -8,11 +8,11 @@ const product: RepoRefs = {
   refs: [
     { name: 'main', date: 300, tag: false },
     { name: 'feature/search', date: 200, tag: false },
-    { name: 'v1.0', date: 100, tag: true },
+    { name: 'v1.0', date: 100, tag: true, back: 1 },
   ],
   commits: [
-    { hash: 'aaaaaaaaaaaaaaaa', date: 300, author: 'Ann', subject: 'Search box in the panel', back: 0 },
-    { hash: 'bbbbbbbbbbbbbbbb', date: 250, author: 'Bob', subject: 'Release tooling', back: 1 },
+    { hash: 'aaaaaaaaaaaaaaaa', date: 300, author: 'Ann', subject: 'Search box in the panel', back: 0, tags: [] },
+    { hash: 'bbbbbbbbbbbbbbbb', date: 250, author: 'Bob', subject: 'Release tooling', back: 1, tags: ['v1.0'] },
   ],
 }
 const docs: RepoRefs = { repo: 'docs', refs: [{ name: 'main', date: 400, tag: false }], commits: [] }
@@ -32,8 +32,15 @@ test('typed words narrow commits by subject, hash, author or HEAD~N, and refs by
   assert.deepEqual(refChoices([product], 'bbbb').commits.map(c => c.back), [1])
 })
 
+test('a tag finds its commit, and a tag on the line says how far back it is', () => {
+  assert.deepEqual(refChoices([product], 'v1').commits.map(c => [c.back, c.tags]), [[1, ['v1.0']]])
+  assert.equal(refChoices([product], 'v1').refs[0].back, 1)
+  // With several repos HEAD~N differs per repo, so a merged ref carries none.
+  assert.equal(refChoices([product, docs], 'v1').refs[0].back, undefined)
+})
+
 test('before anything is typed, only the latest commits show; typing searches them all', () => {
-  const many: RepoRefs = { ...product, commits: Array.from({ length: 40 }, (_, back) => ({ hash: `${back}`.padStart(16, 'c'), date: 1, author: 'A', subject: `change ${back}`, back })) }
+  const many: RepoRefs = { ...product, commits: Array.from({ length: 40 }, (_, back) => ({ hash: `${back}`.padStart(16, 'c'), date: 1, author: 'A', subject: `change ${back}`, back, tags: [] })) }
   assert.equal(refChoices([many], '').commits.length, UNFILTERED_COMMITS)
   assert.deepEqual(refChoices([many], 'change 39').commits.map(c => c.back), [39])
 })

@@ -41,10 +41,13 @@ declare module 'orca' {
   /** What the Compare fields' picker offers for one repo. */
   interface RepoRefs {
     repo: string
-    /** Branches, remote branches and tags, newest commit first; `date` is epoch ms. */
-    refs: { name: string; date: number; tag: boolean }[]
-    /** The latest commits on HEAD's first-parent line; `back` is N in `HEAD~N`. */
-    commits: { hash: string; date: number; author: string; subject: string; back: number }[]
+    /**
+     * Branches, remote branches and tags, newest commit first; `date` is epoch ms. A tag on HEAD's
+     * first-parent line has `back`, N in `HEAD~N`.
+     */
+    refs: { name: string; date: number; tag: boolean; back?: number }[]
+    /** The latest commits on HEAD's first-parent line, with the tags on each; `back` is N in `HEAD~N`. */
+    commits: { hash: string; date: number; author: string; subject: string; back: number; tags: string[] }[]
     error?: string
   }
 

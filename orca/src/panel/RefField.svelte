@@ -113,6 +113,10 @@
           onclick={() => pick(c.value)}>
           <button class="back" title="Use HEAD~{c.back}: it moves along with each new commit, where the hash stays on this one"
             onclick={event => { event.stopPropagation(); pick(c.back === 0 ? 'HEAD' : `HEAD~${c.back}`) }}>{c.back === 0 ? 'HEAD' : `~${c.back}`}</button>
+          {#each c.tags as tag (tag)}
+            <button class="tag" title="Use the tag {tag}"
+              onclick={event => { event.stopPropagation(); pick(tag) }}><i class="codicon codicon-tag"></i>{tag}</button>
+          {/each}
           <span class="name">{c.subject}</span>
           {#if c.repo}<span class="meta">{c.repo}</span>{/if}
           <span class="meta hash">{c.hash.slice(0, 7)}</span>
@@ -131,6 +135,7 @@
           <i class="codicon {r.tag ? 'codicon-tag' : 'codicon-git-branch'}"></i>
           <span class="name">{r.value}</span>
           {#if r.inRepos}<span class="meta">{r.inRepos} of {refs?.length} repos</span>{/if}
+          {#if r.back !== undefined}<span class="meta" title="{r.value} is {r.back} commits back on HEAD's line">{r.back === 0 ? 'HEAD' : `HEAD~${r.back}`}</span>{/if}
           {#if display.showDate}<span class="meta">{date(r.date)}</span>{/if}
         </div>
       {/each}
@@ -216,5 +221,28 @@
   }
   .codicon {
     opacity: 0.75;
+  }
+  /* A release stands out on the line: the tag's own colour, like a badge. */
+  .tag {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 5px;
+    border: 1px solid var(--vscode-gitDecoration-addedResourceForeground);
+    border-radius: 9px;
+    font: inherit;
+    font-size: 11px;
+    line-height: 15px;
+    color: var(--vscode-gitDecoration-addedResourceForeground);
+    background: none;
+    cursor: pointer;
+  }
+  .tag:hover {
+    background: var(--vscode-toolbar-hoverBackground);
+  }
+  .tag .codicon {
+    font-size: 12px;
+    opacity: 1;
   }
 </style>

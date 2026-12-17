@@ -12,6 +12,8 @@ export interface CommitChoice {
   /** N in `HEAD~N`, offered as the moving alternative to the hash. */
   back: number
   subject: string
+  /** Tags on the commit, e.g. the release it is. */
+  tags: string[]
   author: string
   date: number
   /** The commit's repo, when the workspace has several. */
@@ -26,6 +28,8 @@ export interface RefChoice {
   date: number
   /** How many repos have it, when not all of them do. */
   inRepos?: number
+  /** N in `HEAD~N` for a tag on HEAD's line, in a workspace of one repo. */
+  back?: number
 }
 
 export type Choice = CommitChoice | RefChoice
@@ -45,8 +49,8 @@ export function refChoices(repos: readonly RepoRefs[], text: string, limit = 50)
   const commits: CommitChoice[] = []
   for (const r of repos) {
     for (const c of r.commits) {
-      if (holds(c.subject, c.hash, c.author, `HEAD~${c.back}`)) {
-        commits.push({ kind: 'commit', value: c.hash.slice(0, 12), hash: c.hash, back: c.back, subject: c.subject, author: c.author, date: c.date, ...(several ? { repo: r.repo || '(root)' } : {}) })
+      if (holds(c.subject, c.hash, c.author, `HEAD~${c.back}`, ...c.tags)) {
+        commits.push({ kind: 'commit', value: c.hash.slice(0, 12), hash: c.hash, back: c.back, subject: c.subject, author: c.author, date: c.date, tags: c.tags, ...(several ? { repo: r.repo || '(root)' } : {}) })
       }
     }
   }
@@ -59,7 +63,7 @@ export function refChoices(repos: readonly RepoRefs[], text: string, limit = 50)
         seen.count++
         seen.date = Math.max(seen.date, ref.date)
       } else if (holds(ref.name)) {
-        byName.set(ref.name, { kind: 'ref', value: ref.name, tag: ref.tag, date: ref.date, count: 1 })
+        byName.set(ref.name, { kind: 'ref', value: ref.name, tag: ref.tag, date: ref.date, count: 1, ...(!several && ref.back !== undefined ? { back: ref.back } : {}) })
       }
     }
   }
