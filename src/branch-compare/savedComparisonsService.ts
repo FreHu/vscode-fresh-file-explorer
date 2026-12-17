@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
+import { HEAD_SOURCE } from "./comparisonFiles";
 import { NormalizedRepoPath, asNormalizedRepoPath } from "../pathTypes";
 import { GroupingMode, DEFAULT_GROUPING_MODE } from "../fresh-files/groupingMode";
 import { DiffMode, DEFAULT_DIFF_MODE } from "./branchCompareConstants";
@@ -61,8 +62,7 @@ export interface SavedComparisonsChangeEvent {
   displayOnly?: boolean;
 }
 
-/** Sentinel for "use the working branch as the source." */
-export const HEAD_SOURCE = "HEAD";
+export { HEAD_SOURCE };
 
 /** Generate a stable id without pulling in a uuid dependency. */
 function makeId(): string {

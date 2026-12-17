@@ -10,21 +10,15 @@ import { WorkspaceStateManager } from "../extension/workspaceStateManager";
 import { ConfigService } from "../config/configService";
 import { SortOrder } from "../types";
 import {
-  buildChangedFiles,
   buildFolderTree,
   collectFilesIn,
   newestChangeDate,
   changeDate,
-  stampPendingMtimes,
   ChangedFile,
-  fetchCommittedDiff,
-  fetchCommitInfoInRange,
   countCommits,
-  fetchMergeConeStats,
-  fetchWorkingTreeStatus,
-  fetchWorkingTreeNumstat,
   FolderNode,
 } from "./branchCompareData";
+import { fetchComparisonFiles, resolveComparisonBase } from "./comparisonFiles";
 import {
   BranchCompareFileItem,
   BranchCompareFolderItem,
@@ -44,7 +38,7 @@ import { GroupingMode } from "../fresh-files/groupingMode";
 import { DiffMode } from "./branchCompareConstants";
 import { defaultComparisonLabel, displayRef, emptyComparisonMessage } from "./comparisonLabel";
 import { isSingleCommitComparison } from "../git/refSyntax";
-import { clampAncestorRef, describeSourceRef, getCommitTime } from "../git/gitCommitQueries";
+import { describeSourceRef, getCommitTime } from "../git/gitCommitQueries";
 import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
@@ -428,50 +422,21 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
 
     try {
       const sourceRef = cmp.source;
-      // The base everything diffs against. `full` mode diffs the target ref
-      // directly (exact target..source delta); `merge` mode diffs against the
-      // merge-base (PR-style — what source adds since diverging). Full mode
-      // needs no merge-base, saving a git call. An `X~N` past the root commit
-      // diffs against the empty tree in either mode.
-      const clamped = await clampAncestorRef(cmp.repoFullPath, cmp.target);
-      const base = cmp.diffMode === "full" || clamped.availableCommits !== undefined
-        ? clamped.ref
-        : await this.baselineService.getMergeBase(cmp.repoFullPath, cmp.target, sourceRef);
+      const { base, clamped } = await resolveComparisonBase(
+        cmp.repoFullPath, cmp.target, sourceRef, cmp.diffMode,
+        (repo, target, source) => this.baselineService.getMergeBase(repo, target, source));
       if (this.loadingTokens.get(id) !== myToken) return;
 
-      // Working-tree overlay only applies when source === HEAD. Other source
-      // refs aren't necessarily checked out — their working tree isn't ours.
-      const includeWorkingTree = sourceRef === HEAD_SOURCE;
       const wantsCommitInfo = this.needsCommitInfo(cmp.groupingMode);
-
-      const [committed, workingTree, workingTreeNumstat, commitInfo, mergeCone, baseTime, sourceKind] = await Promise.all([
-        fetchCommittedDiff(cmp.repoFullPath, base, sourceRef),
-        includeWorkingTree
-          ? fetchWorkingTreeStatus(cmp.repoFullPath)
-          : Promise.resolve([]),
-        // Cheap working-tree line counts for pending entries (HEAD diff only).
-        includeWorkingTree
-          ? fetchWorkingTreeNumstat(cmp.repoFullPath).catch(err => {
-              log(`branchCompare: working-tree numstat failed (${cmp.repoFullPath}) — ${err}`, "warn");
-              return undefined;
-            })
-          : Promise.resolve(undefined),
-        wantsCommitInfo
-          ? fetchCommitInfoInRange(cmp.repoFullPath, base, sourceRef).catch(err => {
-              log(`branchCompare: commit-info fetch failed (${cmp.repoFullPath}) — ${err}`, "warn");
-              return undefined;
-            })
-          : Promise.resolve(undefined),
-        fetchMergeConeStats(cmp.repoFullPath, base, sourceRef),
+      const [{ files: rawFiles, mergeCone }, baseTime, sourceKind] = await Promise.all([
+        fetchComparisonFiles(cmp.repoFullPath, base, sourceRef, { withCommitInfo: wantsCommitInfo }),
         // Bounds the agent screenshots row to the work this comparison covers.
         getCommitTime(cmp.repoFullPath, base),
         // A fixed source also ends that time span; a branch source filters by its name.
-        includeWorkingTree ? Promise.resolve(undefined) : describeSourceRef(cmp.repoFullPath, sourceRef),
+        sourceRef === HEAD_SOURCE ? Promise.resolve(undefined) : describeSourceRef(cmp.repoFullPath, sourceRef),
       ]);
       if (this.loadingTokens.get(id) !== myToken) return;
 
-      const rawFiles = buildChangedFiles(cmp.repoFullPath, committed, workingTree, commitInfo, workingTreeNumstat);
-      await stampPendingMtimes(rawFiles);
       void this.freshFileProvider.generatedFiles.classify(
         normalizePath(cmp.repoFullPath), rawFiles.map(f => normalizePath(`${cmp.repoFullPath}/${f.pathInRepo}`)));
       const files = this.filterHiddenFiles(cmp.repoFullPath, rawFiles);
