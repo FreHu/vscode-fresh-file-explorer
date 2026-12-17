@@ -1,5 +1,6 @@
 import type { CommitData, GitLogLToWebview, GitLogLFromWebview } from "./messages";
-import { renderAddedRemovedBars, renderYAxisFromRange, renderDateXAxis, renderCommitTooltipHeader, formatTooltipDate, type ChartPadding } from "./svgChartPrimitives";
+import { renderAddedRemovedBars, renderYAxisFromRange, renderDateXAxis, renderCommitTooltipHeader, type ChartPadding } from "./svgChartPrimitives";
+import { authorName, formatCommitDateTime, hasSeveralAuthors } from "./commitDisplay";
 import { PanController } from "./panController";
 import { html, raw } from "../utils/templateHelpers";
 import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
@@ -27,7 +28,6 @@ const collapseAllBtn   = document.getElementById("collapseAllBtn") as HTMLButton
 const selectionInfoEl  = document.getElementById("selectionInfo")!;
 const titleEl          = document.getElementById("title")!;
 const subtitleEl       = document.getElementById("subtitle")!;
-const gitCommandEl     = document.getElementById("gitCommand")!;
 const chartContainer   = document.getElementById("chartContainer")!;
 const chartSection     = document.getElementById("chartSection")!;
 const chartTooltip     = document.getElementById("chartTooltip")!;
@@ -120,7 +120,8 @@ window.addEventListener("message", (event: MessageEvent<GitLogLToWebview>) => {
       document.body.classList.toggle("no-diff", msg.canDiff === false);
       subtitleEl.textContent = plural(commits.length, "commit") +
         (msg.canDiff === false ? "" : " — click a commit to select A / B for comparison");
-      if (msg.gitCommand) { gitCommandEl.textContent = msg.gitCommand; }
+      // The command is for debugging: on hover, not a line of its own.
+      subtitleEl.title = msg.gitCommand ?? "";
       renderTimeline();
       renderChart();
       window.focus();
@@ -142,17 +143,16 @@ function renderTimeline(): void {
   timelineEl.innerHTML = "";
   rowEls = [];
   highlightedRows = new Set();
+  // A solo history names the same person on every row; show authors only when they differ.
+  const showAuthors = hasSeveralAuthors(commits.map(c => c.author));
   commits.forEach((commit, idx) => {
     const row = document.createElement("div");
     row.className = "commit-row";
     row.dataset.hash = commit.hash;
     row.dataset.idx = String(idx);
 
-    const date = new Date(commit.date);
-    const dateStr =
-      date.getFullYear() + "-" +
-      String(date.getMonth() + 1).padStart(2, "0") + "-" +
-      String(date.getDate()).padStart(2, "0");
+    const dateStr = formatCommitDateTime(commit.date);
+    const metaText = showAuthors ? `${authorName(commit.author)} · ${dateStr}` : dateStr;
 
     const header = document.createElement("div");
     header.className = "commit-header";
@@ -171,7 +171,7 @@ function renderTimeline(): void {
       <span class="hash" data-action="openCommit" title="Open commit in multi-diff editor">${commit.shortHash}</span>
       <span class="message">${raw(subjectHtml(commit.message))}</span>
       ${raw(renameHtml)}
-      <span class="meta">${commit.author} · ${dateStr}</span>`;
+      <span class="meta" title="${commit.author}">${metaText}</span>`;
 
     const hunkEl = document.createElement("div");
     hunkEl.className = "hunk";
@@ -552,7 +552,7 @@ function onChartMouseMove(e: Event): void {
   showCrosshair("chartCrosshair", x);
 
   chartTooltip.innerHTML =
-    renderCommitTooltipHeader(c.shortHash, c.message || "(no message)", c.author, formatTooltipDate(c.date)) +
+    renderCommitTooltipHeader(c.shortHash, c.message || "(no message)", authorName(c.author), formatCommitDateTime(c.date)) +
     html`<div class="stat"><span class="added">+${c.added}</span> <span class="deleted">-${c.removed}</span></div>`;
   positionTooltip(chartTooltip, chartContainer, me.clientX, me.clientY);
 }
