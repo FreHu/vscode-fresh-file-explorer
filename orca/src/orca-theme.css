@@ -11,15 +11,14 @@
   --vscode-widget-border: var(--orca-border, GrayText);
   --vscode-editorWidget-border: var(--orca-border, GrayText);
   --vscode-focusBorder: var(--orca-ring, Highlight);
-  --vscode-textLink-foreground: var(--orca-primary, LinkText);
-  --vscode-textLink-activeForeground: var(--orca-primary, LinkText);
   --vscode-textPreformat-foreground: var(--orca-foreground, CanvasText);
   --vscode-textPreformat-background: var(--orca-muted, Canvas);
   --vscode-textBlockQuote-background: var(--orca-muted, Canvas);
   --vscode-textBlockQuote-border: var(--orca-border, GrayText);
   --vscode-list-hoverBackground: var(--orca-accent, Canvas);
-  --vscode-list-activeSelectionBackground: var(--orca-primary, Highlight);
-  --vscode-list-activeSelectionForeground: var(--orca-primary-foreground, HighlightText);
+  /* A tint, as in VS Code: --orca-primary is the primary button colour, near-white in dark themes. */
+  --vscode-list-activeSelectionBackground: var(--ffe-selection, rgba(128, 128, 128, 0.15));
+  --vscode-list-activeSelectionForeground: var(--orca-foreground, CanvasText);
   --vscode-toolbar-hoverBackground: var(--orca-accent, Canvas);
   --vscode-button-background: var(--orca-primary, ButtonFace);
   --vscode-button-foreground: var(--orca-primary-foreground, ButtonText);
@@ -47,8 +46,8 @@
   background: var(--orca-background, Canvas);
 }
 
-/* Orca sets light or dark on <html>; native controls (checkboxes, selects) follow it. Git colours
-   are VS Code's default theme's. */
+/* Orca sets light or dark on <html>; native controls (checkboxes, selects) follow it. Git
+   and link colours are VS Code's default theme's. */
 html.dark {
   color-scheme: dark;
   --vscode-gitDecoration-modifiedResourceForeground: #e2c08d;
@@ -57,6 +56,8 @@ html.dark {
   --vscode-gitDecoration-renamedResourceForeground: #73c991;
   --vscode-gitDecoration-deletedResourceForeground: #c74e39;
   --ffe-selection: rgba(255, 255, 255, 0.08);
+  --vscode-textLink-foreground: #3794ff;
+  --vscode-textLink-activeForeground: #3794ff;
 }
 html.light {
   color-scheme: light;
@@ -66,6 +67,8 @@ html.light {
   --vscode-gitDecoration-renamedResourceForeground: #007100;
   --vscode-gitDecoration-deletedResourceForeground: #ad0707;
   --ffe-selection: rgba(0, 0, 0, 0.07);
+  --vscode-textLink-foreground: #006ab1;
+  --vscode-textLink-activeForeground: #006ab1;
 }
 
 /* VS Code styles a webview's scrollbars itself; Orca's frame leaves them to Chromium. Same rules as VS Code. */
