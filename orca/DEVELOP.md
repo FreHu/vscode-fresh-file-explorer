@@ -46,7 +46,10 @@ Orca's directory installs the plugin from this repository: `orca-catalog.json` a
 node orca/listing/listing.mjs   # after UI changes: remakes assets/cover.png and screenshot-*.png
 npm run release:orca -- 0.2.0   # needs orca/, src/, scripts/ and package*.json committed, and the orca CLI on PATH
 git push
+git tag vX.Y.Z && git push origin vX.Y.Z   # Orca's directory lists only the newest v* tag; the pre-push hook checks orca/plugin first
 ```
+
+Orca's community directory reads this repository's newest `vX.Y.Z` tag, the same tags the VS Code extension releases from, and keeps each plugin version it lists for good: a version's first listed commit can't be replaced. So tag only a commit whose `orca/plugin/` is its own build. It refuses TTF and OTF fonts, archives, executables and native modules; `release:orca` checks for them.
 
 The release sets the version in `plugin-source.json`, builds, copies `build/` to `orca/plugin/` and commits it ("Orca plugin 0.2.0"). It then lists that commit in `orca-catalog.json` and commits that ("Orca catalog lists 0.2.0"). Never edit `orca/plugin/` or the catalog by hand: `node orca/release.mjs check` fails when `orca/plugin/` isn't what the commit builds.
 
