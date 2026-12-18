@@ -325,39 +325,8 @@ export async function handlesearchInFoundFiles(): Promise<void> {
 
   log(`Second-order search: Found ${plural(filePaths.length, "file")} in search results`);
 
-  // Paths from the search editor are already workspace-relative,
-  // so we can use them directly as include patterns.
-  const { batches, oversizedFiles } = batchFilesForSearch(filePaths);
-
-  if (batches.length === 0) {
-    showError("Unable to create search patterns for the given files");
-    return;
-  }
-
-  if (batches.length === 1) {
-    const pattern = optimizeIncludePatterns(batches[0]);
-    log(`Second-order search: ${plural(filePaths.length, "file")}, pattern length: ${pattern.length}`);
-    await openSearchView(pattern);
-  } else {
-    log(`Second-order search: Batching ${plural(filePaths.length, "file")} into ${batches.length} search editors`);
-    for (let i = 0; i < batches.length; i++) {
-      const pattern = optimizeIncludePatterns(batches[i]);
-      await vscode.commands.executeCommand("search.action.openNewEditor", {
-        query: "",
-        filesToInclude: pattern,
-        triggerSearch: false,
-        showIncludesExcludes: true,
-      });
-      log(`Second-order search batch ${i + 1}/${batches.length}: ${plural(batches[i].length, "file")}, pattern length: ${pattern.length}`);
-    }
-
-    const totalFiles = batches.reduce((sum, batch) => sum + batch.length, 0);
-    let message = `Opened ${batches.length} search tabs to search ${totalFiles} files`;
-    if (oversizedFiles.length > 0) {
-      message += ` (${plural(oversizedFiles.length, "file")} with very long paths may not be included)`;
-    }
-    showInfo(message);
-  }
+  // Paths from the search editor are already workspace-relative.
+  await openSearchForRelativePaths(filePaths, "Second-order search");
 }
 
 /**
@@ -378,8 +347,15 @@ export async function openSearchWithFiles(
     return;
   }
 
-  const relativePatterns = toRelativePaths(filePaths, workspaceFolders);
-  const { batches, oversizedFiles } = batchFilesForSearch(relativePatterns);
+  await openSearchForRelativePaths(toRelativePaths(filePaths, workspaceFolders), "Search");
+}
+
+/**
+ * Opens a search scoped to workspace-relative paths: the search view when one
+ * include pattern fits, otherwise one search editor per batch.
+ */
+async function openSearchForRelativePaths(relativePaths: string[], logLabel: string): Promise<void> {
+  const { batches, oversizedFiles } = batchFilesForSearch(relativePaths);
 
   if (batches.length === 0) {
     showError("Unable to create search patterns for the given files");
@@ -389,9 +365,9 @@ export async function openSearchWithFiles(
   if (batches.length === 1) {
     // Single batch - respect user's preference for search view vs editor
     const pattern = optimizeIncludePatterns(batches[0]);
-    log(`Search: ${plural(relativePatterns.length, "file")}, pattern length: ${pattern.length}`);
+    log(`${logLabel}: ${plural(relativePaths.length, "file")}, pattern length: ${pattern.length}`);
     await openSearchView(pattern);
-    
+
     // Warn about oversized files if any
     if (oversizedFiles.length > 0) {
       const fileList = oversizedFiles.slice(0, 3).join("\n");
@@ -402,7 +378,7 @@ export async function openSearchWithFiles(
     }
   } else {
     // Multiple batches required - always use search editors (multiple search views not possible)
-    log(`Search: Batching ${plural(relativePatterns.length, "file")} into ${batches.length} search editors`);
+    log(`${logLabel}: Batching ${plural(relativePaths.length, "file")} into ${batches.length} search editors`);
     
     for (let i = 0; i < batches.length; i++) {
       const pattern = optimizeIncludePatterns(batches[i]);
@@ -416,7 +392,7 @@ export async function openSearchWithFiles(
         showIncludesExcludes: true,
       });
       
-      log(`Search batch ${batchNumber}/${batches.length}: ${plural(batches[i].length, "file")}, pattern length: ${pattern.length}`);
+      log(`${logLabel} batch ${batchNumber}/${batches.length}: ${plural(batches[i].length, "file")}, pattern length: ${pattern.length}`);
     }
     
     // Inform the user about the batching and any problematic files
