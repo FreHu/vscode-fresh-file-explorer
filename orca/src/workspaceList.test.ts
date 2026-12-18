@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { workspaceChoices, workspaceTitle, type OrcaWorkspaceRow } from './workspaceList'
+import { isSameBranch, workspaceChoices, workspaceTitle, type OrcaWorkspaceRow } from './workspaceList'
 
 const row = (over: Partial<OrcaWorkspaceRow>): OrcaWorkspaceRow =>
   ({ id: 'x', kind: 'folder', name: 'x', path: 'D:/x', branch: null, hostId: 'local', ...over })
@@ -8,6 +8,13 @@ const row = (over: Partial<OrcaWorkspaceRow>): OrcaWorkspaceRow =>
 test('a worktree is named by its folder, a folder workspace by its own name', () => {
   assert.equal(workspaceTitle(row({ kind: 'worktree', name: 'feature/login', path: 'D:\\work\\app-login\\' })), 'app-login')
   assert.equal(workspaceTitle(row({ kind: 'folder', name: 'personal', path: 'D:/personal' })), 'personal')
+})
+
+test('a base branch is the checked-out one whether named locally or on the remote', () => {
+  assert.ok(isSameBranch('origin/main', 'main'))
+  assert.ok(isSameBranch('main', 'main'))
+  assert.ok(!isSameBranch('origin/main', 'FreHu/wt2'))
+  assert.ok(!isSameBranch('main', 'feature/main'))
 })
 
 test("hidden projects' workspaces are left out; another machine's are marked; the focused one is current", () => {

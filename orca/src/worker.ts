@@ -6,8 +6,8 @@ import * as path from 'node:path'
 import './protocol'
 
 import { log, setLogSink } from '../../src/utils/log'
-import { getCurrentBranch } from '../../src/git/gitCommitQueries'
-import { workspaceChoices, workspaceTitle } from './workspaceList'
+import { getCurrentBranch, getDefaultBranch } from '../../src/git/gitCommitQueries'
+import { isSameBranch, workspaceChoices, workspaceTitle } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
@@ -52,13 +52,22 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
   return workspace
 }
 
-/**
- * Reads the branch the workspace has checked out: its root repo's, or its only repo's. A folder
- * of several checkouts has no one branch, and a detached HEAD none at all.
- */
+/** Finds the repo that speaks for the workspace: its root repo, or its only one. A folder of several checkouts has none. */
+function mainRepo(ws: Workspace): RepoInfo | undefined {
+  return ws.repos.find(r => repoKey(r) === '') ?? (ws.repos.length === 1 ? ws.repos[0] : undefined)
+}
+
+/** Reads the branch the workspace has checked out; a detached HEAD has none. */
 async function workspaceBranch(ws: Workspace): Promise<string | undefined> {
-  const repo = ws.repos.find(r => repoKey(r) === '') ?? (ws.repos.length === 1 ? ws.repos[0] : undefined)
+  const repo = mainRepo(ws)
   return repo ? getCurrentBranch(repo.repoFullPath) : undefined
+}
+
+/** Names the branch the workspace's branch most likely forked from, when it's on another one. */
+async function workspaceBase(ws: Workspace, branch: string | undefined): Promise<string | undefined> {
+  const repo = mainRepo(ws)
+  const base = branch && repo ? await getDefaultBranch(repo.repoFullPath) : undefined
+  return base && !isSameBranch(base, branch!) ? base : undefined
 }
 
 /** Holds how long a commit File History asked to show waits for a panel to take it. */
@@ -111,7 +120,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     if ('error' in ws) {
       return ws
     }
-    return plainJson({ name: ws.name, branch: await workspaceBranch(ws), root: ws.root, repos: ws.repos.map(repoKey) })
+    const branch = await workspaceBranch(ws)
+    return plainJson({ name: ws.name, branch, base: await workspaceBase(ws, branch), root: ws.root, repos: ws.repos.map(repoKey) })
   })
 
   orca.panels.handle('workspace.list', async () => {

@@ -12,6 +12,11 @@ export interface OrcaWorkspaceRow {
   hostId: string | null
 }
 
+/** Says whether a base branch (`origin/main` or `main`) is the checked-out branch itself. */
+export function isSameBranch(base: string, branch: string): boolean {
+  return base === branch || base.slice(base.indexOf('/') + 1) === branch
+}
+
 /** Names a workspace as the panel's header does: a worktree by its folder, since its own name is its branch. */
 export function workspaceTitle(row: Pick<OrcaWorkspaceRow, 'kind' | 'name' | 'path'>): string {
   return row.kind === 'worktree' ? row.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || row.name : row.name

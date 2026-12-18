@@ -37,6 +37,17 @@ test('the saved list is read back; nothing saved, or junk, gives the earlier sin
   assert.deepEqual(readComparisons(JSON.stringify([{ id: 'x' }]), { source: '', target: 'HEAD~3' }), [{ id: 'main', source: '', target: 'HEAD~3' }])
 })
 
+test('a new workspace on a branch starts with what the branch adds, then the rolling comparison', () => {
+  assert.deepEqual(readComparisons(null, { source: '', target: '' }, 'origin/main'), [
+    { id: 'branch', source: '', target: 'origin/main' },
+    { id: 'main', source: '', target: 'HEAD~10' },
+  ])
+  // The same comparison twice would be one row twice.
+  assert.deepEqual(readComparisons(null, { source: '', target: 'main' }, 'main'), [{ id: 'main', source: '', target: 'main' }])
+  // A saved list wins: the base only shapes a workspace's first visit.
+  assert.deepEqual(readComparisons(JSON.stringify([rolling]), { source: '', target: '' }, 'origin/main'), [rolling])
+})
+
 test('a blank row someone added and never filled in is not restored', () => {
   assert.deepEqual(readComparisons(JSON.stringify([rolling, { id: 'new', source: '', target: '' }]), { source: '', target: '' }), [rolling])
 })

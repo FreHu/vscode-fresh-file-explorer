@@ -79,8 +79,12 @@ declare module 'orca' {
     'file.act': { input: FileAct; output: { ok: boolean; reason?: string; absolute?: string; relative?: string; url?: string } }
     /** The focused workspace and the git repos found in it. */
     'workspace.current': {
-      /** `branch` is the root repo's (or the only repo's) checked-out branch; unset when detached or there's no one repo. */
-      output: { name: string; branch?: string; root: string; repos: string[] } | { error: string }
+      /**
+       * `branch` is the root repo's (or the only repo's) checked-out branch; unset when detached or
+       * there's no one repo. `base` is the branch it most likely forked from (`origin/main`, `main`),
+       * set only when it's on another branch.
+       */
+      output: { name: string; branch?: string; base?: string; root: string; repos: string[] } | { error: string }
     }
     /** Lists Orca's workspaces for the header's picker. */
     'workspace.list': { output: { workspaces: WorkspaceChoice[] } }

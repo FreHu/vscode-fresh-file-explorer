@@ -60,10 +60,11 @@ export function comparisonsKey(root: string): string {
 }
 
 /**
- * Reads the saved list, falling back to the one comparison an earlier version saved as two
- * fields; anything unreadable gives that one comparison too.
+ * Reads the saved list. A workspace with none (or one unreadable) starts from the comparison an
+ * earlier version saved as two fields, after "what this branch adds" (`HEAD ⇄ base`) when the
+ * workspace is on a branch forked from `base`.
  */
-export function readComparisons(saved: string | null, legacy: { source: string; target: string }): Comparison[] {
+export function readComparisons(saved: string | null, legacy: { source: string; target: string }, base?: string): Comparison[] {
   try {
     const list: unknown = saved ? JSON.parse(saved) : null
     if (Array.isArray(list)) {
@@ -76,7 +77,9 @@ export function readComparisons(saved: string | null, legacy: { source: string; 
   } catch {
     // Falls through to the legacy pair.
   }
-  return [{ id: 'main', source: legacy.source, target: legacy.target || 'HEAD~10' }]
+  const rolling: Comparison = { id: 'main', source: legacy.source, target: legacy.target || 'HEAD~10' }
+  const branch: Comparison | undefined = base ? { id: 'branch', source: '', target: base } : undefined
+  return branch && !(rolling.source === '' && rolling.target === base) ? [branch, rolling] : [rolling]
 }
 
 /** Builds one comparison's tree, every key carrying the comparison's id; empty until it has loaded. */

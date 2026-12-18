@@ -46,9 +46,12 @@
   /** Lists the Compare tab's comparisons; an earlier version saved one as `source` and `target`. */
   /** Names the focused workspace's folder: each keeps its own comparisons, saved under it. */
   let workspaceRoot = $state<string | null>(null)
-  /** Reads a workspace's saved comparisons; one never used starts from 0.3.1's single saved pair. */
-  const comparisonsOf = (root: string | null) =>
-    readComparisons(root ? localStorage.getItem(comparisonsKey(root)) : null, { source: saved('source', ''), target: saved('target', 'HEAD~10') })
+  /**
+   * Reads a workspace's saved comparisons. One never used starts from 0.3.1's single saved pair,
+   * after "what this branch adds" when it's on a branch forked from `base`.
+   */
+  const comparisonsOf = (root: string | null, base?: string) =>
+    readComparisons(root ? localStorage.getItem(comparisonsKey(root)) : null, { source: saved('source', ''), target: saved('target', 'HEAD~10') }, base)
   let comparisons = $state<Comparison[]>(comparisonsOf(null))
   $effect(() => {
     if (workspaceRoot) localStorage.setItem(comparisonsKey(workspaceRoot), JSON.stringify(comparisons))
@@ -194,7 +197,7 @@
     workspaceBranch = answer.branch
     if (answer.root !== workspaceRoot) {
       // Another workspace: its own comparisons, read fresh; the old ones' files and loaders go.
-      comparisons = comparisonsOf(answer.root)
+      comparisons = comparisonsOf(answer.root, answer.base)
       workspaceRoot = answer.root
       compareLoads = {}
       comparisonLoaders.clear()
