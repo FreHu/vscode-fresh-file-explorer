@@ -2,6 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import { manifestDir } from "../manifest";
+import { listRepoFiles } from "../helpers/repoFiles";
 
 // Drift check for the agent-facing docs: CLAUDE.md is a nav aid, so a wrong
 // path — or a symbol attributed to the wrong file — is worse than no claim at
@@ -18,24 +19,16 @@ const root = manifestDir();
 /** Every .ts/.mjs file under the source dirs, indexed by basename. */
 function sourceIndex(): Map<string, string[]> {
   const index = new Map<string, string[]>();
-  const walk = (dir: string): void => {
-    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-      const rel = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) {
-        walk(rel);
-      } else if (/\.(ts|mjs)$/.test(entry.name)) {
-        const existing = index.get(entry.name);
-        if (existing) {
-          existing.push(rel);
-        } else {
-          index.set(entry.name, [rel]);
-        }
-      }
-    }
-  };
   for (const dir of ["src", "scripts"]) {
-    if (fs.existsSync(path.join(root, dir))) {
-      walk(dir);
+    if (!fs.existsSync(path.join(root, dir))) { continue; }
+    for (const rel of listRepoFiles(dir).filter(f => /\.(ts|mjs)$/.test(f))) {
+      const name = path.posix.basename(rel);
+      const existing = index.get(name);
+      if (existing) {
+        existing.push(rel);
+      } else {
+        index.set(name, [rel]);
+      }
     }
   }
   return index;

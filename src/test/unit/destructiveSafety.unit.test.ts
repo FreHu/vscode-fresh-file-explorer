@@ -2,6 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import { manifestDir } from "../manifest";
+import { listRepoFiles } from "../helpers/repoFiles";
 
 // SOURCE-LEVEL GUARDS, not behaviour tests.
 //
@@ -42,18 +43,9 @@ suite("Destructive-command safety invariants", () => {
   });
 
   test("no other module deletes from the filesystem", () => {
-    const offenders: string[] = [];
-    const walk = (dir: string): void => {
-      for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-        const rel = `${dir}/${entry.name}`;
-        if (entry.isDirectory()) {
-          if (entry.name !== "test") { walk(rel); }
-        } else if (entry.name.endsWith(".ts") && rel !== "src/commands/basicCommands.ts") {
-          if (callsTo(read(rel), "workspace.fs.delete").length > 0) { offenders.push(rel); }
-        }
-      }
-    };
-    walk("src");
+    const offenders = listRepoFiles("src", ["test"]).filter(rel =>
+      rel.endsWith(".ts") && rel !== "src/commands/basicCommands.ts" && callsTo(read(rel), "workspace.fs.delete").length > 0,
+    );
     assert.deepStrictEqual(offenders, [], `unreviewed fs.delete call sites: ${offenders.join(", ")}`);
   });
 
