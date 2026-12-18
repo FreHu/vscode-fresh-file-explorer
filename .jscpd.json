@@ -1,0 +1,15 @@
+{
+	"path": ["src", "orca", "scripts"],
+	"format": ["typescript", "javascript", "svelte"],
+	"ignore": [
+		"**/node_modules/**",
+		"orca/build/**",
+		"orca/build-tests/**",
+		"orca/plugin/**",
+		"src/test/fixtures/**",
+		"scripts/demo/annotated-screenshots/**"
+	],
+	"baseline": ".jscpd-baseline.json",
+	"failOnNewClones": 0,
+	"reporters": ["console"]
+}

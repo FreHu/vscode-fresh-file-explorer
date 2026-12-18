@@ -1,8 +1,7 @@
 // Size ratchet for the heavyweight, zero-direct-test coordinator files.
 //
-// These three files concentrate the project's bus-factor risk (see the
-// maintainability review): large mutable coordinators with no direct unit
-// coverage. The ratchet doesn't try to shrink them — it just freezes the
+// These files concentrate the project's bus-factor risk: large mutable
+// coordinators with no direct unit coverage. The ratchet doesn't try to shrink them — it just freezes the
 // ceiling so they can't grow further, forcing the established
 // pull-out-a-testable-pure-function extraction pattern to continue.
 //
