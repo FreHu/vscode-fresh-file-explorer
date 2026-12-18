@@ -15,12 +15,14 @@ const gitPathEncoder = new TextEncoder();
  * @returns The command output as a string
  */
 export function execGitWithArgs(args: string[], cwd: string, options: { timeout?: number; stdin?: string } = {}): Promise<string> {
+  // Streams the decoding, so a UTF-8 character split between two chunks arrives whole.
+  const decoder = new TextDecoder("utf-8");
   let stdout = "";
   return spawnGitSettled(args, cwd, options.timeout, {
     onStdout: data => {
-      stdout += data.toString();
+      stdout += decoder.decode(data, { stream: true });
     },
-    onSuccess: () => stdout,
+    onSuccess: () => stdout + decoder.decode(),
     stdin: options.stdin,
   });
 }

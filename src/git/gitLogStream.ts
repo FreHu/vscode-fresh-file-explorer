@@ -106,18 +106,22 @@ export function createNameStatusLineProcessor(
  * Spawn `git` with the given args and call `onLine` for every complete line of
  * stdout output. Handles the line-buffer split, stderr collection, error and
  * close events uniformly so individual streaming functions only need to supply
- * the per-line processing logic.
+ * the per-line processing logic. Decodes UTF-8 across chunk boundaries, so a
+ * character split between two chunks arrives whole. `onFinish` runs after the
+ * last line, also when git fails.
  */
 export function spawnGitLines(
   args: string[],
   cwd: string,
   timeout: number | undefined,
   onLine: (line: string) => void,
+  onFinish?: () => void,
 ): Promise<void> {
+  const decoder = new TextDecoder("utf-8");
   let buffer = "";
   return spawnGitSettled(args, cwd, timeout, {
     onStdout: data => {
-      buffer += data.toString();
+      buffer += decoder.decode(data, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() || "";
       for (const line of lines) {
@@ -125,9 +129,11 @@ export function spawnGitLines(
       }
     },
     onFinish: () => {
+      buffer += decoder.decode();
       if (buffer.trim()) {
         onLine(buffer);
       }
+      onFinish?.();
     },
     onSuccess: () => undefined,
   });

@@ -3,6 +3,8 @@ import * as fs from "fs";
 import * as path from "path";
 import { GitError, GIT_TIMEOUT_SETTING, spawnGitSettled } from "../../git/gitSpawn";
 import { parseGitLogL } from "../../git/gitLogLParser";
+import { spawnGitLines } from "../../git/gitLogStream";
+import { execGitWithArgs } from "../../git/gitOperations";
 import { createTempRepo, TempGitRepo } from "../helpers/tempGitRepo";
 
 // Spawns real `git` against a throwaway repo. These are the regression guards
@@ -175,5 +177,32 @@ suite("spawnGitSettled ignores git config that would break parsing", () => {
   test("git diff keeps the a/ and b/ prefixes", async () => {
     const out = await run("diff", "HEAD~1", "HEAD");
     assert.match(out, /^diff --git a\/a\.txt b\/a\.txt$/m);
+  });
+});
+
+suite("git output keeps UTF-8 characters split between stdout chunks", () => {
+  // Two-byte characters after one ASCII byte: pipe chunks end at even sizes, so
+  // each chunk edge cuts a character in half.
+  const line = "x" + "č".repeat(300_000);
+  let utf8Repo: TempGitRepo;
+
+  suiteSetup(() => {
+    utf8Repo = createTempRepo("ffe-utf8-");
+    fs.writeFileSync(path.join(utf8Repo.dir, "big.txt"), `${line}\nlast\n`);
+    utf8Repo.git("add", "big.txt");
+    utf8Repo.git("commit", "-qm", "big");
+  });
+
+  suiteTeardown(() => utf8Repo.dispose());
+
+  test("execGitWithArgs", async () => {
+    const out = await execGitWithArgs(["show", "HEAD:big.txt"], utf8Repo.dir);
+    assert.strictEqual(out, `${line}\nlast\n`);
+  });
+
+  test("spawnGitLines", async () => {
+    const lines: string[] = [];
+    await spawnGitLines(["show", "HEAD:big.txt"], utf8Repo.dir, undefined, l => lines.push(l));
+    assert.deepStrictEqual(lines, [line, "last"]);
   });
 });

@@ -3,7 +3,7 @@ import * as path from "path";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
 import { CommitHash, asCommitHash } from "../types";
 import { decodeGitPath, execGitWithArgs } from "../git/gitOperations";
-import { spawnGitSettled } from "../git/gitSpawn";
+import { spawnGitLines } from "../git/gitLogStream";
 import { createLineMatcher } from "./lineMatcher";
 import { parseCommitDate } from "../git/gitDateUtils";
 import { escapeRegex } from "../utils/formatUtils";
@@ -323,28 +323,8 @@ function streamGitDiffOutput(
     }
   }
 
-  let buffer = "";
   const processLine = createDiffLineProcessor(cwd, extractCommitInfo, addMatch, onCommitFound);
-
-  return spawnGitSettled(args, cwd, timeout, {
-    onStdout: data => {
-      buffer += data.toString();
-      const lines = buffer.split("\n");
-      // Keep the last incomplete line in buffer
-      buffer = lines.pop() || "";
-      for (const line of lines) {
-        processLine(line);
-      }
-    },
-    onFinish: () => {
-      flushBatch();
-      if (buffer.trim()) {
-        processLine(buffer);
-        flushBatch(); // Flush again in case processLine added matches
-      }
-    },
-    onSuccess: () => matches,
-  });
+  return spawnGitLines(args, cwd, timeout, processLine, flushBatch).then(() => matches);
 }
 
 /**

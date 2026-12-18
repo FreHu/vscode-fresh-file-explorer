@@ -86,7 +86,7 @@ The tree honors VS Code's `files.exclude` (`freshFileExplorer.respectFilesExclud
 
 ## Git Command Execution
 
-Always use **`execGitWithArgs(args[], cwd)`** — uses `spawn()` with an argument array, no injection risk. For large outputs, stream instead of buffering: `streamGitLogNameStatus` in `src/git/gitLogStream.ts`, or the diff-search parser's own `streamGitDiffOutput` (local to `diffSearchParser.ts`).
+Always use **`execGitWithArgs(args[], cwd)`** — uses `spawn()` with an argument array, no injection risk. For large outputs, stream instead of buffering: `spawnGitLines` in `src/git/gitLogStream.ts` calls you once per line, and `streamGitLogNameStatus` and diff search's `streamGitDiffOutput` build on it. Decode stdout with a streaming `TextDecoder`, never `chunk.toString()`: a chunk can end in the middle of a UTF-8 character.
 
 All of those sit on one primitive, **`spawnGitSettled`** in `src/git/gitSpawn.ts` — the only place that starts a git process. A `no-restricted-syntax` rule flags any call taking the literal `"git"` as its first argument (spawn, execFile, a promisified alias) outside it. Failures reject with **`GitError`** (stderr, exit code, timeout naming `freshFileExplorer.gitTimeout`); in new code read it as `error instanceof Error ? error.message : String(error)`, never `catch (e: any)` with `e.message`.
 
