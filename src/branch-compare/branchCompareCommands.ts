@@ -11,7 +11,7 @@ import {
 } from "./branchCompareTreeItems";
 import { ChangedFile, collectFilesIn } from "./branchCompareData";
 import { BranchCompareGroupItem } from "./branchCompareGroupingBuilder";
-import { HEAD_SOURCE, SavedComparisonsService } from "./savedComparisonsService";
+import { HEAD_SOURCE, SavedComparison, SavedComparisonsService } from "./savedComparisonsService";
 import { DiffMode } from "./branchCompareConstants";
 import { comparisonDiffRefs, groupDiffRefs } from "./groupDiffRefs";
 import { openCommitByHash, openPendingChangesMultiDiff } from "../commands/openCommitCommand";
@@ -263,6 +263,17 @@ export async function handleBranchCompareRevealInFreshFiles(
   }
 }
 
+/** Returns the saved comparison id of a section row; undefined for any other argument. */
+function sectionComparisonId(arg: unknown): string | undefined {
+  return arg instanceof RepoSectionItem ? arg.comparisonId : undefined;
+}
+
+/** Looks up the saved comparison a section row shows; undefined when there is none. */
+function sectionComparison(arg: unknown, savedComparisons: SavedComparisonsService): SavedComparison | undefined {
+  const id = sectionComparisonId(arg);
+  return id ? savedComparisons.getById(id) : undefined;
+}
+
 /**
  * Toggle the `active` flag on the comparison the section represents. Hides
  * the section from the tree (active=false) without deleting the underlying
@@ -270,11 +281,9 @@ export async function handleBranchCompareRevealInFreshFiles(
  */
 export async function handleBranchCompareToggleActive(
   arg: RepoSectionItem | undefined,
-  savedComparisons: import("./savedComparisonsService").SavedComparisonsService,
+  savedComparisons: SavedComparisonsService,
 ): Promise<void> {
-  if (!(arg instanceof RepoSectionItem)) { return; }
-  if (!arg.comparisonId) { return; }
-  const cmp = savedComparisons.getById(arg.comparisonId);
+  const cmp = sectionComparison(arg, savedComparisons);
   if (!cmp) { return; }
   savedComparisons.update(cmp.id, { active: !cmp.active });
 }
@@ -288,9 +297,8 @@ export async function handleBranchCompareDismissAutoFollow(
   arg: RepoSectionItem | undefined,
   savedComparisons: SavedComparisonsService,
 ): Promise<void> {
-  if (!(arg instanceof RepoSectionItem)) { return; }
-  if (!arg.comparisonId) { return; }
-  savedComparisons.delete(arg.comparisonId);
+  const id = sectionComparisonId(arg);
+  if (id) { savedComparisons.delete(id); }
 }
 
 /**
@@ -302,9 +310,7 @@ export async function handleBranchCompareSwapSides(
   arg: RepoSectionItem | undefined,
   savedComparisons: SavedComparisonsService,
 ): Promise<void> {
-  if (!(arg instanceof RepoSectionItem)) { return; }
-  if (!arg.comparisonId) { return; }
-  const cmp = savedComparisons.getById(arg.comparisonId);
+  const cmp = sectionComparison(arg, savedComparisons);
   if (!cmp) { return; }
   savedComparisons.update(cmp.id, { source: cmp.target, target: cmp.source });
 }
@@ -314,9 +320,7 @@ export async function handleBranchCompareToggleHideReviewed(
   arg: RepoSectionItem | undefined,
   savedComparisons: SavedComparisonsService,
 ): Promise<void> {
-  if (!(arg instanceof RepoSectionItem)) { return; }
-  if (!arg.comparisonId) { return; }
-  const cmp = savedComparisons.getById(arg.comparisonId);
+  const cmp = sectionComparison(arg, savedComparisons);
   if (!cmp) { return; }
   savedComparisons.update(cmp.id, { hideReviewed: !cmp.hideReviewed });
 }
@@ -335,8 +339,8 @@ export function handleBranchCompareSetGroupingMode(
   mode: GroupingMode,
   savedComparisons: SavedComparisonsService,
 ): void {
-  if (!(arg instanceof RepoSectionItem) || !arg.comparisonId) { return; }
-  savedComparisons.update(arg.comparisonId, { groupingMode: mode });
+  const id = sectionComparisonId(arg);
+  if (id) { savedComparisons.update(id, { groupingMode: mode }); }
 }
 
 /** Re-fetch the diff for a single section (cheaper than full-tree refresh). */
@@ -344,17 +348,16 @@ export async function handleBranchCompareRefreshRepo(
   arg: RepoSectionItem | undefined,
   provider: BranchCompareProvider,
 ): Promise<void> {
-  if (!(arg instanceof RepoSectionItem)) { return; }
-  if (!arg.comparisonId) { return; }
-  await provider.refreshComparison(arg.comparisonId, true);
+  const id = sectionComparisonId(arg);
+  if (id) { await provider.refreshComparison(id, true); }
 }
 
 export function handleBranchCompareCollapseSection(
   arg: RepoSectionItem | undefined,
   provider: BranchCompareProvider,
 ): void {
-  if (!(arg instanceof RepoSectionItem) || !arg.comparisonId) { return; }
-  provider.collapseSection(arg.comparisonId);
+  const id = sectionComparisonId(arg);
+  if (id) { provider.collapseSection(id); }
 }
 
 /**
