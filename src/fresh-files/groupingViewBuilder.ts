@@ -4,7 +4,7 @@ import { AbsolutePath } from "../pathTypes";
 import { DescriptionFormat, FileMetadata, SortOrder } from "../types";
 import { ConfigService } from "../config/configService";
 import { FreshFileItem, FreshFilesTreeItem } from "../fresh-files/freshFileTreeItems";
-import { formatFileDescription, formatFileTooltip, formatDirectoryTooltip, formatRelativeDate, formatGroupDescription, formatTooltipLineChanges, formatCommitGroupHeader } from "../utils/formatUtils";
+import { formatDirectoryTooltip, formatRelativeDate, formatGroupDescription, formatTooltipLineChanges, formatCommitGroupHeader } from "../utils/formatUtils";
 import { deferCommitTooltip } from "../utils/lazyCommitTooltip";
 import { TreeItemContextValues } from "../fresh-files/treeItemConstants";
 import { getMoonPhase, MOON_PHASE_ORDER, type MoonPhase } from "../fresh-files/moonPhase";
@@ -183,18 +183,7 @@ export class GroupingViewBuilder {
 
     const items: FreshFileItem[] = [];
     for (const { filePath, metadata } of filesList) {
-      const item = FreshFileItem.forFile(
-        vscode.Uri.file(filePath),
-        openChangesMode,
-        metadata.isDeleted ?? false,
-        metadata.commitHash,
-        metadata.isPending ?? false,
-        metadata.status,
-        metadata.renameSource,
-      );
-      item.description = formatFileDescription(metadata, descriptionFormat);
-      item.tooltip = formatFileTooltip(metadata, descriptionFormat);
-      items.push(item);
+      items.push(FreshFileItem.forFreshFile(vscode.Uri.file(filePath), openChangesMode, metadata, descriptionFormat));
     }
     return items;
   }

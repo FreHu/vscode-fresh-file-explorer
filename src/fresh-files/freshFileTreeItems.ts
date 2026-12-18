@@ -1,9 +1,9 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import { Commands } from "../commands/commandConstants";
-import { formatRepoDescription, formatRepoTooltip } from "../utils/formatUtils";
+import { formatFileDescription, formatFileTooltip, formatRepoDescription, formatRepoTooltip } from "../utils/formatUtils";
 import { RepoKind, repoKindIcon, repoKindLabel } from "../git/repoKind";
-import { CommitHash } from "../types";
+import { CommitHash, DescriptionFormat, FileMetadata } from "../types";
 import { TreeItemContextValues, createNoteId } from "./treeItemConstants";
 import { OutlineHeading } from "./outline/headingTree";
 import { normalizePath } from "../utils";
@@ -166,14 +166,11 @@ constructor(
   /**
    * Create a FreshFileItem representing a file with git metadata
    */
+  /** Builds a file row; `metadata` is undefined for a file with no recent change. */
   static forFile(
     uri: vscode.Uri,
     openChangesMode: boolean,
-    isDeleted: boolean = false,
-    commitHash?: CommitHash,
-    isPending: boolean = false,
-    status?: string,
-    renameSource?: string,
+    metadata: FileMetadata | undefined,
     /** Files are leaves, except a pinned outline file that lists its headings. */
     collapsibleState: vscode.TreeItemCollapsibleState = vscode.TreeItemCollapsibleState.None,
   ): FreshFileItem {
@@ -183,12 +180,25 @@ constructor(
       collapsibleState,
       openChangesMode,
       undefined,
-      isDeleted,
-      commitHash,
-      isPending,
-      status,
-      renameSource,
+      metadata?.isDeleted ?? false,
+      metadata?.commitHash,
+      metadata?.isPending ?? false,
+      metadata?.status,
+      metadata?.renameSource,
     );
+  }
+
+  /** Builds a Fresh Files row with its description and tooltip in the configured format. */
+  static forFreshFile(
+    uri: vscode.Uri,
+    openChangesMode: boolean,
+    metadata: FileMetadata,
+    format: DescriptionFormat,
+  ): FreshFileItem {
+    const item = FreshFileItem.forFile(uri, openChangesMode, metadata);
+    item.description = formatFileDescription(metadata, format);
+    item.tooltip = formatFileTooltip(metadata, format);
+    return item;
   }
 }
 

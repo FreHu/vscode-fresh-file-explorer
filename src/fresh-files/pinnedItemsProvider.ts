@@ -161,11 +161,7 @@ export class PinnedItemsProvider implements vscode.TreeDataProvider<FreshFilesTr
         const item = FreshFileItem.forFile(
           uri,
           openChangesMode,
-          metadata?.isDeleted ?? false,
-          metadata?.commitHash,
-          metadata?.isPending ?? false,
-          metadata?.status,
-          metadata?.renameSource,
+          metadata,
           isDir
             ? vscode.TreeItemCollapsibleState.Collapsed
             : !listsHeadings

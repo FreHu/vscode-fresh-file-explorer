@@ -26,8 +26,6 @@ import { RepoInfo } from "./dataCollector";
 import { normalizePath } from "../utils";
 import { getRelativeDepth } from "../utils/pathUtils";
 import {
-  formatFileDescription,
-  formatFileTooltip,
   formatDirectoryTooltip,
   formatGroupDescription,
 } from "../utils/formatUtils";
@@ -210,17 +208,7 @@ export function buildTree(
         continue;
       }
 
-      const item = FreshFileItem.forFile(
-        uri, ctx.openChangesMode,
-        metadata.isDeleted ?? false,
-        metadata.commitHash,
-        metadata.isPending ?? false,
-        metadata.status,
-        metadata.renameSource,
-      );
-      item.description = formatFileDescription(metadata, descriptionFormat);
-      item.tooltip = formatFileTooltip(metadata, descriptionFormat);
-      items.push(item);
+      items.push(FreshFileItem.forFreshFile(uri, ctx.openChangesMode, metadata, descriptionFormat));
     } else {
       // Directory — stats already respect filters and scopes
       const stats = dirStats.get(childPath);
@@ -284,26 +272,15 @@ export function buildFlatList(repoFsPath: string, ctx: TreeBuildContext): FreshF
     if (nodeFolder && ctx.filesExcludeFilter.isExcludedUnder(filePath, nodeFolder)) { continue; }
 
     const uri = vscode.Uri.file(filePath);
-    const item = FreshFileItem.forFile(
-      uri,
-      ctx.openChangesMode,
-      metadata.isDeleted ?? false,
-      metadata.commitHash,
-      metadata.isPending ?? false,
-      metadata.status,
-      metadata.renameSource,
-    );
+    const item = FreshFileItem.forFreshFile(uri, ctx.openChangesMode, metadata, descriptionFormat);
     if (ConfigService.getFlatListLabelStyle() === "filename") {
       item.label = path.basename(filePath);
       const dirRel = normalizePath(path.relative(repoFsPath, path.dirname(filePath)));
-      const fileDesc = formatFileDescription(metadata, descriptionFormat);
-      item.description = dirRel ? `${dirRel}  ${fileDesc}` : fileDesc;
+      if (dirRel) { item.description = `${dirRel}  ${String(item.description)}`; }
     } else {
       // "path" (default): repo-relative path as label.
       item.label = normalizePath(path.relative(repoFsPath, filePath));
-      item.description = formatFileDescription(metadata, descriptionFormat);
     }
-    item.tooltip = formatFileTooltip(metadata, descriptionFormat);
     items.push(item);
   }
 

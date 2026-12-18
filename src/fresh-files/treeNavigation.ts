@@ -91,15 +91,7 @@ export async function revealFileInTree(uri: vscode.Uri, focus: boolean, ctx: Rev
   const metadata = ctx.freshFiles.get(normalizedPath);
   if (!metadata || metadata.isDeleted) { return false; }
 
-  const item = FreshFileItem.forFile(
-    uri,
-    ctx.openChangesMode,
-    false,
-    metadata.commitHash,
-    metadata.isPending ?? false,
-    metadata.status,
-    metadata.renameSource,
-  );
+  const item = FreshFileItem.forFile(uri, ctx.openChangesMode, metadata);
   try {
     await ctx.treeView.reveal(item, { select: true, focus, expand: true });
     return true;

@@ -83,10 +83,7 @@ export class PinnedFolderContents implements vscode.Disposable {
         this.rootOf.set(child, rootPath);
       } else {
         const metadata = freshFiles.get(asAbsolutePath(row.path));
-        child = FreshFileItem.forFile(
-          uri, openChangesMode, false, metadata?.commitHash, metadata?.isPending ?? false,
-          metadata?.status, metadata?.renameSource, vscode.TreeItemCollapsibleState.None,
-        );
+        child = FreshFileItem.forFile(uri, openChangesMode, metadata);
         child.contextValue = TreeItemContextValues.PINNED_CHILD_FILE;
       }
       // Scoped to the pinned folder: the same file can also be pinned on its own,
