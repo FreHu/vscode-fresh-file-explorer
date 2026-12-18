@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { png } from "../demo/scenes/agentScreenshots.mjs";
-import { rowIn, runMenuItem, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
+import { rowIn, runContextMenu, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 /** The fixture repo plus two uncommitted files in `docs/`: an image and a text file. */
@@ -48,8 +48,7 @@ test("CC2: Copy Contents on a text file puts its text on the clipboard", async (
     await pendingFreshFiles(page);
     const row = rowIn(page, "Fresh Files", "notes.md");
     await row.waitFor({ timeout: 20000 });
-    await row.click({ button: "right" });
-    await runMenuItem(page, "Copy Contents");
+    await runContextMenu(page, row, ["Copy Contents"]);
     // The status bar confirms the copy ran; without it the paste below reads an empty clipboard.
     await page.locator(".statusbar", { hasText: "Copied the text of notes.md" }).waitFor({ timeout: 5000 });
 

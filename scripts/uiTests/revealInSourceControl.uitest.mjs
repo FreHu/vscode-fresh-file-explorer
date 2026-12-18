@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rowIn, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { rowIn, runContextMenu, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 const sidebarTitle = page => page.locator(".part.sidebar .composite.title").first();
@@ -10,8 +10,7 @@ const sidebarTitle = page => page.locator(".part.sidebar .composite.title").firs
 async function reveal(page, paneTitle, fileName) {
   const row = rowIn(page, paneTitle, fileName);
   await row.waitFor({ timeout: 20000 });
-  await row.click({ button: "right" });
-  await runMenuItem(page, "Reveal in Source Control View");
+  await runContextMenu(page, row, ["Reveal in Source Control View"]);
 }
 
 test("SC1: an unchanged file says so and stays in the Explorer; a changed one opens Source Control", async () => {

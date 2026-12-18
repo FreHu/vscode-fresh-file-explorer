@@ -66,10 +66,37 @@ export function contextMenu(page) {
  * on Linux (xvfb, CI); hovering focuses the entry and Enter runs it, on every platform.
  */
 export async function runMenuItem(page, name) {
-  await page.getByRole("menuitem", { name }).hover();
-  // Enter runs the focused entry: on a slow runner the hover can land after the key press.
-  await page.locator(".action-item.focused").getByRole("menuitem", { name }).waitFor({ timeout: 5000 });
+  const item = page.getByRole("menuitem", { name });
+  await item.hover();
+  // Enter goes to the element with keyboard focus. The `.focused` class follows the hover at once,
+  // but in a submenu the keyboard focus can still sit in the parent menu, whose Enter reopens the submenu.
+  await item.and(page.locator(":focus")).waitFor({ timeout: 5000 });
   await page.keyboard.press("Enter");
+  await item.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {
+    throw new Error(`the context menu stayed open after Enter on "${name}"`);
+  });
+}
+
+/**
+ * Right-clicks `target` and runs the menu entry at `path` (submenus first, e.g. ["Group By", "Commit Hash"]).
+ * Starts over when the menu closes on its own before the entry runs: VS Code closes a context menu
+ * when the window loses focus, which a test can't prevent.
+ */
+export async function runContextMenu(page, target, path, attempts = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await target.click({ button: "right" });
+      for (const submenu of path.slice(0, -1)) {
+        await page.getByRole("menuitem", { name: submenu }).hover();
+      }
+      await runMenuItem(page, path[path.length - 1]);
+      return;
+    } catch (error) {
+      if (attempt >= attempts) { throw error; }
+      console.log(`context menu ${path.join(" > ")}: attempt ${attempt} failed (${error.message.split("\n")[0]}), retrying`);
+      await page.keyboard.press("Escape");
+    }
+  }
 }
 
 /** Clicks the row of the open quick pick whose label is exactly `label` (descriptions can mention other labels). */

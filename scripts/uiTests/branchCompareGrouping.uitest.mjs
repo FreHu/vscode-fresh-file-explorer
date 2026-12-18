@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { rowIn, runMenuItem, showOnlyPane } from "../demo/vscodeActions.mjs";
+import { rowIn, runContextMenu, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
 function commit(repo, message) {
@@ -29,9 +29,7 @@ test("C1: grouped by commit, a file opens its commit's diff against the commit's
     await section.waitFor({ timeout: 30000 });
     await rowIn(page, "Branch Compare", "README.md").waitFor({ timeout: 20000 });
 
-    await section.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Group By" }).click();
-    await runMenuItem(page, "Commit Hash");
+    await runContextMenu(page, section, ["Group By", "Commit Hash"]);
     await rowIn(page, "Branch Compare", "Second README change").waitFor({ timeout: 20000 });
 
     await rowIn(page, "Branch Compare", "README.md").click();
