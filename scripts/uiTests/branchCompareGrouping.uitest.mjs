@@ -4,10 +4,8 @@ import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pane, runMenuItem, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { rowIn, runMenuItem, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { git, withVSCode } from "./harness.mjs";
-
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
 
 function commit(repo, message) {
   git(repo, "-c", "user.name=Ada Okafor", "-c", "user.email=ada@example.com", "commit", "-q", "-am", message);
@@ -26,10 +24,7 @@ test("C1: grouped by commit, a file opens its commit's diff against the commit's
       return repo;
     },
   }, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare");
     const section = rowIn(page, "Branch Compare", "feature/checkout");
     await section.waitFor({ timeout: 30000 });
     await rowIn(page, "Branch Compare", "README.md").waitFor({ timeout: 20000 });

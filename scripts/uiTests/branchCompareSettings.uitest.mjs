@@ -2,18 +2,13 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pane, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, rowIn, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { addComparisons, openComparisonsPanel } from "../demo/scenes/branchCompareSettings.mjs";
 import { withVSCode } from "./harness.mjs";
 
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
-
 /** Shows only the Branch Compare tree in the side bar, then opens the settings panel; returns its frame. */
 async function treeAndPanel(page) {
-  for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-    await setPaneExpanded(page, title, false);
-  }
-  await setPaneExpanded(page, "Branch Compare", true);
+  await showOnlyPane(page, "Branch Compare");
   return openComparisonsPanel(page);
 }
 

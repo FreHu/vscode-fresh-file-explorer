@@ -1,5 +1,5 @@
 import {
-  paneClip, parkMouse, selectTimeWindow, setPaneExpanded, setSidebarWidth, showOnlyFreshFiles, waitForFreshFile,
+  contextMenu, paneClip, parkMouse, rowIn, selectTimeWindow, setPaneExpanded, setSidebarWidth, showOnlyFreshFiles, waitForFreshFile,
 } from "../vscodeActions.mjs";
 
 /** Pinned Items with files, a Markdown outline and notes → docs/img/pinned.png */
@@ -44,12 +44,10 @@ export default {
 };
 
 function pinnedRow(page, text) {
-  return page.locator(".pane", { has: page.locator(".pane-header .title", { hasText: /^Pinned Items$/i }) })
-    .locator(".monaco-list-row", { hasText: text }).first();
+  return rowIn(page, "Pinned Items", text);
 }
 
 async function pickContextMenu(page, label) {
-  const menu = page.locator(".monaco-menu").first();
-  await menu.locator(".action-item", { has: page.getByText(label, { exact: true }) }).click();
+  await contextMenu(page).entry(label).click();
 }
 

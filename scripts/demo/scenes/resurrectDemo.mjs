@@ -1,5 +1,5 @@
 import { annotate, clearAnnotations } from "../annotate.mjs";
-import { parkMouse, selectTimeWindow, setSidebarWidth, showOnlyFreshFiles, waitForFreshFile } from "../vscodeActions.mjs";
+import { contextMenu, parkMouse, selectTimeWindow, setSidebarWidth, showOnlyFreshFiles, waitForFreshFile } from "../vscodeActions.mjs";
 
 /** A deleted file: still in the tree, viewable, restored in one click → docs/img/resurrect-demo.gif */
 export default {
@@ -45,8 +45,8 @@ export default {
 
     // 3. Right-click → Resurrect.
     await row().click({ button: "right" });
-    const menu = page.locator(".monaco-menu").first();
-    const resurrect = menu.locator(".action-item", { has: page.getByText("Resurrect Deleted File", { exact: true }) });
+    const { menu, entry } = contextMenu(page);
+    const resurrect = entry("Resurrect Deleted File");
     await resurrect.waitFor();
     await resurrect.hover(); // the highlight shows which entry the next frame "clicks"
     await shot(2000, [{ target: { locator: menu }, text: "one click to bring it back", labelX: menuRight(await menu.boundingBox()) + 24 }]);

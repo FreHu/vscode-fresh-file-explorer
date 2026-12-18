@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addDivergedRemote } from "../demo/fixtureRepo.mjs";
-import { openFile, pane, pickQuickInput, runCommand, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { contextMenu, openFile, pane, pickQuickInput, runCommand, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 const freshFilesRow = (page, text) => pane(page, "Fresh Files").locator(".monaco-list-row", { hasText: text }).first();
@@ -63,9 +63,8 @@ test("a deletion git folds into an edit gets a badge you can copy, not restore",
     assert.ok(await badgeLines.jsonValue(), "a gutter badge is drawn on line 31");
 
     await page.locator(".margin-view-overlays .line-numbers", { hasText: /^31$/ }).first().click({ button: "right" });
-    const menu = page.locator(".monaco-menu").first();
+    const { menu, entry } = contextMenu(page);
     await menu.waitFor();
-    const entry = label => menu.locator(".action-item", { has: page.getByText(label, { exact: true }) });
     assert.equal(await entry("Copy baseline lines").count(), 1, "Copy is offered");
     assert.equal(await entry("Restore from baseline").count(), 0, "Restore would duplicate the edit");
   });

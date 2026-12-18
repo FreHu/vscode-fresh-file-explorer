@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildSubmoduleWorkspace } from "../demo/fixtureRepo.mjs";
-import { openFile, pane, pickQuickInput, runCommand, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { openFile, pane, pickQuickInput, runCommand, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { childrenByRoot, git, treeRows, withVSCode } from "./harness.mjs";
 
 const SDK = "vendor/payments-sdk";
@@ -16,10 +16,7 @@ const rowIn = (page, text) => pane(page, "Fresh Files").locator(".monaco-list-ro
 
 /** Fresh Files on its own, expanded, in the given time window. */
 async function showFreshFiles(page, window) {
-  for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-    await setPaneExpanded(page, title, false);
-  }
-  await setPaneExpanded(page, "Fresh Files", true);
+  await showOnlyPane(page, "Fresh Files");
   await rowIn(page, SDK).waitFor({ timeout: 20000 });
   await selectTimeWindow(page, window);
   if (window === "Pending changes") {

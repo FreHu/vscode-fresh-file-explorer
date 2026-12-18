@@ -2,15 +2,12 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pane, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 test("K1: Delete while typing in the Fresh Files find box edits the text, not the selected file", async () => {
   await withVSCode("k1-find-box-delete", {}, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Fresh Files", true);
+    await showOnlyPane(page, "Fresh Files");
     await selectTimeWindow(page, "Pending changes");
     const row = pane(page, "Fresh Files").locator(".monaco-list-row").last();
     await row.waitFor({ timeout: 20000 });

@@ -1,5 +1,5 @@
 import { annotate } from "../annotate.mjs";
-import { openFile, runCommand } from "../vscodeActions.mjs";
+import { contextMenu, openFile, runCommand } from "../vscodeActions.mjs";
 
 const OURS = ["Line/Function History", "File History", "Search Diffs for Selection", "Diff with baseline…"];
 
@@ -18,9 +18,8 @@ export default {
     await openFile(page, "payment.ts");
     const line = page.locator(".view-lines .view-line").nth(12);
     await line.click({ button: "right", position: { x: 120, y: 8 } });
-    const menu = page.locator(".monaco-menu").first();
+    const { menu, entry } = contextMenu(page);
     await menu.waitFor();
-    const entry = label => menu.locator(".action-item", { has: page.getByText(label, { exact: true }) });
     const present = [];
     for (const label of OURS) { if (await entry(label).count()) { present.push(entry(label)); } }
     if (present.length === 0) { throw new Error("none of the extension's entries are in the menu"); }

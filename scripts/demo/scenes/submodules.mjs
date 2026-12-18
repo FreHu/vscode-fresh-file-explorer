@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { buildSubmoduleWorkspace } from "../fixtureRepo.mjs";
-import { pane, parkMouse, selectTimeWindow, setPaneExpanded, setSidebarWidth } from "../vscodeActions.mjs";
+import { pane, parkMouse, selectTimeWindow, setSidebarWidth, showOnlyPane } from "../vscodeActions.mjs";
 
 /**
  * Submodules in the Fresh Files tree: an initialized one with its own changes, one nested
@@ -15,10 +15,7 @@ export default {
   workspace: ({ stateDir }) => buildSubmoduleWorkspace(join(stateDir, "ws")).main,
   async capture(page) {
     await setSidebarWidth(page, 520);
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Fresh Files", true);
+    await showOnlyPane(page, "Fresh Files");
     const freshFiles = pane(page, "Fresh Files");
     await freshFiles.locator(".monaco-list-row", { hasText: "vendor/payments-sdk" }).first().waitFor({ timeout: 20000 });
     // Pending changes keep the main repo short enough for the submodule nodes to fit.

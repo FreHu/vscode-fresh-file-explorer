@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { pane, paneClip, parkMouse, setPaneExpanded, setSidebarWidth } from "../vscodeActions.mjs";
+import { pane, paneClip, parkMouse, setSidebarWidth, showOnlyPane } from "../vscodeActions.mjs";
 import { addComparisons, BRANCH_COMPARE_SETTINGS, openComparisonsPanel } from "./branchCompareSettings.mjs";
 
 /** Branch Compare's "Agent screenshots" row, fed by a synthetic Claude Code transcript → agent-screenshots.png */
@@ -22,10 +22,7 @@ export default {
   },
   async capture(page) {
     await setSidebarWidth(page, 440);
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare");
     const frame = await openComparisonsPanel(page);
     await addComparisons(page, frame, ["v1.0.0"]);
     const compare = pane(page, "Branch Compare");

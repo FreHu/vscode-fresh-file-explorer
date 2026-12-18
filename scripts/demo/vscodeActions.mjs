@@ -55,6 +55,12 @@ export async function runInTerminal(page, command) {
   await page.keyboard.press("Enter");
 }
 
+/** Returns the open context menu and a lookup for its entries by exact label. */
+export function contextMenu(page) {
+  const menu = page.locator(".monaco-menu").first();
+  return { menu, entry: label => menu.locator(".action-item", { has: page.getByText(label, { exact: true }) }) };
+}
+
 /**
  * Runs the entry `name` of the open context menu. A mouse click on a menu entry doesn't register
  * on Linux (xvfb, CI); hovering focuses the entry and Enter runs it, on every platform.
@@ -115,12 +121,25 @@ export function pane(page, title) {
   return page.locator(".pane", { has: page.locator(".pane-header .title", { hasText: new RegExp(`^${escapeRegExp(title)}$`, "i") }) }).first();
 }
 
+/** Finds the first row in a sidebar section whose text contains `text`. */
+export function rowIn(page, paneTitle, text) {
+  return pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
+}
+
+/**
+ * Expands one Explorer section (`keep`, e.g. "Fresh Files" or "Branch Compare") and
+ * collapses the others, including the workspace folder's section `folderSection`.
+ */
+export async function showOnlyPane(page, keep, folderSection = "orbit-shop") {
+  for (const title of [folderSection, "Outline", "Timeline", "Fresh Files", "Pinned Items", "Branch Compare"]) {
+    if (title !== keep) { await setPaneExpanded(page, title, false); }
+  }
+  await setPaneExpanded(page, keep, true);
+}
+
 /** Collapses every Explorer section except Fresh Files and waits for its tree to load. */
 export async function showOnlyFreshFiles(page, loadedLabel) {
-  for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-    await setPaneExpanded(page, title, false);
-  }
-  await setPaneExpanded(page, "Fresh Files", true);
+  await showOnlyPane(page, "Fresh Files");
   await waitForFreshFile(page, loadedLabel);
 }
 

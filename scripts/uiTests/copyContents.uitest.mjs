@@ -5,10 +5,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { png } from "../demo/scenes/agentScreenshots.mjs";
-import { pane, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { rowIn, runMenuItem, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
-
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
 
 /** The fixture repo plus two uncommitted files in `docs/`: an image and a text file. */
 function withDocs({ stateDir, buildFixtureRepo }) {
@@ -25,10 +23,7 @@ const SETTINGS = {
 };
 
 async function pendingFreshFiles(page) {
-  for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-    await setPaneExpanded(page, title, false);
-  }
-  await setPaneExpanded(page, "Fresh Files", true);
+  await showOnlyPane(page, "Fresh Files");
   await selectTimeWindow(page, "Pending changes");
   // The repo row gains its branch once the git extension has read HEAD, and that redraws the whole
   // tree. A redraw drops every row handle in the extension host until the rows are fetched again,

@@ -2,10 +2,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pane, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { rowIn, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
 const sidebarTitle = page => page.locator(".part.sidebar .composite.title").first();
 
 async function reveal(page, paneTitle, fileName) {

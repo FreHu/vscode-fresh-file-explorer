@@ -3,16 +3,22 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pane, runMenuItem, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { pane, rowIn, runMenuItem, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { png, writeTranscript } from "../demo/scenes/agentScreenshots.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
 // Matches an agent screenshot row by its "read 5m" description. writeTranscript also leaves each shot
 // in docs/shots/ as a pending file, whose row has the same name, and the list reuses row elements,
 // so .first() on the name alone picks either one.
 const shotRow = (page, paneTitle, name) => pane(page, paneTitle)
   .locator(".monaco-list-row", { hasText: new RegExp(`${name.replace(/\./g, "\\.")}\\s*(read|written|pasted)\\b`) }).first();
+
+/** Waits for the screenshots group row `label` in a sidebar section and expands it. */
+async function expandGroup(page, paneTitle, label = "Agent screenshots") {
+  const group = rowIn(page, paneTitle, label);
+  await group.waitFor({ timeout: 30000 });
+  if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+}
 
 test("A4: Fresh Files lists a repo's agent screenshots under the repo, over the time window", async () => {
   await withVSCode("a4-agent-screenshots-fresh-files", {
@@ -22,15 +28,10 @@ test("A4: Fresh Files lists a repo's agent screenshots under the repo, over the 
       return repo;
     },
   }, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Fresh Files", true);
+    await showOnlyPane(page, "Fresh Files");
     // Pending changes start at the HEAD commit, days before the screenshots.
     await selectTimeWindow(page, "Pending changes");
-    const group = rowIn(page, "Fresh Files", "Agent screenshots");
-    await group.waitFor({ timeout: 30000 });
-    if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+    await expandGroup(page, "Fresh Files");
     await shotRow(page, "Fresh Files", "cart-empty.png").waitFor({ timeout: 30000 });
   });
 });
@@ -59,13 +60,8 @@ test("A2: a screenshot outside every repo shows in the top row, from a session t
       return folder;
     },
   }, async page => {
-    for (const title of ["workspace", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
-    const group = rowIn(page, "Branch Compare", "Agent screenshots outside repos");
-    await group.waitFor({ timeout: 30000 });
-    if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+    await showOnlyPane(page, "Branch Compare", "workspace");
+    await expandGroup(page, "Branch Compare", "Agent screenshots outside repos");
     const row = shotRow(page, "Branch Compare", "outside-shot.png");
     await row.waitFor({ timeout: 10000 });
     // Copy Contents is on every agent screenshot row.
@@ -85,13 +81,8 @@ test("A3: two selected agent screenshots open side by side with Compare Selected
       return repo;
     },
   }, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
-    const group = rowIn(page, "Branch Compare", "Agent screenshots");
-    await group.waitFor({ timeout: 30000 });
-    if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+    await showOnlyPane(page, "Branch Compare");
+    await expandGroup(page, "Branch Compare");
     const after = shotRow(page, "Branch Compare", "checkout-after.png");
     const empty = shotRow(page, "Branch Compare", "cart-empty.png");
     await after.waitFor({ timeout: 10000 });
@@ -122,13 +113,8 @@ test("A1: a screenshot an agent reads while VS Code runs appears without a refre
       return repo;
     },
   }, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
-    const group = rowIn(page, "Branch Compare", "Agent screenshots");
-    await group.waitFor({ timeout: 30000 });
-    if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
+    await showOnlyPane(page, "Branch Compare");
+    await expandGroup(page, "Branch Compare");
     await shotRow(page, "Branch Compare", "checkout-after.png").waitFor({ timeout: 10000 });
     // Startup runs several scans (repo discovery, auto-follow); one still queued would read the append too.
     await page.waitForTimeout(3000);

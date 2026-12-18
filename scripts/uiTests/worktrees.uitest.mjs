@@ -6,7 +6,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildWorktreeWorkspace } from "../demo/fixtureRepo.mjs";
-import { openFile, pane, pickQuickInput, runCommand, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { openFile, pane, pickQuickInput, rowIn, runCommand, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { childrenByRoot, git, treeRows, waitForLog, withVSCode } from "./harness.mjs";
 
 const FLAT_PENDING = {
@@ -17,17 +17,13 @@ const FLAT_PENDING = {
 
 /** Fresh Files on its own, on pending changes, flat: each repo node lists its uncommitted files. */
 async function showPendingFlat(page) {
-  for (const title of ["agents", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-    await setPaneExpanded(page, title, false);
-  }
-  await setPaneExpanded(page, "Fresh Files", true);
+  await showOnlyPane(page, "Fresh Files", "agents");
   await rowIn(page, "Fresh Files", "orbit-shop").waitFor({ timeout: 20000 });
   await selectTimeWindow(page, "Pending changes");
   // Committed 4h ago, not pending: once it's gone, the tree shows the new window.
   await rowIn(page, "Fresh Files", "discounts.ts").waitFor({ state: "detached", timeout: 20000 });
 }
 
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
 const repoRow = (page, label) => pane(page, "Fresh Files").locator(".monaco-list-row[aria-level='1']", {
   has: page.locator(".label-name", { hasText: new RegExp(`^${label}$`) }),
 });
@@ -217,10 +213,7 @@ test("W5: auto-follow tracks a worktree from creation to removal", { skip: "time
       return ws.root;
     },
   }, async (page, { extensionLog }) => {
-    for (const title of ["agents", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare", "agents");
     const compare = "Branch Compare";
     const section = () => rowIn(page, compare, "feature/coupons");
 

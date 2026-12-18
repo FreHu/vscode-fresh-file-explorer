@@ -5,10 +5,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pane, runCommand, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { rowIn, runCommand, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { git, waitForLog, withVSCode } from "./harness.mjs";
-
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
 
 function write(repo, files) {
   for (const [rel, content] of Object.entries(files)) {
@@ -33,10 +31,7 @@ test("G1: a generated file is labelled in Fresh Files, and the toggle hides it",
       return repo;
     },
   }, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Fresh Files", true);
+    await showOnlyPane(page, "Fresh Files");
     await selectTimeWindow(page, "Pending changes");
     const generated = rowIn(page, "Fresh Files", "client.generated.ts");
     await generated.locator(".label-description", { hasText: "generated" }).waitFor({ timeout: 20000 });
@@ -67,10 +62,7 @@ test("G2: a generated file is labelled in Branch Compare", async () => {
       return repo;
     },
   }, async (page, { extensionLog }) => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare");
     await waitForLog(extensionLog, /checked files changed generated status/);
     const compare = "Branch Compare";
     await rowIn(page, compare, "client.generated.ts").locator(".label-description", { hasText: "generated" }).waitFor({ timeout: 20000 });

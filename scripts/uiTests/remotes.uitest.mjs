@@ -5,17 +5,12 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addOrigin, pushFromElsewhere, startFeatureBranch } from "../demo/fixtureRepo.mjs";
-import { openFile, pane, pickQuickInput, runCommand, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { openFile, pickQuickInput, rowIn, runCommand, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { openComparisonsPanel } from "../demo/scenes/branchCompareSettings.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
-const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
-
 async function showFreshFiles(page) {
-  for (const title of ["orbit-shop", "Outline", "Timeline", "Pinned Items", "Branch Compare"]) {
-    await setPaneExpanded(page, title, false);
-  }
-  await setPaneExpanded(page, "Fresh Files", true);
+  await showOnlyPane(page, "Fresh Files");
   await rowIn(page, "Fresh Files", "orbit-shop").waitFor({ timeout: 20000 });
 }
 
@@ -105,10 +100,7 @@ test("R4: auto-follow finds the base from origin/HEAD when there is no local mai
       return repo;
     },
   }, async page => {
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare");
     const compare = "Branch Compare";
     await rowIn(page, compare, "feature/coupons").waitFor({ timeout: 20000 });
     // The branch's own commits, diffed against origin/main: the base was resolved.
@@ -141,10 +133,7 @@ test("R5: Branch Compare suggests and compares against remote branches", async (
     await target.fill("origin/main");
     await target.press("Enter");
     await page.keyboard.press("Escape");
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare");
     await rowIn(page, "Branch Compare", "HEAD..origin/main").waitFor({ timeout: 20000 });
     await rowIn(page, "Branch Compare", "coupons.ts").waitFor({ timeout: 20000 });
   });

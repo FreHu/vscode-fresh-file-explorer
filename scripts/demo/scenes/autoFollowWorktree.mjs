@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { annotate, clearAnnotations } from "../annotate.mjs";
-import {
-  pane, parkMouse, PLAIN_TERMINAL_SETTINGS, runCommand, runInTerminal, setPaneExpanded, setSidebarWidth, stepLogger,
-} from "../vscodeActions.mjs";
+import { PLAIN_TERMINAL_SETTINGS, pane, parkMouse, runCommand, runInTerminal, setSidebarWidth, showOnlyPane, stepLogger } from "../vscodeActions.mjs";
 
 /** Branch Compare follows a worktree an agent creates, commits in and removes → docs/img/auto-follow-worktree.gif */
 export default {
@@ -39,10 +37,7 @@ export default {
     const step = stepLogger("autoFollowWorktree");
     step("layout");
     await setSidebarWidth(page, 480);
-    for (const title of ["agents", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare", "agents");
     const compare = pane(page, "Branch Compare");
     const section = compare.locator(".monaco-list-row", { hasText: "feature/gift-cards" }).first();
     const row = name => compare.locator(".monaco-list-row", { hasText: name }).first();

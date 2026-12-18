@@ -1,4 +1,4 @@
-import { paneClip, parkMouse, setPaneExpanded, setSidebarWidth } from "../vscodeActions.mjs";
+import { paneClip, parkMouse, setSidebarWidth, showOnlyPane } from "../vscodeActions.mjs";
 import { addComparisons, BRANCH_COMPARE_SETTINGS, openComparisonsPanel } from "./branchCompareSettings.mjs";
 
 /** The Branch Compare tree: one section per comparison → docs/img/branch-comparison-view.png */
@@ -10,10 +10,7 @@ export default {
   },
   async capture(page) {
     await setSidebarWidth(page, 440);
-    for (const title of ["orbit-shop", "Outline", "Timeline", "Fresh Files", "Pinned Items"]) {
-      await setPaneExpanded(page, title, false);
-    }
-    await setPaneExpanded(page, "Branch Compare", true);
+    await showOnlyPane(page, "Branch Compare");
     const frame = await openComparisonsPanel(page);
     await addComparisons(page, frame, ["v1.0.0", "HEAD~3"]);
     const compare = page.locator(".pane", { has: page.locator(".pane-header .title", { hasText: /^Branch Compare$/i }) });
