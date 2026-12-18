@@ -14,6 +14,24 @@
       color: var(--vscode-foreground);
       overflow: hidden;
     }
+    /* One square button holding one codicon, centred: no padding, or a 16px icon overflows a 22px button. */
+    .icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: none;
+      border-radius: 4px;
+      background: none;
+      color: var(--vscode-foreground);
+      cursor: pointer;
+    }
+    .icon-button:hover {
+      background: var(--vscode-toolbar-hoverBackground);
+    }
   </style>
 </head>
 <body>

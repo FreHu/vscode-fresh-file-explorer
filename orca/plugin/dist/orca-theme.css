@@ -156,3 +156,18 @@ html.light .tk-url { color: #006ab1; }
 html.light .tk-url_link { color: #006ab1; }
 html.light .tk-code { color: #a31515; }
 html.light .tk-list_marker { color: #0451a5; }
+
+/* A CSV's columns in turn, as Arbitrary UI colours them: text, then four accents; delimiters muted. */
+html.dark .tk-column1 { color: #9cdcfe; }
+html.dark .tk-column2 { color: #b5cea8; }
+html.dark .tk-column3 { color: #4fc1ff; }
+html.dark .tk-column4 { color: #dcdcaa; }
+html.light .tk-column1 { color: #001080; }
+html.light .tk-column2 { color: #098658; }
+html.light .tk-column3 { color: #0070c1; }
+html.light .tk-column4 { color: #795e26; }
+.tk-delimiter { color: var(--vscode-descriptionForeground); }
+
+/* The diff editor's find (Ctrl+F): every match, and the one it's on. Painted with the CSS highlight API, so the code's colours stay. */
+::highlight(ffe-find) { background-color: var(--vscode-editor-findMatchHighlightBackground); }
+::highlight(ffe-find-current) { background-color: rgba(234, 140, 8, 0.75); color: #fff; }

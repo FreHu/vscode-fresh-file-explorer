@@ -2,14 +2,14 @@
   "manifestVersion": 2,
   "id": "fresh-file-explorer",
   "name": "Fresh File Explorer",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref or in the last hours or days, with diffs and each file's history.",
   "license": "MIT",
   "author": {
     "name": "Frederik Hudák",
     "url": "https://github.com/FreHu"
   },
-  "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer",
+  "homepage": "https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca",
   "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
   "icon": "assets/icon.png",
   "cover": {
@@ -19,7 +19,7 @@
   "screenshots": [
     {
       "path": "assets/screenshot-1.png",
-      "alt": "A file's diff with syntax colours and line numbers, opened from the Compare panel listing the files changed against HEAD~5 in each repo",
+      "alt": "A file's diff with syntax colours, opened from the Compare panel: changes since the v1.0.0 tag, folded, above the files changed against HEAD~5",
       "caption": "Diffs from any ref, every repo"
     },
     {
