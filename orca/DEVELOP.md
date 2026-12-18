@@ -32,7 +32,7 @@ orca plugin dev request orca/build workspace.current --json > data/workspace.cur
 node orca/preview.mjs --data data --out panel.png --storage "grouping.compare=Author" --setting dateFormat=exact
 ```
 
-`--storage` seeds what the panel remembers (`tab`, `grouping.compare`, `target`, `heatmap`…); `--setting` sets plugin settings.
+`--storage` seeds what the panel remembers (`tab`, `grouping.compare`, `target`, `heatmap`…); `--setting` sets plugin settings. `--titles` prints each row's tooltip, which a screenshot can't show; save a `commit.messages` answer in the same folder for the commit rows' full messages.
 
 ## Test
 

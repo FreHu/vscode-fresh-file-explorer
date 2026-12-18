@@ -3,11 +3,12 @@
 // can't reach while its window is on screen: other tabs, groupings, settings.
 //
 //   node orca/preview.mjs --data <dir> --out <png> [--width 420] [--height 900]
-//        [--storage key=value ...] [--setting key=value ...]
+//        [--storage key=value ...] [--setting key=value ...] [--titles]
 //
 // <dir> holds one file per request, named after it (`workspace.current.json`, `compare.load.json`,
 // `fresh.load.json`), each either the answer itself or `orca plugin dev request --json` output.
 // --storage seeds the panel's localStorage (without its `ffe.` prefix): tab, grouping.compare, ...
+// --titles prints every row's tooltip, which a screenshot can't show; commit.messages.json feeds the full messages.
 import { chromium } from "playwright-core";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,6 +24,7 @@ const { values } = parseArgs({
     height: { type: "string", default: "900" },
     storage: { type: "string", multiple: true, default: [] },
     setting: { type: "string", multiple: true, default: [] },
+    titles: { type: "boolean", default: false },
   },
 });
 if (!values.data || !values.out) {
@@ -38,11 +40,17 @@ function answer(name) {
   const file = join(values.data, `${name}.json`);
   if (!existsSync(file)) return undefined;
   const json = JSON.parse(readFileSync(file, "utf8"));
-  return json?.result?.result ?? json;
+  const result = json?.result?.result ?? json;
+  // A paged answer (paging.ts) saved from the worker is its text; the stub pages it again itself.
+  if (typeof result?.text === "string" && Object.keys(result).every(k => k === "text" || k === "more")) {
+    if (result.more) throw new Error(`${name}.json holds the first of ${result.more.parts} parts: save a smaller answer`);
+    return JSON.parse(result.text);
+  }
+  return result;
 }
 
 const answers = {};
-for (const name of ["workspace.current", "compare.load", "fresh.load", "watch.ensure"]) {
+for (const name of ["workspace.current", "compare.load", "fresh.load", "watch.ensure", "commit.messages"]) {
   answers[name] = answer(name);
 }
 answers["watch.ensure"] ??= { watching: true };
@@ -59,5 +67,10 @@ await page.addInitScript(installStubOrca, { answers, settings, storage });
 await page.goto(pathToFileURL(join(here, "build", "dist", "panel.html")).href);
 await page.waitForFunction(() => !document.body.innerText.includes("Reading git"), undefined, { timeout: 5000 }).catch(() => undefined);
 await page.screenshot({ path: values.out });
+if (values.titles) {
+  // Tooltips never show in a headless screenshot: print each row label's instead.
+  await page.waitForTimeout(300);
+  for (const title of await page.locator(".tree .row .label").evaluateAll(els => els.map(e => e.title))) console.log(`--- ${title}`);
+}
 await browser.close();
 console.log(`Saved ${values.out}`);
