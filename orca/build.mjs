@@ -4,13 +4,14 @@
 // - dist/panel.html, panel.js: the sidebar panel, a Svelte app compiled and bundled here
 // - dist/diff.html, diff.js: the diff editor, a Svelte page with twinkleplop's syntax colours
 // - dist/history.html, history.js: File History, the extension's history page with a shim for VS
-//   Code's webview API; codicon.css/.ttf and orca-theme.css serve both pages
+//   Code's webview API; codicon.css/.woff2 (converted from the TTF) and orca-theme.css serve both pages
 // Nothing is external, so a `vscode` import anywhere in the core fails this build.
 // `npm run release:orca` copies this folder to orca/plugin/, which Orca installs from.
 import * as esbuild from "esbuild";
 import sveltePlugin from "esbuild-svelte";
+import wawoff2 from "wawoff2";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { copyFile, cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -84,11 +85,23 @@ async function copyFiles() {
   await copyFile(join(here, "README.md"), join(build, "README.md"));
   await copyFile(join(repoRoot, "LICENSE"), join(build, "LICENSE"));
   await cp(join(here, "assets"), join(build, "assets"), { recursive: true });
-  await copyFile(join(codicons, "dist", "codicon.css"), join(dist, "codicon.css"));
-  await copyFile(join(codicons, "dist", "codicon.ttf"), join(dist, "codicon.ttf"));
+  await writeCodiconFont();
   await copyFile(join(here, "src", "orca-theme.css"), join(dist, "orca-theme.css"));
   await copyFile(join(here, "src", "panel", "panel.html"), join(dist, "panel.html"));
   await copyFile(join(here, "src", "diff", "diff.html"), join(dist, "diff.html"));
+}
+
+/**
+ * Writes the codicon font as WOFF2, and its stylesheet pointing at it. Codicons ships a TTF, which
+ * Orca's community directory refuses ("TTF and OTF fonts are not" fine; WOFF2 is).
+ */
+async function writeCodiconFont() {
+  const ttf = await readFile(join(codicons, "dist", "codicon.ttf"));
+  await writeFile(join(dist, "codicon.woff2"), await wawoff2.compress(ttf));
+  const css = await readFile(join(codicons, "dist", "codicon.css"), "utf8");
+  const pointed = css.replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\) format\("truetype"\)/, 'url("./codicon.woff2") format("woff2")');
+  if (pointed === css) throw new Error("codicon.css no longer names codicon.ttf the way the build expects; update writeCodiconFont");
+  await writeFile(join(dist, "codicon.css"), pointed);
 }
 
 /** Finds the package folder a bundled input comes from: the deepest `node_modules/<name>` in its path. */
