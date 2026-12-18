@@ -9,7 +9,7 @@
     "name": "Frederik Hudák",
     "url": "https://github.com/FreHu"
   },
-  "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer",
+  "homepage": "https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca",
   "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
   "icon": "assets/icon.png",
   "cover": {
