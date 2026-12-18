@@ -1,8 +1,12 @@
 // Releases the Orca plugin: Orca's directory installs it from a commit of this repository, so a
 // release commits the built plugin and lists that commit in orca-catalog.json.
 //
-//   node orca/release.mjs <version>   # e.g. 0.2.0; needs the build's inputs committed and the orca CLI on PATH
-//   node orca/release.mjs check       # fails unless orca/plugin is what this commit builds and the catalog lists its version
+//   node orca/release.mjs           # releases package.json's version; needs the build's inputs committed and the orca CLI on PATH
+//   node orca/release.mjs check     # fails unless orca/plugin is what this commit builds and the catalog lists its version
+//
+// The plugin and the VS Code extension share one version, released by one vX.Y.Z tag: Orca's
+// directory lists the plugin from the newest such tag. So a release takes package.json's version,
+// and check fails when the plugin's differs.
 //
 // A release makes two commits on the current branch: "Orca plugin <version>" (the version in
 // plugin-source.json and the built plugin in orca/plugin/), then "Orca catalog lists <version>"
@@ -73,6 +77,11 @@ function sourceVersion() {
   return JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8")).version;
 }
 
+/** Reads the extension's version, which the plugin shares. */
+function extensionVersion() {
+  return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+}
+
 /** Writes orca-catalog.json with HEAD's committed plugin as the newest release, keeping earlier ones. */
 function writeCatalog() {
   const answer = JSON.parse(sh("orca plugin release-entry orca/plugin --json") || "{}");
@@ -119,6 +128,7 @@ function check() {
   if (problems.length) problems.unshift("orca/plugin isn't what this commit builds; `node orca/release.mjs <version>` makes it:");
   const listed = existsSync(CATALOG) ? JSON.parse(readFileSync(CATALOG, "utf8")).plugins[0].releases[0]?.version : undefined;
   if (listed !== sourceVersion()) problems.push(`orca-catalog.json lists ${listed ?? "no release"} first, not ${sourceVersion()}`);
+  if (sourceVersion() !== extensionVersion()) problems.push(`the plugin is ${sourceVersion()} but package.json is ${extensionVersion()}: they release together; run \`npm run release:orca\``);
   if (problems.length) fail(problems);
   console.log(`orca/plugin is this commit's build of ${sourceVersion()}, and the catalog lists it.`);
 }
@@ -152,5 +162,6 @@ function release(version) {
 
 const [command] = process.argv.slice(2);
 if (command === "check") check();
-else if (command) release(command);
-else fail(["usage: node orca/release.mjs <version> | check"]);
+else if (!command) release(extensionVersion());
+else if (command === extensionVersion()) release(command);
+else fail([`The plugin releases with the extension, at package.json's version (${extensionVersion()}), not ${command}.`, "Bump package.json first, then run `npm run release:orca` with no version."]);
