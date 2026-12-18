@@ -39,6 +39,7 @@ Fresh lists the files changed in the last 3 hours, day, week, or any window you 
   - Reveal it in your file manager.
   - Open a file's commit as a comparison.
   - On a file with uncommitted changes, Discard Changes throws them away after asking. A deleted file can be brought back.
+  - On a Pending changes group, Discard All Changes does the same for all its files at once.
 
 ## Workspaces
 

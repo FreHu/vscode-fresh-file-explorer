@@ -53,6 +53,22 @@ export async function discard(repo: RepoInfo, file: { path: string; status: stri
   }
 }
 
+/**
+ * Discards each file in turn, as Discard Changes does for one. A file that fails doesn't stop
+ * the rest: the answer lists the ones that kept their changes, and why.
+ */
+export async function discardMany(repo: RepoInfo, files: readonly { path: string; status: string; oldPath?: string }[]): Promise<{ path: string; reason: string }[]> {
+  const failed: { path: string; reason: string }[] = []
+  for (const file of files) {
+    try {
+      await discard(repo, file)
+    } catch (error) {
+      failed.push({ path: file.path, reason: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  return failed
+}
+
 /** Brings back a file the compared branch deleted, from the comparison's base, as the extension does. */
 export async function restoreFromBase(repo: RepoInfo, base: string, filePath: string): Promise<void> {
   await git(repo, ['restore', `--source=${base}`, '--', filePath])

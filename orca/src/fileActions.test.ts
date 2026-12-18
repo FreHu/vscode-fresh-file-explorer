@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { after, beforeEach, test } from 'node:test'
 import { buildFixtureRepo } from '../../scripts/demo/fixtureRepo.mjs'
 import { asAbsolutePath } from '../../src/pathTypes'
-import { clipboardCommand, discard, filePaths, osCommand, restoreFromBase, resurrect } from './fileActions'
+import { clipboardCommand, discard, discardMany, filePaths, osCommand, restoreFromBase, resurrect } from './fileActions'
 import { discoverRepos, type RepoInfo } from './repoData'
 
 const dir = mkdtempSync(join(tmpdir(), 'ffe-actions-'))
@@ -39,6 +39,19 @@ test('discard of a staged new file unstages and deletes it', async () => {
   await discard(repo, { path: 'brand-new.ts', status: 'A' })
   assert.ok(!existsSync(join(shop, 'brand-new.ts')))
   assert.equal(git(['status', '--porcelain', '--', 'brand-new.ts']), '')
+})
+
+test('discarding many undoes each file, and one that fails stops none of the others', async () => {
+  const failed = await discardMany(repo, [
+    { path: 'src/checkout/payment.ts', status: 'M' },
+    { path: 'no/such/file.ts', status: 'M' },
+    { path: 'src/cart/giftCards.ts', status: 'U' },
+  ])
+  assert.deepEqual(failed.map(f => f.path), ['no/such/file.ts'])
+  assert.ok(failed[0].reason.length > 0)
+  const left = git(['status', '--porcelain', '-uall']).split('\n').map(l => l.slice(3))
+  assert.ok(!left.includes('src/checkout/payment.ts'))
+  assert.ok(!existsSync(join(shop, 'src/cart/giftCards.ts')))
 })
 
 test('resurrect writes back a deleted file as it was before the deleting commit', async () => {

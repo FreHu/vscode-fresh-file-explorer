@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { FileRow, RepoFiles } from 'orca'
-import { folderOfKey, menuFor, subtreeKeys } from './menu'
+import { filesUnder, folderOfKey, menuFor, subtreeKeys } from './menu'
 import { buildTree, type VisibleRow } from './rows'
 
 function fileRow(over: Partial<FileRow>): VisibleRow {
@@ -30,6 +30,22 @@ test('folders copy and reveal; groups only expand and collapse', () => {
   assert.deepEqual(actions(folder), ['expand', 'collapse', 'copyRelative', 'copyAbsolute', 'copyUrl', 'reveal'])
   const group: VisibleRow = { kind: 'group', key: 'g:x', depth: 0, label: 'Ada', icon: 'author', count: 1, expanded: true }
   assert.deepEqual(actions(group), ['expand', 'collapse'])
+})
+
+test('the Pending changes group can discard all its files, and says it changes files on disk', () => {
+  const pending: VisibleRow = { kind: 'group', key: 'g:p', depth: 0, label: 'Pending changes', icon: 'pending', count: 2, expanded: true }
+  const items = menuFor(pending, { tab: 'fresh', hasBase: false })
+  assert.deepEqual(items.map(i => i.action), ['expand', 'collapse', 'discardAll'])
+  assert.equal(items[2].danger, true)
+})
+
+test("a group's files are the ones below it, and only those", () => {
+  const file = (path: string, pending: boolean): FileRow => ({ key: `\u0000${path}`, repo: '', path, status: 'M', pending, date: 1, ...(pending ? {} : { commit: 'c1' }) })
+  const repos: RepoFiles[] = [{ repo: '', files: [file('a.ts', true), file('b.ts', true), file('c.ts', false)] }]
+  const tree = buildTree(repos, 'Commit Hash')
+  const pendingKey = tree.find(n => n.kind === 'group' && n.icon === 'pending')!.key
+  assert.deepEqual(filesUnder(tree, pendingKey).map(f => f.path).sort(), ['a.ts', 'b.ts'])
+  assert.deepEqual(filesUnder(tree, 'g:nothing'), [])
 })
 
 test('folder keys give back their repo and path', () => {

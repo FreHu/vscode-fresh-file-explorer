@@ -13,7 +13,7 @@ import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
 import { displayOptions } from './displaySettings'
-import { discard, filePaths, launch, osCommand, remoteUrl, restoreFromBase, resurrect, writeClipboard } from './fileActions'
+import { discard, discardMany, filePaths, launch, osCommand, remoteUrl, restoreFromBase, resurrect, writeClipboard } from './fileActions'
 
 interface Workspace {
   id: string
@@ -209,6 +209,13 @@ export default function activate(orca: OrcaWorkerApi): void {
         case 'discard':
           await discard(info, act)
           return { ok: true }
+        case 'discardMany': {
+          const failed = await discardMany(info, act.files)
+          for (const { path: file, reason } of failed) orca.log(`[warn] discard ${file}: ${reason}`)
+          return failed.length
+            ? { ok: false, reason: failed.map(f => `${f.path}: ${f.reason}`).join('; '), failed: failed.map(f => f.path) }
+            : { ok: true }
+        }
         case 'restoreBase':
           await restoreFromBase(info, act.base, act.path)
           return { ok: true }

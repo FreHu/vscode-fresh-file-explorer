@@ -7,7 +7,7 @@ export type MenuAction =
   | 'diff' | 'open' | 'history' | 'openCommit'
   | 'copyRelative' | 'copyAbsolute' | 'copyName' | 'copyUrl'
   | 'reveal' | 'openDefault'
-  | 'discard' | 'restoreBase' | 'resurrect'
+  | 'discard' | 'discardAll' | 'restoreBase' | 'resurrect'
   | 'expand' | 'collapse'
 
 export interface MenuItem {
@@ -31,6 +31,7 @@ const LABELS: Record<MenuAction, string> = {
   reveal: 'Reveal in File Explorer',
   openDefault: 'Open in Default App',
   discard: 'Discard Changes',
+  discardAll: 'Discard All Changes',
   restoreBase: 'Restore from Baseline',
   resurrect: 'Resurrect Deleted File',
   expand: 'Expand Subtree',
@@ -45,11 +46,13 @@ function item(action: MenuAction, extra: Partial<MenuItem> = {}): MenuItem {
  * Lists a row's entries. Files get opening, copying, revealing, and what fits their state:
  * Discard for an uncommitted change, Restore from Baseline for a file the compared branch deleted,
  * Resurrect for a file a commit deleted. Folders and repos get expanding, copying and revealing;
- * groups only expanding.
+ * groups expanding, and Pending changes discarding them all.
  */
 export function menuFor(row: VisibleRow, view: { tab: 'compare' | 'fresh'; hasBase: boolean }): MenuItem[] {
   if (row.kind === 'group') {
-    return [item('expand'), item('collapse')]
+    return row.icon === 'pending'
+      ? [item('expand'), item('collapse'), item('discardAll', { separator: true, danger: true })]
+      : [item('expand'), item('collapse')]
   }
   if (row.kind !== 'file') {
     return [
@@ -95,6 +98,20 @@ export function folderOfKey(scoped: string): { repo: string; path: string } | un
     return { repo, path }
   }
   return undefined
+}
+
+/** Lists the files below a node (a group's, for Discard All Changes), however deep; none when it isn't there. */
+export function filesUnder(nodes: readonly TreeNode[], key: string): FileRow[] {
+  const collect = (node: TreeNode): FileRow[] =>
+    node.kind === 'file' ? [node.row] : node.children.flatMap(collect)
+  for (const node of nodes) {
+    if (node.key === key) return collect(node)
+    if (node.kind !== 'file') {
+      const found = filesUnder(node.children, key)
+      if (found.length) return found
+    }
+  }
+  return []
 }
 
 /** Lists the keys of a node and of every folder, repo or group below it, for Expand Subtree and Collapse All. */

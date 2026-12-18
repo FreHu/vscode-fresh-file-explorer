@@ -9,7 +9,8 @@
   import ComparisonRow from './ComparisonRow.svelte'
   import RefField from './RefField.svelte'
   import WorkspacePicker from './WorkspacePicker.svelte'
-  import { folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
+  import { filesUnder, folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
+  import { plural } from '../../../src/utils/plural'
   import { buildTree, heatLevel, spanDays, visibleRows, type VisibleRow } from './rows'
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
@@ -385,6 +386,35 @@
     if (items.length) menu = { key, x, y, items }
   }
 
+  /**
+   * Asks before discarding every file in a Pending changes group: the ones on screen, so a search
+   * narrows what goes. Says how many go back to their committed state and how many are deleted.
+   */
+  function confirmDiscardAll(key: string): void {
+    const files = filesUnder(tree, key).filter(f => f.pending)
+    if (files.length === 0) return
+    const deleted = files.filter(f => f.status === 'U' || f.status === 'A').length
+    const reverted = files.length - deleted
+    const repo = files[0].repo
+    confirming = {
+      title: `Discard all ${plural(files.length, 'pending change')}${repo ? ` in ${repo}` : ''}?`,
+      detail: [
+        reverted ? `${plural(reverted, 'file')} go${reverted === 1 ? 'es' : ''} back to the last commit; their changes, staged or not, are lost.` : '',
+        deleted ? `${plural(deleted, 'new file')} ${deleted === 1 ? 'is' : 'are'} deleted: not committed, so git can't bring ${deleted === 1 ? 'it' : 'them'} back.` : '',
+        terms.length ? 'Only the files the search shows.' : '',
+      ].filter(Boolean).join(' '),
+      verb: 'Discard All',
+      run: async () => {
+        const answer = await orca.plugin.request('file.act', {
+          action: 'discardMany',
+          repo,
+          files: files.map(f => ({ path: f.path, status: f.status, ...(f.oldPath ? { oldPath: f.oldPath } : {}) })),
+        })
+        notice = answer.ok ? null : `${plural(answer.failed?.length ?? 0, 'file')} kept ${answer.failed?.length === 1 ? 'its' : 'their'} changes: ${answer.reason ?? 'unknown reason'}`
+      },
+    }
+  }
+
   /** Runs one right-click entry on the row it was opened on. */
   async function pick(action: MenuAction): Promise<void> {
     const key = menu?.key
@@ -398,6 +428,10 @@
           else next.add(k)
         }
       })
+      return
+    }
+    if (action === 'discardAll') {
+      confirmDiscardAll(key)
       return
     }
     const file = fileRows.get(key)
