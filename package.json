@@ -2776,7 +2776,7 @@
     "esbuild-svelte": "^0.9.5",
     "eslint": "^10.17.0",
     "gifenc": "1.0.3",
-    "jscpd": "5.4.3",
+    "jscpd": "5.4.4",
     "lucide": "^1.94.0",
     "omggif": "1.0.10",
     "playwright-core": "^1.66.1",
