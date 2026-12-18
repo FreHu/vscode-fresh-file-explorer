@@ -88,7 +88,7 @@ interface ResolvedComparison {
   /** Commits on target but not source; fetched only when the diff is empty, for its message. */
   targetOnlyCommits: number | undefined;
   /** Set when the target is an `X~N` past the root commit: the commits that exist (the diff covers all of them). */
-  availableCommits?: number;
+  availableCommits: number | undefined;
   /** Committer time (ms) of the base the diff runs against; undefined while loading, or when the base is the empty tree. */
   baseTime: number | undefined;
   /** Commit time (ms) of a fixed source (a SHA or tag), which ends the work the comparison covers; undefined for HEAD or a branch. */
@@ -110,6 +110,29 @@ interface ResolvedComparison {
   auto: boolean;
   /** Hide files marked reviewed for this comparison (per-comparison, from the saved record). */
   hideReviewed: boolean;
+}
+
+/** The fields a diff load fills in. A new one goes here too, so every reset clears it. */
+type LoadedDiff = Pick<ResolvedComparison,
+  "files" | "rawFiles" | "tree" | "error" | "invalidRef" | "mergeCone" | "targetOnlyCommits"
+  | "availableCommits" | "baseTime" | "sourceTime" | "sourceBranch" | "hasCommitInfo">;
+
+/** Returns the not-yet-loaded state, shown as "Loading…" until the next load fills it. */
+function unloadedDiff(): LoadedDiff {
+  return {
+    files: undefined,
+    rawFiles: undefined,
+    tree: undefined,
+    error: undefined,
+    invalidRef: false,
+    mergeCone: undefined,
+    targetOnlyCommits: undefined,
+    availableCommits: undefined,
+    baseTime: undefined,
+    sourceTime: undefined,
+    sourceBranch: undefined,
+    hasCommitInfo: false,
+  };
 }
 
 /**
@@ -406,14 +429,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     }
 
     if (markStale) {
-      cmp.files = undefined;
-      cmp.rawFiles = undefined;
-      cmp.tree = undefined;
-      cmp.error = undefined;
-      cmp.invalidRef = false;
-      cmp.mergeCone = undefined;
-      cmp.targetOnlyCommits = undefined;
-      cmp.availableCommits = undefined;
+      Object.assign(cmp, unloadedDiff());
       this.fireChange();
     }
 
@@ -463,18 +479,12 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       await this.reconcileReviewed(cmp);
     } catch (err) {
       if (this.loadingTokens.get(id) !== myToken) return;
-      cmp.error = String(err);
-      cmp.invalidRef = isInvalidRefError(err);
-      cmp.files = [];
-      cmp.rawFiles = [];
-      cmp.tree = undefined;
-      cmp.mergeCone = undefined;
-      cmp.targetOnlyCommits = undefined;
-      cmp.availableCommits = undefined;
-      cmp.baseTime = undefined;
-      cmp.sourceTime = undefined;
-      cmp.sourceBranch = undefined;
-      cmp.hasCommitInfo = false;
+      Object.assign(cmp, unloadedDiff(), {
+        error: String(err),
+        invalidRef: isInvalidRefError(err),
+        files: [],
+        rawFiles: [],
+      });
       log(`branchCompare: failed to load comparison ${id} (${cmp.source}..${cmp.target} in ${cmp.repoFullPath}) — ${err}`, "warn");
     }
 
@@ -767,13 +777,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
         if (refsChanged) {
           existing.source = sc.source;
           existing.target = sc.target;
-          existing.files = undefined;
-          existing.rawFiles = undefined;
-          existing.tree = undefined;
-          existing.error = undefined;
-          existing.invalidRef = false;
-          existing.mergeCone = undefined;
-          existing.targetOnlyCommits = undefined;
+          Object.assign(existing, unloadedDiff());
           // A different ref pair is a different diff — stale review checkmarks
           // would be actively misleading, not just outdated.
           this.clearReviewed(sc.id);
@@ -786,13 +790,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
         // diffMode change invalidates the diff — drop cached files so it reloads.
         if (existing.diffMode !== sc.diffMode) {
           existing.diffMode = sc.diffMode;
-          existing.files = undefined;
-          existing.rawFiles = undefined;
-          existing.tree = undefined;
-          existing.error = undefined;
-          existing.invalidRef = false;
-          existing.mergeCone = undefined;
-          existing.targetOnlyCommits = undefined;
+          Object.assign(existing, unloadedDiff());
           // merge vs full is a different file set — same reasoning as a ref change.
           this.clearReviewed(sc.id);
         }
@@ -805,19 +803,9 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
           source: sc.source,
           target: sc.target,
           label: sc.label,
-          files: undefined,
-          rawFiles: undefined,
-          tree: undefined,
-          error: undefined,
-          invalidRef: false,
-          mergeCone: undefined,
-          targetOnlyCommits: undefined,
+          ...unloadedDiff(),
           groupingMode: sc.groupingMode,
           diffMode: sc.diffMode,
-          hasCommitInfo: false,
-          baseTime: undefined,
-          sourceTime: undefined,
-          sourceBranch: undefined,
           auto: sc.auto ?? false,
           hideReviewed: sc.hideReviewed ?? false,
         });
