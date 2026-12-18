@@ -3,6 +3,7 @@
   import { highlightLines } from './highlight'
   import { diffStats, parseUnifiedDiff, wholeFileRows, type DiffRow } from './parse'
   import { sideLabel, type DiffRequest } from './request'
+  import { findMatches, firstMatchFrom, rowTexts } from './find'
 
   const orca = (window as unknown as { orca: OrcaFrameApi }).orca
 
@@ -10,7 +11,7 @@
     | { state: 'loading' }
     | { state: 'failed'; message: string }
     | { state: 'binary'; request: DiffRequest }
-    | { state: 'done'; request: DiffRequest; rows: DiffRow[]; oldLines: string[]; newLines: string[] }
+    | { state: 'done'; request: DiffRequest; rows: DiffRow[]; oldLines: string[]; newLines: string[]; texts: string[] }
 
   let shown = $state<Shown>({ state: 'loading' })
   /** Names the repo whose shared tab this is, from the request file it opened on. */
@@ -41,7 +42,8 @@
         : answer.newText === null
           ? wholeFileRows(lineCount(answer.oldText), 'deleted')
           : parseUnifiedDiff(answer.diff)
-      shown = { state: 'done', request, rows, oldLines, newLines }
+      const texts = rowTexts(rows, answer.oldText?.split('\n') ?? [], answer.newText?.split('\n') ?? [])
+      shown = { state: 'done', request, rows, oldLines, newLines, texts }
     } catch (error) {
       shown = { state: 'failed', message: message(error) }
     }
@@ -58,6 +60,112 @@
     const { repo, path } = shown.request
     const result = await orca.plugin.request(what, { repo, path })
     notice = result.opened ? null : `Didn't open: ${result.reason ?? 'unknown reason'}`
+  }
+
+  // ── Find (Ctrl+F) ──
+  let findOpen = $state(false)
+  let query = $state('')
+  let matchCase = $state(false)
+  let current = $state(-1)
+  let findBox: HTMLInputElement | undefined = $state()
+  let rowsEl: HTMLDivElement | undefined = $state()
+  const matches = $derived(findOpen && shown.state === 'done' ? findMatches(shown.texts, query, matchCase) : [])
+
+  /** Opens the find bar, taking the selected text as the query when there is some. */
+  function openFind(): void {
+    const selected = window.getSelection()?.toString() ?? ''
+    if (selected && !selected.includes('\n')) query = selected
+    findOpen = true
+    queueMicrotask(() => {
+      findBox?.focus()
+      findBox?.select()
+    })
+  }
+
+  function closeFind(): void {
+    findOpen = false
+    current = -1
+  }
+
+  /** Moves to the next match (or the previous), wrapping around. */
+  function step(by: 1 | -1): void {
+    if (matches.length === 0) return
+    current = current < 0 ? (by === 1 ? 0 : matches.length - 1) : (current + by + matches.length) % matches.length
+  }
+
+  /** Finds the row nearest the top of the view, so the first match shown is where you were reading. */
+  function topRow(): number {
+    const main = rowsEl?.parentElement
+    if (!main || !rowsEl) return 0
+    const top = main.getBoundingClientRect().top
+    const row = [...rowsEl.children].findIndex(el => el.getBoundingClientRect().bottom > top)
+    return Math.max(0, row)
+  }
+
+  // A new query starts at the first match from where you were reading.
+  $effect(() => {
+    void query
+    void matchCase
+    current = findOpen ? firstMatchFrom(matches, topRow()) : -1
+  })
+
+  /** Makes a range over [start, end) of an element's text, across the token spans that colour it. */
+  function textRange(el: Element, start: number, end: number): Range | undefined {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    let at = 0
+    let started = false
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent?.length ?? 0
+      if (!started && start < at + length) {
+        range.setStart(node, start - at)
+        started = true
+      }
+      if (started && end <= at + length) {
+        range.setEnd(node, end - at)
+        return range
+      }
+      at += length
+    }
+    return undefined
+  }
+
+  // Paints the matches over the coloured lines without touching their markup, and keeps the current one in view.
+  $effect(() => {
+    const registry = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights
+    if (!registry || typeof Highlight === 'undefined') return
+    const codeOf = (row: number) => rowsEl?.children[row]?.querySelector('.code')
+    const ranges = matches.map(m => { const el = codeOf(m.row); return el ? textRange(el, m.start, m.end) : undefined })
+    registry.set('ffe-find', new Highlight(...ranges.filter((r): r is Range => r !== undefined)))
+    const now = ranges[current]
+    registry.set('ffe-find-current', now ? new Highlight(now) : new Highlight())
+    if (current >= 0) rowsEl?.children[matches[current].row]?.scrollIntoView({ block: 'nearest' })
+    return () => {
+      registry.delete('ffe-find')
+      registry.delete('ffe-find-current')
+    }
+  })
+
+  function onFindKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter' || event.key === 'F3') {
+      event.preventDefault()
+      step(event.shiftKey ? -1 : 1)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      closeFind()
+    }
+  }
+
+  function onPageKey(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault()
+      openFind()
+    } else if (event.key === 'F3' && findOpen) {
+      event.preventDefault()
+      step(event.shiftKey ? -1 : 1)
+    } else if (event.key === 'Escape' && findOpen) {
+      closeFind()
+    }
   }
 
   $effect(() => {
@@ -87,7 +195,22 @@
   })
 </script>
 
+<svelte:window onkeydown={onPageKey} />
+
 <div class="page">
+  {#if findOpen && shown.state === 'done'}
+    <div class="find" role="search">
+      <input type="text" aria-label="Find in the diff" placeholder="Find" spellcheck="false" bind:this={findBox} bind:value={query} onkeydown={onFindKey} />
+      <button class="toggle" class:on={matchCase} title="Match case" aria-label="Match case" aria-pressed={matchCase}
+        onclick={() => (matchCase = !matchCase)}><i class="codicon codicon-case-sensitive"></i></button>
+      <span class="count" class:none={query !== '' && matches.length === 0}>
+        {query === '' ? '' : matches.length === 0 ? 'No results' : `${current + 1} of ${matches.length}`}
+      </span>
+      <button title="Previous match (Shift+Enter)" aria-label="Previous match" onclick={() => step(-1)} disabled={matches.length === 0}><i class="codicon codicon-arrow-up"></i></button>
+      <button title="Next match (Enter)" aria-label="Next match" onclick={() => step(1)} disabled={matches.length === 0}><i class="codicon codicon-arrow-down"></i></button>
+      <button title="Close (Escape)" aria-label="Close find" onclick={closeFind}><i class="codicon codicon-close"></i></button>
+    </div>
+  {/if}
   {#if shown.state === 'done' || shown.state === 'binary'}
     {@const request = shown.request}
     <header>
@@ -117,7 +240,7 @@
     {:else if shown.rows.length === 0}
       <div class="empty">No changes.</div>
     {:else}
-      <div class="rows">
+      <div class="rows" bind:this={rowsEl}>
         {#each shown.rows as row, i (i)}
           {#if row.kind === 'hunk'}
             <div class="row hunk"><span class="num"></span><span class="num"></span><span class="sign"></span><span class="code">{row.header}</span></div>
@@ -137,9 +260,74 @@
 
 <style>
   .page {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100vh;
+  }
+  /* The find bar floats over the top right of the diff, as an editor's does. */
+  .find {
+    position: absolute;
+    top: 40px;
+    right: 20px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: var(--orca-popover, var(--vscode-editor-background));
+    border: 1px solid var(--vscode-panel-border);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    font-size: 12px;
+  }
+  .find input {
+    width: 200px;
+    height: 24px;
+    padding: 0 6px;
+    font: inherit;
+    font-family: var(--ffe-code-font, var(--vscode-editor-font-family));
+    color: var(--vscode-input-foreground);
+    background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border);
+    border-radius: 4px;
+  }
+  .find input:focus {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+  }
+  .find .count {
+    min-width: 72px;
+    padding: 0 6px;
+    color: var(--vscode-descriptionForeground);
+    font-variant-numeric: tabular-nums;
+  }
+  .find .count.none {
+    color: var(--vscode-errorForeground);
+  }
+  .find button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--vscode-foreground);
+    cursor: pointer;
+  }
+  .find button:hover:not(:disabled) {
+    background: var(--vscode-toolbar-hoverBackground);
+  }
+  .find button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .find .toggle.on {
+    color: var(--vscode-focusBorder);
+    background: var(--vscode-toolbar-hoverBackground);
   }
   header {
     display: flex;

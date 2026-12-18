@@ -167,3 +167,7 @@ html.light .tk-column2 { color: #098658; }
 html.light .tk-column3 { color: #0070c1; }
 html.light .tk-column4 { color: #795e26; }
 .tk-delimiter { color: var(--vscode-descriptionForeground); }
+
+/* The diff editor's find (Ctrl+F): every match, and the one it's on. Painted with the CSS highlight API, so the code's colours stay. */
+::highlight(ffe-find) { background-color: var(--vscode-editor-findMatchHighlightBackground); }
+::highlight(ffe-find-current) { background-color: rgba(234, 140, 8, 0.75); color: #fff; }
