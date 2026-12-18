@@ -6,6 +6,7 @@ import * as path from 'node:path'
 import './protocol'
 
 import { log, setLogSink } from '../../src/utils/log'
+import { AnswerPages } from './paging'
 import { getCurrentBranch, getDefaultBranch } from '../../src/git/gitCommitQueries'
 import { isSameBranch, workspaceChoices, workspaceTitle } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
@@ -25,6 +26,9 @@ interface Workspace {
 
 /** Remembers the last discovery per workspace, so a compare or fresh load doesn't rescan folders. */
 const discovered = new Map<string, Workspace>()
+
+/** Holds the later parts of answers too large for one Orca message, until the page fetches them. */
+const pages = new AnswerPages()
 
 async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promise<Workspace | { error: string }> {
   const context = await orca.host.call('workspace.readContext')
@@ -162,7 +166,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const info = findRepo(ws, repo)
     const history = await loadHistory(info, filePath)
-    return plainJson({ ...history, mode: 'fileHistory' as const, display: displayOptions(await orca.settings.get()) })
+    return pages.page({ ...history, mode: 'fileHistory' as const, display: displayOptions(await orca.settings.get()) })
   })
 
   orca.panels.handle('diff.open', async request => {
@@ -186,7 +190,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('diff.load', async request => {
     const ws = await requireWorkspace(orca)
     const diff = await loadDiff(findRepo(ws, request.repo), request)
-    return plainJson({ ...diff, request, display: displayOptions(await orca.settings.get()) })
+    return pages.page({ ...diff, request, display: displayOptions(await orca.settings.get()) })
   })
 
   orca.panels.handle('file.act', async act => {
@@ -246,6 +250,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     return plainJson({ commit: { sha: waiting.sha, label: waiting.label } })
   })
 
+  orca.panels.handle('answer.part', ({ id, index }) => ({ text: pages.part(id, index) }))
+
   orca.panels.handle('watch.ensure', async () => {
     const ws = await focusedWorkspace(orca, false)
     return { watching: !('error' in ws) }
@@ -254,7 +260,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('compare.load', async ({ source, target }) => {
     const ws = await requireWorkspace(orca)
     const from = source?.trim() || HEAD_SOURCE
-    return { repos: await Promise.all(ws.repos.map(r => loadCompare(r, from, target.trim() || 'HEAD~10'))) }
+    return pages.page({ repos: await Promise.all(ws.repos.map(r => loadCompare(r, from, target.trim() || 'HEAD~10'))) })
   })
 
   orca.panels.handle('refs.list', async () => {
@@ -264,7 +270,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('fresh.load', async ({ days }) => {
     const ws = await requireWorkspace(orca)
-    return { repos: await Promise.all(ws.repos.map(r => loadFresh(r, days))) }
+    return pages.page({ repos: await Promise.all(ws.repos.map(r => loadFresh(r, days))) })
   })
 
   orca.panels.handle('file.open', async ({ repo, path: filePath }) => {

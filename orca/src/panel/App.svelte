@@ -15,6 +15,7 @@
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
+  import { requestPaged } from '../pagedRequest'
   import { filterRepos, searchTerms } from './search'
   import { commitComparison, comparisonsKey, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
 
@@ -166,7 +167,7 @@
       load = loader(() => compareLoads[id], l => { if (workspaceRoot === root && comparisons.some(c => c.id === id)) compareLoads[id] = l }, () => {
         // Reads the comparison when the load starts, so a queued rerun picks up edited refs.
         const c = comparisons.find(c => c.id === id)
-        return c?.target ? orca.plugin.request('compare.load', { source: c.source, target: c.target }) : Promise.resolve({ repos: [] })
+        return c?.target ? requestPaged(orca, 'compare.load', { source: c.source, target: c.target }) : Promise.resolve({ repos: [] })
       })
       comparisonLoaders.set(id, load)
     }
@@ -180,7 +181,7 @@
     },
     // days 0 asks for pending changes only.
     fresh: (() => {
-      const load = loader(() => freshLoad, l => (freshLoad = l), () => orca.plugin.request('fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 }))
+      const load = loader(() => freshLoad, l => (freshLoad = l), () => requestPaged(orca, 'fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 }))
       return quiet => { stale.fresh = false; return load(quiet) }
     })(),
   }

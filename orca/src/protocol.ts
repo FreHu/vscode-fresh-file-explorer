@@ -1,6 +1,7 @@
 // The panel <-> worker contract, declared once: the panel (src/panel/) and src/worker.ts both read it.
 import type { CommitData, CommitDisplayOptions } from '../../src/webview/messages'
 import type { DiffRequest } from './diff/request'
+import type { PagedText } from './paging'
 export {}
 
 declare module 'orca' {
@@ -76,6 +77,17 @@ declare module 'orca' {
     | { action: 'resurrect'; repo: string; path: string; commit: string }
     | { action: 'clipboard'; text: string }
 
+  /**
+   * What the paged requests answer once their parts are joined: they can outgrow Orca's 1 MiB cap,
+   * so they travel as text in parts (paging.ts). Read one with `requestPaged`.
+   */
+  interface PagedAnswers {
+    'compare.load': { repos: RepoFiles[] }
+    'fresh.load': { repos: RepoFiles[] }
+    'history.load': { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory'; display: CommitDisplayOptions; paths: Record<string, string> }
+    'diff.load': { request: DiffRequest; oldText: string | null; newText: string | null; diff: string; binary: boolean; display: CommitDisplayOptions }
+  }
+
   interface PluginRequests {
     /** Runs one right-click action; `paths` and `remoteUrl` answer with text to copy. */
     'file.act': { input: FileAct; output: { ok: boolean; reason?: string; absolute?: string; relative?: string; url?: string; failed?: string[] } }
@@ -92,29 +104,25 @@ declare module 'orca' {
     'workspace.list': { output: { workspaces: WorkspaceChoice[] } }
     /** Shows another workspace in Orca, as clicking it in the sidebar does; the panel follows. */
     'workspace.open': { input: { id: string }; output: { opened: boolean; reason?: string } }
-    /** Files changed between `target` and HEAD, plus pending changes, per repo. */
+    /** Files changed between `target` and HEAD, plus pending changes, per repo; paged (PagedAnswers). */
     /** `source` defaults to HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. */
-    'compare.load': { input: { source?: string; target: string }; output: { repos: RepoFiles[] } }
+    'compare.load': { input: { source?: string; target: string }; output: PagedText }
     /** Branches, tags and recent commits per repo, for the Compare fields' picker. */
     'refs.list': { output: { repos: RepoRefs[] } }
-    /** Files changed in the last `days` days (fractions for hours; 0 for pending only), pending first, per repo. */
-    'fresh.load': { input: { days: number }; output: { repos: RepoFiles[] } }
+    /** Files changed in the last `days` days (fractions for hours; 0 for pending only), pending first, per repo; paged. */
+    'fresh.load': { input: { days: number }; output: PagedText }
+    /** One later part of a paged answer (see paging.ts). */
+    'answer.part': { input: { id: string; index: number }; output: { text: string } }
     /** Opens a file of the focused workspace in an Orca editor tab. */
     'file.open': { input: { repo: string; path: string }; output: { opened: boolean; reason?: string } }
     /** Opens the File History editor for one file of the focused workspace. */
     'history.open': { input: { repo: string; path: string }; output: { opened: boolean; reason?: string } }
-    /** The file's commits, newest first, as the history page draws them. */
-    'history.load': {
-      input: { repo: string; path: string }
-      output: { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory'; display: CommitDisplayOptions; paths: Record<string, string> }
-    }
+    /** The file's commits, newest first, as the history page draws them; paged. */
+    'history.load': { input: { repo: string; path: string }; output: PagedText }
     /** Opens the diff editor's tab (one per repo, reused) on one file's diff. */
     'diff.open': { input: DiffRequest; output: { opened: boolean; reason?: string } }
-    /** Both versions of the file and git's diff of them, for the diff editor to draw. */
-    'diff.load': {
-      input: DiffRequest
-      output: { request: DiffRequest; oldText: string | null; newText: string | null; diff: string; binary: boolean; display: CommitDisplayOptions }
-    }
+    /** Both versions of the file and git's diff of them, for the diff editor to draw; paged. */
+    'diff.load': { input: DiffRequest; output: PagedText }
     /** Starts watching the focused workspace again if the worker restarted since. */
     'watch.ensure': { output: { watching: boolean } }
     /**

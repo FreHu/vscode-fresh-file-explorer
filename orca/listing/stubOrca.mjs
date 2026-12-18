@@ -27,11 +27,12 @@ export function installStubOrca(data) {
   window.orca = {
     plugin: {
       // An answer keyed `name input-as-JSON` answers that input only; a bare `name` answers any.
+      // Answers the paged requests (paging.ts) as the worker does: JSON text, here in one part.
       request: async (name, input) => {
         const exact = `${name} ${JSON.stringify(input ?? null)}`;
-        if (data.answers[exact] !== undefined) return data.answers[exact];
-        if (!(name in data.answers) || data.answers[name] === undefined) throw new Error(`stub has no answer for ${name}`);
-        return data.answers[name];
+        const answer = data.answers[exact] !== undefined ? data.answers[exact] : data.answers[name];
+        if (answer === undefined) throw new Error(`stub has no answer for ${name}`);
+        return ["compare.load", "fresh.load", "history.load", "diff.load"].includes(name) ? { text: JSON.stringify(answer) } : answer;
       },
       on: () => disposable,
     },

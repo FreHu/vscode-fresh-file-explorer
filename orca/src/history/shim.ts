@@ -7,6 +7,7 @@ import type { OrcaFrameApi } from 'orca/frame'
 import type { GitLogLFromWebview, GitLogLToWebview } from '../../../src/webview/messages'
 import type { DiffRequest } from '../diff/request'
 import { highlightHunk } from '../diff/hunkHighlight'
+import { requestPaged } from '../pagedRequest'
 import '../protocol'
 
 const orcaFrame = (window as unknown as { orca: OrcaFrameApi }).orca
@@ -33,7 +34,7 @@ async function load(): Promise<void> {
     const doc = await orcaFrame.document!.get()
     const text = doc.content.kind === 'text' ? doc.content.text : ''
     const request = JSON.parse(text) as { repo: string; path: string }
-    const { paths, ...answer } = await orcaFrame.plugin.request('history.load', request)
+    const { paths, ...answer } = await requestPaged(orcaFrame, 'history.load', request)
     const subjects = Object.fromEntries(answer.commits.map(c => [c.hash, c.message.split('\n')[0].trim()]))
     shown = { ...request, order: answer.commits.map(c => c.hash), paths, subjects }
     window.postMessage({ command: 'setCommits', ...answer, openCommitTitle: OPEN_COMMIT_TITLE } satisfies GitLogLToWebview, '*')

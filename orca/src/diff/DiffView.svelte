@@ -4,6 +4,7 @@
   import { diffStats, parseUnifiedDiff, wholeFileRows, type DiffRow } from './parse'
   import { sideLabel, type DiffRequest } from './request'
   import { findMatches, firstMatchFrom, rowTexts } from './find'
+  import { requestPaged } from '../pagedRequest'
 
   const orca = (window as unknown as { orca: OrcaFrameApi }).orca
 
@@ -29,7 +30,7 @@
       const request = JSON.parse(text) as DiffRequest
       scope = request.scope ?? scope
       shown = { state: 'loading' }
-      const answer = await orca.plugin.request('diff.load', request)
+      const answer = await requestPaged(orca, 'diff.load', request)
       if (answer.binary) {
         shown = { state: 'binary', request }
         return
