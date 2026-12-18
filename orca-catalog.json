@@ -18,9 +18,9 @@
       ],
       "releases": [
         {
-          "version": "0.3.1",
-          "commit": "a9969069602bfe94a97e11a20e80c58d6c8b55a8",
-          "contentHash": "bd69869b3353038bd46599e82cd25df6c02e3a7f81a14b1fabb846fd7ad5d92b",
+          "version": "0.4.0",
+          "commit": "21455e071bb4f8b0b6c6debb3814e43ee19d5311",
+          "contentHash": "cd9df7571c28335387064c0174b629134252ad0e4f9bab327a97e579b38a68ff",
           "execution": "trusted-worker",
           "minimumOrca": "1.4.291",
           "name": "Fresh File Explorer",
@@ -64,34 +64,74 @@
             "cover": {
               "path": "orca/plugin/assets/cover.png",
               "alt": "Fresh File Explorer: what changed lately, across every repo in your workspace folder, beside the panel listing changed files coloured by age",
-              "sha256": "a6e16bcecf28e9dab760c59431e3f00327da64c7924d1ca14ecf80514bf4e9b8",
+              "sha256": "1ab5ddf7ef8b30543cd34d34dd80380fd6f1c92d79f5a0d4847dd26a79013572",
               "width": 1280,
               "height": 800
             },
             "screenshots": [
               {
                 "path": "orca/plugin/assets/screenshot-1.png",
-                "alt": "A file's diff with syntax colours and line numbers, opened from the Compare panel listing the files changed against HEAD~5 in each repo",
-                "sha256": "46e0e4fd77f70ce7f62af97860d9c722aacdd67d13edc200ef5fe0adc1743bd4",
+                "alt": "A file's diff with syntax colours, opened from the Compare panel: changes since the v1.0.0 tag, folded, above the files changed against HEAD~5",
+                "sha256": "b0adb0e58fb8043ba632f75b7aae9912d9606318e9665d116217aa17fb28f2e1",
                 "width": 1280,
                 "height": 800
               },
               {
                 "path": "orca/plugin/assets/screenshot-2.png",
                 "alt": "The Fresh panel lists the files changed in the last week, grouped by commit with pending changes first and names coloured by age",
-                "sha256": "f20fcc44f009a9c25979aea0f60d618a7a42de087f7182495cea666160798b45",
+                "sha256": "4750be6ed770873d3e87b6390267525a7b27b9eadaf6b069d5a7e27deff5611a",
                 "width": 1280,
                 "height": 800
               },
               {
                 "path": "orca/plugin/assets/screenshot-3.png",
                 "alt": "The Fresh panel grouped by author, with exact dates and times on each file",
-                "sha256": "4f11690269e2bc563d28675760e09024518eda1a7aa65f7b588966a8d209ef76",
+                "sha256": "178043fb0325c7cb248a2fc260d2e0c6c6f22c70251a4c75bd7336352f15f064",
                 "width": 1280,
                 "height": 800
               }
             ]
           },
+          "license": "MIT",
+          "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
+          "homepage": "https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca"
+        },
+        {
+          "version": "0.3.1",
+          "commit": "a9969069602bfe94a97e11a20e80c58d6c8b55a8",
+          "contentHash": "bd69869b3353038bd46599e82cd25df6c02e3a7f81a14b1fabb846fd7ad5d92b",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "Fresh File Explorer",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Fresh Files"
+            },
+            {
+              "kind": "customEditors",
+              "name": "File History",
+              "detail": ".ffehistory"
+            },
+            {
+              "kind": "customEditors",
+              "name": "Diff",
+              "detail": ".ffediff"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "settings:own"
+          ],
+          "fileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
+          "editorFileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
           "license": "MIT",
           "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
           "homepage": "https://marketplace.visualstudio.com/items?itemName=frehu.fresh-file-explorer"
