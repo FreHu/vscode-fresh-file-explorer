@@ -103,9 +103,19 @@ function writeCatalog() {
   writeFileSync(CATALOG, `${JSON.stringify(catalog, null, 2)}\n`);
 }
 
+/**
+ * Lists built files Orca's community directory refuses: "executables, native modules, archives,
+ * symlinks", and fonts other than WOFF/WOFF2. `orca plugin validate` doesn't check these; the
+ * directory's indexer does, after the release is tagged and too late to change.
+ */
+function refusedFiles() {
+  const refused = /\.(ttf|otf|exe|dll|so|dylib|node|wasm|zip|tar|gz|tgz|7z|rar|jar|pyc|class)$/i;
+  return files(BUILD).filter(f => refused.test(f)).map(f => `${f}: Orca's directory refuses this kind of file`);
+}
+
 function check() {
   build();
-  const problems = pluginProblems();
+  const problems = [...pluginProblems(), ...refusedFiles()];
   if (problems.length) problems.unshift("orca/plugin isn't what this commit builds; `node orca/release.mjs <version>` makes it:");
   const listed = existsSync(CATALOG) ? JSON.parse(readFileSync(CATALOG, "utf8")).plugins[0].releases[0]?.version : undefined;
   if (listed !== sourceVersion()) problems.push(`orca-catalog.json lists ${listed ?? "no release"} first, not ${sourceVersion()}`);
@@ -122,6 +132,8 @@ function release(version) {
   manifest.version = version;
   writeFileSync(SOURCE_MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
   build();
+  const refused = refusedFiles();
+  if (refused.length) fail(refused);
   sh("orca plugin validate orca/build");
   rmSync(PLUGIN, { recursive: true, force: true });
   cpSync(BUILD, PLUGIN, { recursive: true });
