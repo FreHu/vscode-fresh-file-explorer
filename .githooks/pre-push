@@ -1,9 +1,13 @@
 #!/bin/sh
-# Pre-push gate. Runs the fast checks that nothing else enforces (no CI on
-# ordinary pushes — release.yml only fires on v* tags). Mirrors the gates a
-# human would otherwise have to remember: typecheck, lint, size ratchet, unit
-# tests. test:host is intentionally excluded — it downloads a VS Code build and
-# needs a display, far too heavy for a push hook.
+# Pre-push gate: typecheck, lint, size ratchet and unit tests before anything
+# reaches GitHub, where CI runs them again with the extension-host and UI tests.
+# test:host is left out here: it downloads a VS Code build and needs a display,
+# too heavy for a push hook.
+#
+# Pushing a v* tag also checks the committed Orca plugin: Orca's community
+# directory installs the plugin in orca/plugin/ at the newest v* tag, and
+# records each version for good, so the tag must point at a commit whose
+# orca/plugin is that commit's own build.
 #
 # Bypass for a genuine emergency with:  git push --no-verify
 set -e
@@ -11,6 +15,15 @@ set -e
 # In a linked worktree git exports GIT_DIR to hooks; the unit tests' temp repos
 # would inherit it and rewrite this repository's config and index.
 unset $(git rev-parse --local-env-vars)
+
+# git passes one line per ref pushed: <local ref> <local sha> <remote ref> <remote sha>.
+version_tag=""
+tagged_sha=""
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/tags/v*) version_tag="$remote_ref"; tagged_sha="$local_sha" ;;
+  esac
+done
 
 echo "pre-push: compile…"
 npm run compile
@@ -23,5 +36,15 @@ npm run ratchet
 
 echo "pre-push: unit tests…"
 npm run test:unit
+
+if [ -n "$version_tag" ]; then
+  echo "pre-push: ${version_tag#refs/tags/} tags the Orca plugin too; checking orca/plugin is this commit's build…"
+  # The check builds the working tree, so it speaks for the tag only when the tag is HEAD.
+  if [ "$(git rev-parse "$tagged_sha^{commit}")" != "$(git rev-parse HEAD)" ]; then
+    echo "pre-push: ${version_tag#refs/tags/} isn't HEAD; check out the tagged commit and push again, so its Orca plugin can be checked."
+    exit 1
+  fi
+  node orca/release.mjs check
+fi
 
 echo "pre-push: all gates passed."
