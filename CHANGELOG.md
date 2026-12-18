@@ -1,8 +1,11 @@
 # Change Log
 
-## [Unreleased]
+## [1.20.0]
 
 ### New
+
+- For vscode, also 1.19.0. The publish failed and I didn't notice. Only openVSX got 1.19.
+- Fresh File Explorer now also available as an [Orca](https://orca.dev/) plugin.
 
 - **Display settings across the extension.** `freshFileExplorer.showAuthor`, `freshFileExplorer.showDate` and the new `freshFileExplorer.dateFormat` apply to rows, group headers, commit pickers, Diff Search and the File History and Line/Function History pages, not only to Fresh Files descriptions. Hover tooltips always show the author and both date forms.
   - `dateFormat`: `relative` (`2h`, the default) or `exact` (`2026-12-14 14:47`, local time). File History rows and tooltips now carry the time, so commits of one day tell apart.
@@ -96,12 +99,14 @@
 - Files `.gitattributes` marks generated (`linguist-generated` or `gitlab-generated`, e.g. lockfiles) are labelled "generated" in Fresh Files and Branch Compare. *Show / Hide Generated Files* in the view menu (setting `hideGeneratedFiles`) hides them.
 - Respects vscode setting `git.ignoredRepositories` (and submodules inside them).
 - `files.exclude` added support for the `!` key such as `"!node_modules/@types": true`, introduced in VS Code 1.145.
-- The extension ships as a single bundled file: it is smaller and loads about 4× faster (120ms->30ms on my machine).
+- The extension ships as a single bundled file: it is smaller and loads about 4× faster (120ms-&gt;30ms on my machine).
 
 ### Docs
+
 - READMEs were updated to show the current UI in screenshots and GIFs. The process was automated so they won't go stale again.
 
 ### UI Tests
+
 - Is essentially what also makes the screenshots. Adding them revealed a bunch of small bugs, listed below.
 
 ### Fixes
@@ -177,7 +182,7 @@
 
 ### Fresh Files
 
-#### Manual loading 
+#### Manual loading
 
 You can now turn off the Fresh File Explorer part of the Fresh File Explorer.
 
@@ -187,7 +192,7 @@ Set `freshFileExplorer.freshFileLoading: "manual"` to disable FFE reading git hi
 - Anything you explicitly invoke (search in fresh files, the stonks panel, enabling the heatmap) requests a load.
 - Once the load is requested, the view stays live for the rest of the session.
 
-#### Commit-graph advice 
+#### Commit-graph advice
 
 When a repository's history load is measurably slow
   and the repo has no git commit-graph, a one-time notification offers the
@@ -206,29 +211,29 @@ Examines your recent git history for files that usually change together with wha
 
 - Triggered from the lightbulb in the Pinned Items view, or right-clicking a file (Fresh Files, Explorer, or the editor). With no file given it checks your pending changes; with nothing pending, the active editor's file.
 - Results land in **Pinned Items** as suggestions: lightbulb icon, evidence in
-  the description. A run that finds nothing appears as a completed item, so you know that an attempt was made.
+the description. A run that finds nothing appears as a completed item, so you know that an attempt was made.
 - **Works across repositories** where commit messages carry ticket ids
-  (recognized out of the box: JIRA/Linear/YouTrack-style keys, ClickUp task
-  ids, Azure Boards `AB#…` references, Shortcut `sc-…` stories, and CVE ids;
-  other trackers via `freshFileExplorer.cochange.ticketPattern`; GitHub-style
-  `#123` is deliberately not joined — issue numbers are per-repo).
+(recognized out of the box: JIRA/Linear/YouTrack-style keys, ClickUp task
+ids, Azure Boards `AB#…` references, Shortcut `sc-…` stories, and CVE ids;
+other trackers via `freshFileExplorer.cochange.ticketPattern`; GitHub-style
+`#123` is deliberately not joined — issue numbers are per-repo).
 - To avoid noisy results, couplings need repeated recent evidence. Files that co-change with everything (locale files), bulk commits, and couplings that died in a refactor are all attempted to be filtered out. This is a hard balance to strike which is why the feature is labelled experimental for now.
 - Settings: `freshFileExplorer.cochange.lookbackDays`,
-  `freshFileExplorer.cochange.maxSuggestions`,
-  `freshFileExplorer.cochange.ticketPattern`.
+`freshFileExplorer.cochange.maxSuggestions`,
+`freshFileExplorer.cochange.ticketPattern`.
 
 ### Fixes
 
 - Branch comparison settings - Use icons instead of dropdowns (mode, grouping) - it's fewer clicks and fits more when the tab isn't full-width
 - Blame heatmap gutter decorations - fix slight visual misalignment
 - Blame heatmap - deleted-lines gutter badges no longer linger (and leak) after
-  the heatmap bails out on a file — e.g. when the file grows past the line
-  limit or blame fails on a re-apply.
+the heatmap bails out on a file — e.g. when the file grows past the line
+limit or blame fails on a re-apply.
 - CodeStonks: the chart no longer briefly renders unfiltered full-history data
-  when the panel opens mid-refresh, and moving the panel to another editor
-  group no longer desyncs the highlighted repo from the charted one.
+when the panel opens mid-refresh, and moving the panel to another editor
+group no longer desyncs the highlighted repo from the charted one.
 - Repo discovery no longer double-walks the workspace (and double-fires
-  dependent reloads like Branch Compare) when a refresh lands mid-discovery.
+dependent reloads like Branch Compare) when a refresh lands mid-discovery.
 
 ## [1.14.0]
 
@@ -275,6 +280,7 @@ Examines your recent git history for files that usually change together with wha
 - File rows now follow the **Sort Order** setting (consistent with Fresh Files).
 
 ### General
+
 - Detect repo added/removed automatically - no longer requires a manual refresh
 - AI co-authorship is surfaced with a clanker icon 🤖 on the commit label. The detection is e-mail based, and common ones are built in. Custom clankers can be specified in settings: `freshFileExplorer.aiCoAuthorEmails`
 - Miscellaneous improvements to tree labels
@@ -295,6 +301,7 @@ Examines your recent git history for files that usually change together with wha
 ### Respect `.mailmap`
 
 ### Time windows
+
 - Time windows everywhere now accept duration tokens including sub-day (e.g. `6h, 2w, 1mo`). The defaults have been refined (your set windows are untouched by this).
 
 ### Diff Search (pickaxe)
@@ -312,6 +319,7 @@ Examines your recent git history for files that usually change together with wha
 - A "focus source control" action was added to the pending changes group (visible in commit/author/moon phase grouping modes)
 
 ## [1.11.0]
+
 - Branch Compare now has its own left-click toggle (Open Changes / Open File), independent of Fresh Files and defaulting to diffs. The left-click toggle buttons now alternate their icons (file ↔ diff) to reflect the current mode.
 - "Open All Changes" (Branch Compare) now opens a single multi-diff editor instead of one tab per file 
 - Fix: "Open All Found Files" (Diff Search) opened only the last file (a recycled preview tab); all files now open as quiet background tabs
@@ -342,9 +350,11 @@ Examines your recent git history for files that usually change together with wha
 
 A new tree view that surfaces saved branch-to-branch comparisons. Each row is one `source..target` ref pair.
 
-| Settings panel                                                   | Tree view                                                |
-| ---------------------------------------------------------------- | -------------------------------------------------------- |
+
+| Settings panel                                                      | Tree view                                                   |
+| ------------------------------------------------------------------- | ----------------------------------------------------------- |
 | ![branch compare settings](docs/img/branch-comparison-settings.png) | ![branch compare view](docs/img/branch-comparison-view.png) |
+
 
 #### How it works
 
@@ -384,6 +394,7 @@ The same panel hosts the blame heatmap on/off toggle, the auto-apply-on-open swi
 - More attempts to make the readme not a wall of text
 
 ## Notes
+
 - More additions are to be expected in future versions regarding blame, comparisons and heatmaps. Some extensions arguably still do some things better, but I wanted to focus on doing something original rather than rip them off. The baseline comparison mode is as far as I know genuinely unique, and my branch comparison settings are quite powerful and easy to set up compared to others'.
 
 ## [1.9.0]
@@ -401,7 +412,6 @@ Per-line gutter coloring + faint background wash inside the editor — a line-le
 ![baseline-heatmap](docs/img/baseline-heatmap.png)
 
 Reuses the file heatmap's `freshFileExplorer.heatmap.age*` palette plus a new `added*` palette, all customizable via `workbench.colorCustomizations`.
-
 
 Full details: [docs/heatmap.md](docs/heatmap.md).
 
@@ -433,7 +443,6 @@ Several Fresh Files actions now also appear in the regular VS Code File Explorer
 - **Reveal in Source Control View**
 - **Copy Remote URL**
 - **Copy Subtree Structure** — when invoked from a folder in the regular File Explorer, walks the full subtree and respects `.gitignore`. Inside the Fresh Files tree it scopes to fresh files only.
-
 
 ## [1.8.0]
 
@@ -487,9 +496,11 @@ Rename files and folders directly from the right-click menu or with `F2`.
 Now available for fresh files and pinned items. 
 
 Behavior:
+
 - For 2 selected files, opens a simple comparison (like file explorer)
 
 Unlike file explorer, you are not limited to two files
+
 - For 3, opens a multi-diff (1-2, 1-3, 2-3). no further questions here, as the result set is still manageable
 - For 3+, asks if you want to compare one vs rest or all permutations (1-2,1-3,1-4,2-3,3-4) and so on
   - If you choose one vs rest, you must also pick which is the base file
@@ -512,20 +523,24 @@ The tree view can now be switched into a flat list. See also some new config opt
 You need to have the extension installed and enable `freshFileExplorer.codeTelescopeIntegration` for this to work.
 
 ## [1.3.0]
+
 ### Vastly improved performance
-  
+
 #### Percieved performance
-  - Incremental loading (repo discovery, then pending, then historical changes)
-  - Historical changes keep loading in the background up to your maximum configured time window.
-    - You can also choose to fire an incremental update after each historical time window is ready (`freshFileExplorer.incrementalTreeLoading`). You probably don't need to enable this but it helped me make a more impressive gif of the loading process.
-    - Changing time windows after the initial load no longer requires a refresh of git history, barring events like switching branches or pulling changes.
-    - Changing time windows in the quick pick now does a live preview so I can show off how fast it is.
-  
+
+- Incremental loading (repo discovery, then pending, then historical changes)
+- Historical changes keep loading in the background up to your maximum configured time window.
+  - You can also choose to fire an incremental update after each historical time window is ready (`freshFileExplorer.incrementalTreeLoading`). You probably don't need to enable this but it helped me make a more impressive gif of the loading process.
+  - Changing time windows after the initial load no longer requires a refresh of git history, barring events like switching branches or pulling changes.
+  - Changing time windows in the quick pick now does a live preview so I can show off how fast it is.
+
 #### Real performance
-  - Making changes in one repo will not trigger any refreshing in another.
-  - Rendering a large tree is much faster.
+
+- Making changes in one repo will not trigger any refreshing in another.
+- Rendering a large tree is much faster.
 
 ### Right click options
+
 - Copy + paste
 - Delete
 - Expand, copy structure now also available on repo level
@@ -536,8 +551,8 @@ You need to have the extension installed and enable `freshFileExplorer.codeTeles
 - I still consider this experimental but it's much better than the nothing in the previous version.
 
 ### Smaller things
-- `[NEW]` - Reveal active file in tree. `freshFileExplorer.autoReveal` can be configured
 
+- `[NEW]` - Reveal active file in tree. `freshFileExplorer.autoReveal` can be configured
 - `[CHANGE]` - Pinned items are now a separate view. This was done so that they can properly stay at the top (or moved elsewhere). Previously they would be covered by sticky folders when scrolling down in the tree.
 - `[NERFED]` - Showing added/removed lines (`freshFileExplorer.description.showLineChanges`) now only applies to pending changes. I didn't like the performance impact it had on the entire history.
 - `[FIX]` - Discarding staged files silently doing nothing
@@ -546,11 +561,13 @@ You need to have the extension installed and enable `freshFileExplorer.codeTeles
 - `[IMPROVED]` - Recursive expand occasionally failing to expand parts of the tree
 
 ## [1.2.1]
+
 - `[FIX]` heatmap flickering
 - `[FIX]` status labels for rename/copy not having proper names
 - `[FIX]` potential inconsistency in commit ordering (author vs committer date)
 
 ## [1.2.0]
+
 - [NEW] Pathspec can be set per-repo to limit git output
 - [NEW] Scoping to folders
 - [NEW] Right click options to copy file paths, remote url, or folder structure (as bullet points)
@@ -569,17 +586,21 @@ You need to have the extension installed and enable `freshFileExplorer.codeTeles
 - [VSIX] Removed files that don't need to be there
 
 ## [1.1.2]
+
 - [NEW] Create files action on folder level
 - [CONFIG] Support older vscode engine (cursor runs on 1.105.1)
 
 ## [1.1.1]
-- `[FIX]` Repos not in immediate subfolders not discovered https://github.com/FreHu/vscode-fresh-file-explorer/issues/1
+
+- `[FIX]` Repos not in immediate subfolders not discovered [https://github.com/FreHu/vscode-fresh-file-explorer/issues/1](https://github.com/FreHu/vscode-fresh-file-explorer/issues/1)
 
 ## [1.1]
+
 - `[NEW]` History search tools (pickaxe, -L, history view)
 - `[NEW]` Change counts in tree view (lines added/removed)
 
 ## [1.0.7]
+
 - `[NEW]` Menu button for search editor - open all found files
 - `[NEW]` Menu button for search editor - copy paths of found files (absolute/relative)
 - `[NEW]` Create new files directly from the tree view - right-click any file to create a sibling file
@@ -591,20 +612,24 @@ You need to have the extension installed and enable `freshFileExplorer.codeTeles
 - `[REMOVED]` "Expand All" from toolbar, it was janky anyway (still available via right-click on folders)
 
 ## [1.0.6]
+
 - `[NEW]` Search in found files
 - `[REWORK]` Search include pattern length limitation - no longer truncates, now batches into multiple search editors
 - `[CONFIG]` Search editor is now the default preference
 
 ## [1.0.5]
+
 - `[NEW]` Open commit - right click a file to open its last commit in a multi-diff editor
 - `[REMOVED]` Welcome view with initialize repository button (pretty useless and briefly flashed during loading before we figure out there is a repo)
 - `[FIX]` Open changes of new file in git history was broken
 
 ## [1.0.4]
+
 - `[NEW]` Grouping options
 - `[NEW]` Heatmap
 
 ## [1.0.3]
+
 - `[NEW]` Pin items to the top of the view or use the section as a todo list
 
 ## [1.0.2]
