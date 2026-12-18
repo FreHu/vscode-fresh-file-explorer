@@ -8,6 +8,11 @@ import { png, writeTranscript } from "../demo/scenes/agentScreenshots.mjs";
 import { git, withVSCode } from "./harness.mjs";
 
 const rowIn = (page, paneTitle, text) => pane(page, paneTitle).locator(".monaco-list-row", { hasText: text }).first();
+// Matches an agent screenshot row by its "read 5m" description. writeTranscript also leaves each shot
+// in docs/shots/ as a pending file, whose row has the same name, and the list reuses row elements,
+// so .first() on the name alone picks either one.
+const shotRow = (page, paneTitle, name) => pane(page, paneTitle)
+  .locator(".monaco-list-row", { hasText: new RegExp(`${name.replace(/\./g, "\\.")}\\s*(read|written|pasted)\\b`) }).first();
 
 test("A4: Fresh Files lists a repo's agent screenshots under the repo, over the time window", async () => {
   await withVSCode("a4-agent-screenshots-fresh-files", {
@@ -26,7 +31,7 @@ test("A4: Fresh Files lists a repo's agent screenshots under the repo, over the 
     const group = rowIn(page, "Fresh Files", "Agent screenshots");
     await group.waitFor({ timeout: 30000 });
     if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
-    await rowIn(page, "Fresh Files", "cart-empty.png").waitFor({ timeout: 30000 });
+    await shotRow(page, "Fresh Files", "cart-empty.png").waitFor({ timeout: 30000 });
   });
 });
 
@@ -61,7 +66,7 @@ test("A2: a screenshot outside every repo shows in the top row, from a session t
     const group = rowIn(page, "Branch Compare", "Agent screenshots outside repos");
     await group.waitFor({ timeout: 30000 });
     if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
-    const row = rowIn(page, "Branch Compare", "outside-shot.png");
+    const row = shotRow(page, "Branch Compare", "outside-shot.png");
     await row.waitFor({ timeout: 10000 });
     // Copy Contents is on every agent screenshot row.
     await row.click({ button: "right" });
@@ -87,8 +92,8 @@ test("A3: two selected agent screenshots open side by side with Compare Selected
     const group = rowIn(page, "Branch Compare", "Agent screenshots");
     await group.waitFor({ timeout: 30000 });
     if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
-    const after = rowIn(page, "Branch Compare", "checkout-after.png");
-    const empty = rowIn(page, "Branch Compare", "cart-empty.png");
+    const after = shotRow(page, "Branch Compare", "checkout-after.png");
+    const empty = shotRow(page, "Branch Compare", "cart-empty.png");
     await after.waitFor({ timeout: 10000 });
     await after.click();
     await empty.click({ modifiers: ["Control"] });
@@ -124,7 +129,7 @@ test("A1: a screenshot an agent reads while VS Code runs appears without a refre
     const group = rowIn(page, "Branch Compare", "Agent screenshots");
     await group.waitFor({ timeout: 30000 });
     if ((await group.getAttribute("aria-expanded")) !== "true") { await group.locator(".monaco-tl-twistie").click(); }
-    await rowIn(page, "Branch Compare", "checkout-after.png").waitFor({ timeout: 10000 });
+    await shotRow(page, "Branch Compare", "checkout-after.png").waitFor({ timeout: 10000 });
     // Startup runs several scans (repo discovery, auto-follow); one still queued would read the append too.
     await page.waitForTimeout(3000);
 
@@ -136,6 +141,6 @@ test("A1: a screenshot an agent reads while VS Code runs appears without a refre
     appendFileSync(transcript, lines.map(l => JSON.stringify(l)).join("\n") + "\n");
 
     // Nothing else refreshes Branch Compare here: only the transcript watcher can bring the row in.
-    await rowIn(page, "Branch Compare", "live-update.png").waitFor({ timeout: 15000 });
+    await shotRow(page, "Branch Compare", "live-update.png").waitFor({ timeout: 15000 });
   });
 });

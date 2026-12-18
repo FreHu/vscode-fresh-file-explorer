@@ -42,7 +42,10 @@ export async function handleCopyContents(
   const uri = arg instanceof vscode.Uri
     ? arg
     : arg?.resourceUri ?? treeViews.map(tv => tv.selection[0]?.resourceUri).find(u => u) ?? activeTabUri();
-  if (uri?.scheme !== "file") { return; }
+  if (uri?.scheme !== "file") {
+    log(`Copy Contents: nothing to copy (${uri ? `a ${uri.scheme}: resource` : "no item, selection or active tab"})`);
+    return;
+  }
   const file = uri.fsPath;
   const name = path.basename(file);
   let size: number;

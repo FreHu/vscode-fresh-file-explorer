@@ -30,6 +30,10 @@ async function pendingFreshFiles(page) {
   }
   await setPaneExpanded(page, "Fresh Files", true);
   await selectTimeWindow(page, "Pending changes");
+  // The repo row gains its branch once the git extension has read HEAD, and that redraws the whole
+  // tree. A redraw drops every row handle in the extension host until the rows are fetched again,
+  // so a menu entry run during it gets no item. Waiting for the branch puts the menu after it.
+  await rowIn(page, "Fresh Files", "orbit-shop").filter({ hasText: "main" }).waitFor({ timeout: 20000 });
 }
 
 test("CC1: an image row in Fresh Files offers Copy Contents next to the usual file entries", async () => {
@@ -51,7 +55,8 @@ test("CC2: Copy Contents on a text file puts its text on the clipboard", async (
     await row.waitFor({ timeout: 20000 });
     await row.click({ button: "right" });
     await runMenuItem(page, "Copy Contents");
-    await page.waitForTimeout(500);
+    // The status bar confirms the copy ran; without it the paste below reads an empty clipboard.
+    await page.locator(".statusbar", { hasText: "Copied the text of notes.md" }).waitFor({ timeout: 5000 });
 
     // Paste into a new untitled editor and read it back.
     await page.keyboard.press("Control+N");

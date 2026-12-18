@@ -83,11 +83,12 @@ jobs:
         env:
           UI_VSCODE_VERSION: ${{ matrix.vscode }}
 
-      # Each failing test leaves its window screenshot and extension log here.
+      # Each failing test leaves its window screenshot and extension log here. Only those: the test
+      # folders also hold the VS Code profile and the fixture repo, which made the artifact 171 MB.
       - name: Upload failure screenshots and logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-test-failures-${{ matrix.name }}
-          path: .scratch/claude/ui-tests
+          path: .scratch/claude/ui-tests/*/*.failure.*
           retention-days: 14
