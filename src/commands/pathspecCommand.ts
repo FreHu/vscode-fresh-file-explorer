@@ -1,5 +1,4 @@
 import * as vscode from "vscode";
-import * as path from "path";
 import { FreshFileItem, FreshFilesTreeItem } from "../fresh-files/freshFileTreeItems";
 import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { asNormalizedRepoPath, NormalizedRepoPath } from "../pathTypes";
@@ -8,6 +7,7 @@ import { log } from "../extension/logger";
 import { ConfigService } from "../config/configService";
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
 import { pickOne } from "./commandUtils";
+import { findRepoForFolderPath } from "../utils/workspaceRepos";
 
 /**
  * Prompt the user to set (or clear) a git log pathspec for the given repo node.
@@ -184,25 +184,11 @@ export function handleClearFolderScope(
   freshFileProvider.setFolderScope(repoInfo.normalizedRepoPath, undefined);
 }
 
-/**
- * Find the normalized repo path that contains the given normalized folder path.
- */
+/** Finds the innermost repo that owns the folder, or is rooted at it. */
 function findRepoForFolder(
   normalizedFolderPath: string,
   freshFileProvider: FreshFileProvider,
 ): { normalizedRepoPath: NormalizedRepoPath } | undefined {
-  for (const folder of freshFileProvider.workspaceFolders) {
-    for (const repoRelPath of folder.gitRepos) {
-      const repoFullPath = repoRelPath
-        ? normalizePath(path.join(folder.path, repoRelPath)) as NormalizedRepoPath
-        : normalizePath(folder.path) as NormalizedRepoPath;
-      if (
-        normalizedFolderPath === repoFullPath ||
-        normalizedFolderPath.startsWith(repoFullPath + "/")
-      ) {
-        return { normalizedRepoPath: repoFullPath };
-      }
-    }
-  }
-  return undefined;
+  const repo = findRepoForFolderPath(freshFileProvider.workspaceFolders, normalizedFolderPath);
+  return repo && { normalizedRepoPath: repo.normalizedPath };
 }

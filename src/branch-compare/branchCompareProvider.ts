@@ -33,7 +33,7 @@ import {
 } from "./branchCompareGroupingBuilder";
 import { AbsolutePath, NormalizedRepoPath } from "../pathTypes";
 import { normalizePath } from "../utils";
-import { listWorkspaceRepos } from "../utils/pathUtils";
+import { listWorkspaceRepos } from "../utils/workspaceRepos";
 import { GroupingMode } from "../fresh-files/groupingMode";
 import { DiffMode } from "./branchCompareConstants";
 import { defaultComparisonLabel, displayRef, emptyComparisonMessage } from "./comparisonLabel";

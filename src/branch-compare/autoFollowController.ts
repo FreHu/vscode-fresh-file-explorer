@@ -5,7 +5,7 @@ import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { ConfigService } from "../config/configService";
 import { getCurrentBranch, getDefaultBranch, getRefDistancesFromHead } from "../git/gitCommitQueries";
 import { log } from "../extension/logger";
-import { listWorkspaceRepos } from "../utils/pathUtils";
+import { listWorkspaceRepos } from "../utils/workspaceRepos";
 import { AbsolutePath, NormalizedRepoPath } from "../pathTypes";
 import {
   computeDesiredFollows,

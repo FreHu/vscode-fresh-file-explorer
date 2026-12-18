@@ -6,7 +6,7 @@ import { AgentMediaFileItem, AgentMediaGroupItem, AgentMediaMoreItem } from "../
 import { getCommitTime } from "../git/gitCommitQueries";
 import { NormalizedRepoPath } from "../pathTypes";
 import { normalizePath } from "../utils";
-import { listWorkspaceRepos } from "../utils/pathUtils";
+import { listWorkspaceRepos } from "../utils/workspaceRepos";
 import { WorkspaceFolderInfo } from "../types";
 import { TimeWindow } from "./timeWindowUtils";
 

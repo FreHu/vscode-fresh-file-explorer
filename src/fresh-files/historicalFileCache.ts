@@ -1,10 +1,9 @@
-import * as path from "path";
 import * as v8 from "v8";
 
 import { AbsolutePath, NormalizedRepoPath } from "../pathTypes";
 import { CommitStats, DatedFileMetadata, FileMetadata, WorkspaceFolderInfo } from "../types";
-import { normalizePath } from "../utils";
 import type { CacheRepoStats } from "../webview/messages";
+import { listWorkspaceRepos } from "../utils/workspaceRepos";
 
 export type { CacheRepoStats };
 
@@ -111,16 +110,10 @@ export class HistoricalFileCache {
     workspaceFolders: WorkspaceFolderInfo[],
     repoPathspecs: Map<NormalizedRepoPath, string>,
   ): boolean {
-    for (const folder of workspaceFolders) {
-      for (const repoRelPath of folder.gitRepos) {
-        const repoFullPath = repoRelPath ? path.join(folder.path, repoRelPath) : folder.path;
-        const normalizedRepoPath = normalizePath(repoFullPath) as NormalizedRepoPath;
-        const entry = this.cache.get(normalizedRepoPath);
-        if (!entry || entry.maxDays < days) { return false; }
-        if (entry.pathspec !== repoPathspecs.get(normalizedRepoPath)) { return false; }
-      }
-    }
-    return true;
+    return listWorkspaceRepos(workspaceFolders).every(({ normalizedPath }) => {
+      const entry = this.cache.get(normalizedPath);
+      return entry !== undefined && entry.maxDays >= days && entry.pathspec === repoPathspecs.get(normalizedPath);
+    });
   }
 
   /**
@@ -156,16 +149,11 @@ export class HistoricalFileCache {
     currentFreshFiles: Map<AbsolutePath, FileMetadata>,
   ): Map<AbsolutePath, FileMetadata> {
     const newHistorical = new Map<AbsolutePath, DatedFileMetadata>();
-    for (const folder of workspaceFolders) {
-      for (const repoRelPath of folder.gitRepos) {
-        const repoFullPath = repoRelPath ? path.join(folder.path, repoRelPath) : folder.path;
-        const normalizedRepoPath = normalizePath(repoFullPath) as NormalizedRepoPath;
-        const entry = this.cache.get(normalizedRepoPath);
-        if (!entry) { continue; }
-        const filtered = this.filterToWindow(entry.sortedByDate, days);
-        for (const [absPath, metadata] of filtered) {
-          newHistorical.set(absPath, metadata);
-        }
+    for (const { normalizedPath } of listWorkspaceRepos(workspaceFolders)) {
+      const entry = this.cache.get(normalizedPath);
+      if (!entry) { continue; }
+      for (const [absPath, metadata] of this.filterToWindow(entry.sortedByDate, days)) {
+        newHistorical.set(absPath, metadata);
       }
     }
 
@@ -200,21 +188,14 @@ export class HistoricalFileCache {
    * Uses v8.serialize for accurate byte measurement — call on demand only.
    */
   getStats(workspaceFolders: WorkspaceFolderInfo[]): CacheRepoStats[] {
-    const stats: CacheRepoStats[] = [];
-    for (const folder of workspaceFolders) {
-      for (const repoRelPath of folder.gitRepos) {
-        const repoFullPath = repoRelPath ? path.join(folder.path, repoRelPath) : folder.path;
-        const normalizedRepoPath = normalizePath(repoFullPath) as NormalizedRepoPath;
-        const repoLabel = repoRelPath || folder.name;
-        const entry = this.cache.get(normalizedRepoPath);
-        if (entry) {
-          const sizeBytes = v8.serialize(entry.data).byteLength;
-          stats.push({ repoLabel, repoPath: repoFullPath, entryCount: entry.data.size, sizeBytes });
-        } else {
-          stats.push({ repoLabel, repoPath: repoFullPath, entryCount: 0, sizeBytes: 0 });
-        }
-      }
-    }
-    return stats;
+    return listWorkspaceRepos(workspaceFolders).map(repo => {
+      const entry = this.cache.get(repo.normalizedPath);
+      return {
+        repoLabel: repo.repoRel || repo.folder.name,
+        repoPath: repo.repoFullPath,
+        entryCount: entry?.data.size ?? 0,
+        sizeBytes: entry ? v8.serialize(entry.data).byteLength : 0,
+      };
+    });
   }
 }

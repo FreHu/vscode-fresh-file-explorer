@@ -7,6 +7,7 @@ import { collectHistoricalChanges } from "../git/gitLogStream";
 import { collectPendingChanges } from "../git/gitPendingChanges";
 import { discoverGitReposInSubdirs, isGitRepository, isGitRepositoryRoot, probeGitDirs, readGitModulesSubmodulePaths } from "../git/gitRepoDiscovery";
 import { plural } from "../utils/plural";
+import { listWorkspaceRepos } from "../utils/workspaceRepos";
 
 /** Fully-resolved information about a single Git repository within a workspace folder. */
 export interface RepoInfo {
@@ -220,25 +221,22 @@ export class DataCollector {
   ): Promise<{ files: Map<AbsolutePath, FileMetadata>; removedPaths: AbsolutePath[] }> {
     const newFiles = new Map<AbsolutePath, FileMetadata>();
     const allRemovedPaths: AbsolutePath[] = [];
-    for (const folder of workspaceFolders) {
-      for (const repoRelativePath of folder.gitRepos) {
-        const repoFullPath = repoRelativePath ? path.join(folder.path, repoRelativePath) : folder.path;
-        try {
-          const { files, removedPaths } = await collectPendingChanges(repoRelativePath, repoFullPath, folder.path);
-          for (const [filePath, metadata] of files) {
-            const absolutePath = asAbsolutePath(normalizePath(path.join(folder.path, filePath)));
-            newFiles.set(absolutePath, metadata);
-          }
-          for (const removedPath of removedPaths) {
-            allRemovedPaths.push(asAbsolutePath(normalizePath(path.join(folder.path, removedPath))));
-          }
-          log(`Collected ${plural(files.size, "pending file")} from ${folder.name}/${repoRelativePath || "root"}`);
-        } catch (error) {
-          log(
-            `Failed to get pending changes from ${folder.name}/${repoRelativePath || "root"}: ${String(error)}`,
-            "warn",
-          );
+    for (const { folder, repoRel: repoRelativePath, repoFullPath } of listWorkspaceRepos(workspaceFolders)) {
+      try {
+        const { files, removedPaths } = await collectPendingChanges(repoRelativePath, repoFullPath, folder.path);
+        for (const [filePath, metadata] of files) {
+          const absolutePath = asAbsolutePath(normalizePath(path.join(folder.path, filePath)));
+          newFiles.set(absolutePath, metadata);
         }
+        for (const removedPath of removedPaths) {
+          allRemovedPaths.push(asAbsolutePath(normalizePath(path.join(folder.path, removedPath))));
+        }
+        log(`Collected ${plural(files.size, "pending file")} from ${folder.name}/${repoRelativePath || "root"}`);
+      } catch (error) {
+        log(
+          `Failed to get pending changes from ${folder.name}/${repoRelativePath || "root"}: ${String(error)}`,
+          "warn",
+        );
       }
     }
     return { files: newFiles, removedPaths: allRemovedPaths };

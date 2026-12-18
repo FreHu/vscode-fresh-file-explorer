@@ -9,7 +9,7 @@ import { log } from "../extension/logger";
 import { normalizePath } from "../utils";
 import { getWebviewAssetUris, webviewOptions } from "../utils/webviewPanelOptions";
 import { NormalizedRepoPath } from "../pathTypes";
-import { listWorkspaceRepos } from "../utils/pathUtils";
+import { listWorkspaceRepos } from "../utils/workspaceRepos";
 import { getBranchCompareSettingsHtml } from "./branchCompareSettingsPanelUI";
 import {
   BranchCompareSettingsFromWebview,
