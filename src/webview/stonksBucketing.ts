@@ -10,15 +10,18 @@ import type { StonksDataPoint, XAxisMode } from "./messages";
  * heatmap) take the committer's offset into account separately.
  */
 
+/** Returns midnight UTC of the Monday that starts `d`'s ISO week. */
+function weekStartUTC(d: Date): Date {
+  const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dow = day.getUTCDay() || 7; // Sunday=7 for ISO week (Monday-based)
+  day.setUTCDate(day.getUTCDate() - dow + 1);
+  return day;
+}
+
 export function bucketKey(iso: string, mode: XAxisMode): string {
   if (mode === "day") { return iso.substring(0, 10); }
   const d = new Date(iso);
-  if (mode === "week") {
-    const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    const dow = day.getUTCDay() || 7; // Sunday=7 for ISO week (Monday-based)
-    day.setUTCDate(day.getUTCDate() - dow + 1);
-    return day.toISOString().substring(0, 10);
-  }
+  if (mode === "week") { return weekStartUTC(d).toISOString().substring(0, 10); }
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
@@ -27,12 +30,7 @@ export function bucketStartISO(iso: string, mode: XAxisMode): string {
   if (mode === "day") {
     return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())).toISOString();
   }
-  if (mode === "week") {
-    const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    const dow = day.getUTCDay() || 7;
-    day.setUTCDate(day.getUTCDate() - dow + 1);
-    return day.toISOString();
-  }
+  if (mode === "week") { return weekStartUTC(d).toISOString(); }
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
 }
 

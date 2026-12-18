@@ -408,8 +408,7 @@ export class BlameHeatmapController implements vscode.Disposable {
 
   /** Remove all blame heatmap decorations from an editor. */
   private clearEditor(editor: vscode.TextEditor): void {
-    for (const dt of this.decorationTypes) { editor.setDecorations(dt, []); }
-    for (const dt of this.addedDecorationTypes) { editor.setDecorations(dt, []); }
+    this.clearLineDecorations(editor);
     // Disposing the deletion types removes them from all editors automatically.
     this.deletions.disposeFor(editor.document.uri.fsPath);
   }
@@ -834,9 +833,13 @@ export class BlameHeatmapController implements vscode.Disposable {
    * working-tree side of a diff and we need to scrub leftover markers.
    */
   private clearEditorDecorations(editor: vscode.TextEditor): void {
-    for (const dt of this.decorationTypes) { editor.setDecorations(dt, []); }
-    for (const dt of this.addedDecorationTypes) { editor.setDecorations(dt, []); }
+    this.clearLineDecorations(editor);
     this.deletions.clearFromEditor(editor);
+  }
+
+  /** Clears the age and added-line decorations from one editor; deletion markers are left to the caller. */
+  private clearLineDecorations(editor: vscode.TextEditor): void {
+    for (const dt of [...this.decorationTypes, ...this.addedDecorationTypes]) { editor.setDecorations(dt, []); }
   }
 
   /**

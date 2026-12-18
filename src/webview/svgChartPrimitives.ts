@@ -75,10 +75,10 @@ export function renderYAxis(
 
 // ── Line / area paths ─────────────────────────────────────────────────────────
 
-export function renderLinePathScaled(
-  values: number[], top: number, bandH: number, _plotW: number,
-  n: number, xStep: number, color: string, min: number, max: number,
-  pad: ChartPadding,
+/** Builds the SVG path data ("M x,y L x,y …") through the first `n` values, scaled to the band. */
+function linePathData(
+  values: number[], top: number, bandH: number, n: number, xStep: number,
+  min: number, max: number, pad: ChartPadding,
 ): string {
   const range = max - min || 1;
   let path = "";
@@ -87,6 +87,15 @@ export function renderLinePathScaled(
     const y = top + bandH - ((values[i] - min) / range) * bandH;
     path += (i === 0 ? "M" : "L") + `${x},${y}`;
   }
+  return path;
+}
+
+export function renderLinePathScaled(
+  values: number[], top: number, bandH: number, _plotW: number,
+  n: number, xStep: number, color: string, min: number, max: number,
+  pad: ChartPadding,
+): string {
+  const path = linePathData(values, top, bandH, n, xStep, min, max, pad);
   return `<path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/>`;
 }
 
@@ -106,15 +115,8 @@ export function renderLineArea(
 ): string {
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const range = max - min || 1;
-  let linePath = "";
-  let areaPath = "";
-  for (let i = 0; i < n; i++) {
-    const x = pad.left + i * xStep;
-    const y = top + bandH - ((values[i] - min) / range) * bandH;
-    linePath += (i === 0 ? "M" : "L") + `${x},${y}`;
-    areaPath += (i === 0 ? "M" : "L") + `${x},${y}`;
-  }
+  const linePath = linePathData(values, top, bandH, n, xStep, min, max, pad);
+  let areaPath = linePath;
   areaPath += `L${pad.left + (n - 1) * xStep},${top + bandH}`;
   areaPath += `L${pad.left},${top + bandH}Z`;
   const fill = useGradient ? "url(#areaGrad)" : "none";

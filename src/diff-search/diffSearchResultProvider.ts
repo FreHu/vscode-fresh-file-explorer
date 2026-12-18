@@ -331,13 +331,7 @@ export class DiffSearchResultProvider implements vscode.TreeDataProvider<DiffSea
   private getFilesForCommit(commitHash: CommitHash): DiffSearchFileItem[] {
     // Use cached commit groups if available (much faster for large result sets)
     const commitMatches = this.commitGroupsCache?.get(commitHash);
-    const matchesToProcess = commitMatches || this.displayMatches.filter(m => m.commitHash === commitHash);
-
-    const fileGroups = groupBy(matchesToProcess, m => m.filePath);
-    const items = Array.from(fileGroups.entries()).map(
-      ([filePath, matches]) => new DiffSearchFileItem(filePath, matches.length, commitHash),
-    );
-    return sortFileItemsByName(items);
+    return fileItems(commitMatches || this.displayMatches.filter(m => m.commitHash === commitHash), commitHash);
   }
 
   /**
@@ -345,12 +339,7 @@ export class DiffSearchResultProvider implements vscode.TreeDataProvider<DiffSea
    */
   private getFilesForPending(): DiffSearchFileItem[] {
     // Use cached pending matches if available (much faster for large result sets)
-    const matchesToProcess = this.pendingMatchesCache || this.displayMatches.filter(m => !m.commitHash);
-    const fileGroups = groupBy(matchesToProcess, m => m.filePath);
-    const items = Array.from(fileGroups.entries()).map(
-      ([filePath, matches]) => new DiffSearchFileItem(filePath, matches.length, undefined) // undefined = pending
-    );
-    return sortFileItemsByName(items);
+    return fileItems(this.pendingMatchesCache || this.displayMatches.filter(m => !m.commitHash), undefined);
   }
 
   /**
@@ -396,6 +385,10 @@ export class DiffSearchResultProvider implements vscode.TreeDataProvider<DiffSea
   }
 }
 
-function sortFileItemsByName(items: DiffSearchFileItem[]): DiffSearchFileItem[] {
+/** Builds one row per file from its matches, sorted by file name; an undefined `commitHash` means pending changes. */
+function fileItems(matches: DiffMatch[], commitHash: CommitHash | undefined): DiffSearchFileItem[] {
+  const items = Array.from(groupBy(matches, m => m.filePath).entries()).map(
+    ([filePath, fileMatches]) => new DiffSearchFileItem(filePath, fileMatches.length, commitHash),
+  );
   return items.sort((a, b) => path.basename(a.filePath).localeCompare(path.basename(b.filePath)));
 }
