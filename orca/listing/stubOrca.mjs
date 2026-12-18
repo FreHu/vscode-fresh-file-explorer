@@ -3,7 +3,8 @@
 // listing.mjs; passed to Playwright's addInitScript, so it runs in every frame of the page.
 
 /**
- * Installs window.orca in this frame. `data.answers` maps request names to answers; a File History
+ * Installs window.orca in this frame. `data.answers` maps request names to answers (or
+ * `name {input as JSON}` to the answer for that input alone); a File History
  * frame also gets `data.historyRequest` as its document. Runs inside the page, so it must be
  * self-contained.
  */
@@ -25,7 +26,10 @@ export function installStubOrca(data) {
   const disposable = { dispose() {} };
   window.orca = {
     plugin: {
-      request: async name => {
+      // An answer keyed `name input-as-JSON` answers that input only; a bare `name` answers any.
+      request: async (name, input) => {
+        const exact = `${name} ${JSON.stringify(input ?? null)}`;
+        if (data.answers[exact] !== undefined) return data.answers[exact];
         if (!(name in data.answers) || data.answers[name] === undefined) throw new Error(`stub has no answer for ${name}`);
         return data.answers[name];
       },

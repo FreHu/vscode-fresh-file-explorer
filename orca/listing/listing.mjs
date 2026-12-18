@@ -38,6 +38,7 @@ buildSubmoduleWorkspace(workspace);
 const { collect } = await loadCollector();
 const data = await collect(workspace, "shop-workspace", {
   target: "HEAD~5",
+  release: "v1.0.0",
   days: 7,
   historyRepo: "orbit-shop",
   historyPath: "src/checkout/payment.ts",
@@ -47,6 +48,7 @@ rmSync(root, { recursive: true, force: true });
 const answers = {
   "workspace.current": data.workspace,
   "compare.load": data.compare,
+  [`compare.load ${JSON.stringify({ source: "", target: "v1.0.0" })}`]: data.releaseCompare,
   "fresh.load": data.fresh,
   "watch.ensure": { watching: true },
 };
@@ -63,7 +65,7 @@ function windowPage({ left }) {
     : left === "history"
     ? `<div class="tab">payment.ts.ffehistory</div><iframe id="history" src="${history}"></iframe>`
     : `<div class="hero"><h1>Fresh File Explorer</h1><p>What changed lately, across every repo in your workspace folder.</p>
-       <ul><li>Any ref against any ref</li><li>Recent files by time window</li><li>Live as agents edit</li><li>File history with every change</li></ul></div>`;
+       <ul><li>Any ref against any ref, side by side</li><li>Recent files by time window</li><li>Live as agents edit</li><li>File history with every change</li></ul></div>`;
   return `<!DOCTYPE html><html><head><style>
     body { margin: 0; background: #0a0a0a; color: #e5e5e5; font-family: "Segoe UI", system-ui, sans-serif; display: flex; height: ${HEIGHT}px; width: ${WIDTH}px; overflow: hidden; }
     .editor { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -77,16 +79,26 @@ function windowPage({ left }) {
   </style></head><body><div class="editor">${editor}</div><iframe id="panel" src="${panel}"></iframe></body></html>`;
 }
 
+// The Compare shots keep two comparisons, "since the release" folded above the rolling HEAD~5,
+// saved under the fixture workspace's folder as the panel saves them.
+const twoComparisons = {
+  [`comparisons:${data.workspace.root}`]: JSON.stringify([
+    { id: "release", source: "", target: "v1.0.0" },
+    { id: "main", source: "", target: "HEAD~5" },
+  ]),
+};
 const SHOTS = [
   {
     file: "cover.png",
     left: "hero",
-    storage: { tab: "compare", target: "HEAD~5", "grouping.compare": "File Structure", heatmap: "true" },
+    storage: { tab: "compare", ...twoComparisons, "grouping.compare": "File Structure", heatmap: "true" },
+    foldFirst: true,
   },
   {
     file: "screenshot-1.png",
     left: "diff",
-    storage: { tab: "compare", target: "HEAD~5", "grouping.compare": "File Structure", heatmap: "false" },
+    storage: { tab: "compare", ...twoComparisons, "grouping.compare": "File Structure", heatmap: "false" },
+    foldFirst: true,
   },
   {
     file: "screenshot-2.png",
@@ -118,6 +130,10 @@ for (const shot of SHOTS) {
   await page.goto(pathToFileURL(layoutFile).href);
   const panel = page.frameLocator("#panel");
   await panel.locator(".row").first().waitFor({ timeout: 10_000 });
+  if (shot.foldFirst) {
+    const section = panel.locator("section.comparison-section").first();
+    await section.getByRole("button", { name: "Fold" }).click();
+  }
   if (shot.left === "diff") {
     await page.frameLocator("#diff").locator(".row.added").first().waitFor({ timeout: 10_000 });
   }

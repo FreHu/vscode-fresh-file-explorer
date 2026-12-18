@@ -8,6 +8,8 @@ import { WORKTREE, type DiffRequest } from '../src/diff/request'
 export interface ListingData {
   workspace: { name: string; root: string; repos: string[] }
   compare: { repos: unknown[] }
+  /** A second comparison, against `opts.release`, for the shots that show several. */
+  releaseCompare: { repos: unknown[] }
   fresh: { repos: unknown[] }
   history: unknown
   diff: unknown
@@ -16,9 +18,10 @@ export interface ListingData {
   freshWindow: string
 }
 
-export async function collect(root: string, name: string, opts: { target: string; days: number; historyRepo: string; historyPath: string }): Promise<ListingData> {
+export async function collect(root: string, name: string, opts: { target: string; release: string; days: number; historyRepo: string; historyPath: string }): Promise<ListingData> {
   const repos = await discoverRepos(asAbsolutePath(root), name)
   const compare = await Promise.all(repos.map(r => loadCompare(r, HEAD_SOURCE, opts.target)))
+  const releaseCompare = await Promise.all(repos.map(r => loadCompare(r, HEAD_SOURCE, opts.release)))
   const fresh = await Promise.all(repos.map(r => loadFresh(r, opts.days)))
   const historyRepo = repos.find(r => repoKey(r) === opts.historyRepo)
   if (!historyRepo) {
@@ -33,6 +36,7 @@ export async function collect(root: string, name: string, opts: { target: string
   return {
     workspace: { name, root, repos: repos.map(repoKey) },
     compare: { repos: compare },
+    releaseCompare: { repos: releaseCompare },
     fresh: { repos: fresh },
     history,
     diff,
