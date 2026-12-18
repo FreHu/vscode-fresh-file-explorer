@@ -1,5 +1,11 @@
 # Change Log
 
+## [1.20.1]
+
+### Fixes
+
+- The Orca plugin can be listed in Orca's community directory: its icon font ships as WOFF2, which the directory accepts, instead of TTF. The plugin now shares the extension's version number. The VS Code extension itself is unchanged.
+
 ## [1.20.0]
 
 ### New
