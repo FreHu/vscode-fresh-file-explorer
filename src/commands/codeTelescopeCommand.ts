@@ -1,12 +1,15 @@
 import * as vscode from "vscode";
 import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { toRelativePathsWithWorkspaceName } from "../utils/pathUtils";
+import { getStatusLabel } from "../utils/formatUtils";
 
 export interface FreshFileExportItem {
   absolutePath: string;
   relativePath: string;
   workspaceName: string;
   status: string | undefined;
+  /** Holds the status in words ("modified (staged)") for finders that run outside this extension. */
+  statusLabel: string;
   isPending: boolean;
   author: string | undefined;
   /** ISO date; absent for pending deletions. */
@@ -47,6 +50,7 @@ export async function handleGetFilesForCodeTelescope(
       relativePath: pathInfo[index].relativePath,
       workspaceName: pathInfo[index].workspaceName,
       status: metadata.status,
+      statusLabel: getStatusLabel(metadata.status ?? ""),
       isPending: metadata.isPending ?? false,
       author: metadata.author,
       date: metadata.date?.toISOString(),
