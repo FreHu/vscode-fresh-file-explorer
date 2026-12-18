@@ -12,6 +12,16 @@ import {
 import { plural } from "../utils/plural";
 import { renderMessageSlice, splitCommitMessage } from "./commitMessageMarkup";
 
+declare global {
+  interface Window {
+    /**
+     * Set by a host that can colour code (Orca's File History): returns each line of a commit's
+     * hunk as HTML, coloured by the file's grammar, or undefined to keep the plain lines.
+     */
+    ffeHighlightHunk?: (hunk: string, hash: string) => string[] | undefined;
+  }
+}
+
 const vscode = acquireVsCodeApi();
 
 let commits: CommitData[] = [];
@@ -185,7 +195,7 @@ function renderTimeline(): void {
 
     const hunkEl = document.createElement("div");
     hunkEl.className = "hunk";
-    hunkEl.innerHTML = `<div class="commit-body">${bodyHtml(commit.message)}</div><pre class="diff">${renderHunk(commit.hunk)}</pre>`;
+    hunkEl.innerHTML = `<div class="commit-body">${bodyHtml(commit.message)}</div><pre class="diff">${renderHunk(commit.hunk, [], commit.hash)}</pre>`;
 
     row.appendChild(header);
     row.appendChild(hunkEl);
@@ -301,16 +311,30 @@ function updateSelectionInfo(): void {
   }
 }
 
-function renderHunk(hunk: string | null, hunkLines: readonly HunkLineMatch[] = []): string {
+/** Names a hunk line's kind, as its CSS class. */
+function hunkLineClass(line: string): string {
+  if (line.startsWith("@@")) { return "diff-hunk-header"; }
+  if (line.startsWith("+"))  { return "diff-add"; }
+  if (line.startsWith("-"))  { return "diff-del"; }
+  return "diff-ctx";
+}
+
+/**
+ * Draws a commit's hunk. A host that can colour code (Orca, through `ffeHighlightHunk`) gets
+ * syntax colours on full-width rows; search matches keep the plain lines, where their marks go.
+ */
+function renderHunk(hunk: string | null, hunkLines: readonly HunkLineMatch[] = [], hash?: string): string {
   if (!hunk) { return '<span style="opacity:0.4">(no diff — file added or rename only)</span>'; }
+  const lines = hunk.split("\n");
+  const coloured = hunkLines.length === 0 && hash ? window.ffeHighlightHunk?.(hunk, hash) : undefined;
+  if (coloured) {
+    return lines.map((line, idx) => `<div class="diff-line ${hunkLineClass(line)}">${coloured[idx] || " "}</div>`).join("");
+  }
   const rangesByLine = new Map(hunkLines.map(l => [l.line, l.ranges]));
-  return hunk.split("\n").map((line, idx) => {
+  return lines.map((line, idx) => {
     const ranges = rangesByLine.get(idx);
     const body = ranges ? highlightSegments(line, ranges) : html`${line}`;
-    if (line.startsWith("@@")) { return `<span class="diff-hunk-header">${body}</span>`; }
-    if (line.startsWith("+"))  { return `<span class="diff-add">${body}</span>`; }
-    if (line.startsWith("-"))  { return `<span class="diff-del">${body}</span>`; }
-    return `<span class="diff-ctx">${body}</span>`;
+    return `<span class="${hunkLineClass(line)}">${body}</span>`;
   }).join("\n");
 }
 
@@ -413,7 +437,7 @@ function renderRowContent(idx: number, highlight: RowHighlight | null): void {
   if (msgEl) { msgEl.innerHTML = subjectHtml(commit.message, ranges); }
   if (bodyEl) { bodyEl.innerHTML = bodyHtml(commit.message, ranges); }
   if (preEl) {
-    preEl.innerHTML = renderHunk(commit.hunk, highlight ? highlight.hunkLines : []);
+    preEl.innerHTML = renderHunk(commit.hunk, highlight ? highlight.hunkLines : [], commit.hash);
   }
 }
 

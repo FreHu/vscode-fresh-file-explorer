@@ -1,10 +1,12 @@
 // Stands in for VS Code's webview API so the extension's own history page (src/webview/gitLogLPanel.ts)
 // runs unchanged in an Orca custom editor. The opened file holds `{ repo, path }`; the worker reads
 // the history and the answer arrives as the page's `setCommits` message. The page's diff buttons
-// open the plugin's diff editor; a commit's hash shows the whole commit in the panel.
+// open the plugin's diff editor; a commit's hash shows the whole commit in the panel. Hunks get the
+// diff editor's syntax colours.
 import type { OrcaFrameApi } from 'orca/frame'
 import type { GitLogLFromWebview, GitLogLToWebview } from '../../../src/webview/messages'
 import type { DiffRequest } from '../diff/request'
+import { highlightHunk } from '../diff/hunkHighlight'
 import '../protocol'
 
 const orcaFrame = (window as unknown as { orca: OrcaFrameApi }).orca
@@ -43,6 +45,9 @@ async function load(): Promise<void> {
 function pathAt(hash: string): string {
   return shown?.paths[hash] ?? shown?.path ?? ''
 }
+
+// Colours each commit's hunk with the diff editor's grammars, by the file's name at that commit.
+window.ffeHighlightHunk = (hunk, hash) => highlightHunk(hunk, pathAt(hash))
 
 /** Opens one file's diff; `oldPath` only when the file had another name on the old side. */
 function openDiff(from: string, to: string, path: string, oldPath: string): void {
