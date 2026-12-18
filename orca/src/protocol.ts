@@ -2,6 +2,7 @@
 import type { CommitData, CommitDisplayOptions } from '../../src/webview/messages'
 import type { DiffRequest } from './diff/request'
 import type { PagedText } from './paging'
+import type { WireRepoFiles } from './wire'
 export {}
 
 declare module 'orca' {
@@ -82,8 +83,8 @@ declare module 'orca' {
    * so they travel as text in parts (paging.ts). Read one with `requestPaged`.
    */
   interface PagedAnswers {
-    'compare.load': { repos: RepoFiles[] }
-    'fresh.load': { repos: RepoFiles[] }
+    'compare.load': { repos: WireRepoFiles[] }
+    'fresh.load': { repos: WireRepoFiles[] }
     'history.load': { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory'; display: CommitDisplayOptions; paths: Record<string, string> }
     'diff.load': { request: DiffRequest; oldText: string | null; newText: string | null; diff: string; binary: boolean; display: CommitDisplayOptions }
   }

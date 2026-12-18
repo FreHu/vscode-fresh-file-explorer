@@ -16,6 +16,7 @@
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
   import { requestPaged } from '../pagedRequest'
+  import { unpackRepoFiles, type WireRepoFiles } from '../wire'
   import { filterRepos, searchTerms } from './search'
   import { commitComparison, comparisonsKey, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
 
@@ -139,6 +140,9 @@
   const failedRepos = $derived(tab === 'fresh' && current.state === 'done' ? current.repos.filter(r => r.error) : [])
   const fileRows = $derived(new Map(rows.flatMap(r => (r.kind === 'file' ? [[r.key, r.row] as [string, FileRow]] : []))))
 
+  /** Rebuilds the full rows of a Fresh or Compare answer, which travels packed (wire.ts). */
+  const unpacked = (answer: { repos: WireRepoFiles[] }): { repos: RepoFiles[] } => ({ repos: answer.repos.map(unpackRepoFiles) })
+
   function message(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
   }
@@ -167,7 +171,7 @@
       load = loader(() => compareLoads[id], l => { if (workspaceRoot === root && comparisons.some(c => c.id === id)) compareLoads[id] = l }, () => {
         // Reads the comparison when the load starts, so a queued rerun picks up edited refs.
         const c = comparisons.find(c => c.id === id)
-        return c?.target ? requestPaged(orca, 'compare.load', { source: c.source, target: c.target }) : Promise.resolve({ repos: [] })
+        return c?.target ? requestPaged(orca, 'compare.load', { source: c.source, target: c.target }).then(unpacked) : Promise.resolve({ repos: [] })
       })
       comparisonLoaders.set(id, load)
     }
@@ -181,7 +185,7 @@
     },
     // days 0 asks for pending changes only.
     fresh: (() => {
-      const load = loader(() => freshLoad, l => (freshLoad = l), () => requestPaged(orca, 'fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 }))
+      const load = loader(() => freshLoad, l => (freshLoad = l), () => requestPaged(orca, 'fresh.load', { days: currentWindow.type === 'historical' ? currentWindow.days : 0 }).then(unpacked))
       return quiet => { stale.fresh = false; return load(quiet) }
     })(),
   }
