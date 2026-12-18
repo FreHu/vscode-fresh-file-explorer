@@ -19,7 +19,7 @@
   "screenshots": [
     {
       "path": "assets/screenshot-1.png",
-      "alt": "A file's diff with syntax colours and line numbers, opened from the Compare panel: a comparison against the v1.0.0 tag, folded, above one against HEAD~5 listing the files changed in each repo",
+      "alt": "A file's diff with syntax colours, opened from the Compare panel: changes since the v1.0.0 tag, folded, above the files changed against HEAD~5",
       "caption": "Diffs from any ref, every repo"
     },
     {
