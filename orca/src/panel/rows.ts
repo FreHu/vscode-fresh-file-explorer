@@ -11,12 +11,12 @@ export type GroupIcon = 'author' | 'commit' | 'pending' | 'moon'
 export type TreeNode =
   | { kind: 'repo'; key: string; label: string; error?: string; count: number; children: TreeNode[] }
   | { kind: 'folder'; key: string; label: string; count: number; children: TreeNode[] }
-  | { kind: 'group'; key: string; label: string; icon: GroupIcon; description?: string; count: number; children: TreeNode[] }
+  | { kind: 'group'; key: string; label: string; icon: GroupIcon; description?: string; count: number; commit?: FileRow; children: TreeNode[] }
   | { kind: 'file'; key: string; row: FileRow; showFolder: boolean }
 
 export type VisibleRow =
   | { kind: 'repo' | 'folder'; key: string; depth: number; label: string; count: number; expanded: boolean; error?: string }
-  | { kind: 'group'; key: string; depth: number; label: string; icon: GroupIcon; description?: string; count: number; expanded: boolean }
+  | { kind: 'group'; key: string; depth: number; label: string; icon: GroupIcon; description?: string; count: number; commit?: FileRow; expanded: boolean }
   | { kind: 'file'; key: string; depth: number; row: FileRow; showFolder: boolean }
 
 interface Folder {
@@ -139,6 +139,8 @@ function repoNodes(r: RepoFiles, mode: GroupingMode): TreeNode[] {
       icon: info.icon,
       description: info.description,
       count: rows.length,
+      // A commit's group keeps one of its rows: the commit's tooltip reads its hash, author and date.
+      ...(info.icon === 'commit' ? { commit: rows[0] } : {}),
       children: flatFiles(rows),
     }))
 }
@@ -169,7 +171,7 @@ export function visibleRows(nodes: readonly TreeNode[], collapsed: ReadonlySet<s
     }
     const expanded = !collapsed.has(node.key)
     if (node.kind === 'group') {
-      out.push({ kind: 'group', key: node.key, depth, label: node.label, icon: node.icon, description: node.description, count: node.count, expanded })
+      out.push({ kind: 'group', key: node.key, depth, label: node.label, icon: node.icon, description: node.description, count: node.count, expanded, ...(node.commit ? { commit: node.commit } : {}) })
     } else {
       out.push({ kind: node.kind, key: node.key, depth, label: node.label, count: node.count, expanded, error: node.kind === 'repo' ? node.error : undefined })
     }

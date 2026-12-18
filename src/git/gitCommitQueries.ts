@@ -180,6 +180,34 @@ export async function getCommitMessage(repoFullPath: string, commitHash: string)
   return output.trim();
 }
 
+/** Caps the hashes per git call, well inside Windows' command line limit. */
+const MESSAGES_PER_CALL = 100;
+
+/**
+ * Reads the full messages of several commits, keyed by hash, with one git call per hundred.
+ * Anything that isn't a hex object id is left out, so input can't pass git an option.
+ */
+export async function getCommitMessages(repoFullPath: string, hashes: readonly string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(hashes.filter(h => /^[0-9a-f]{4,64}$/i.test(h)))];
+  const messages = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += MESSAGES_PER_CALL) {
+    const args = ["show", "-s", "--no-color", "--format=%H%x00%B%x1e", ...ids.slice(i, i + MESSAGES_PER_CALL)];
+    const output = await execGitWithArgs(args, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
+    const byFullHash = new Map<string, string>();
+    for (const record of output.split("\x1e")) {
+      const nul = record.indexOf("\0");
+      if (nul < 0) { continue; }
+      byFullHash.set(record.slice(0, nul).trim(), record.slice(nul + 1).trim());
+    }
+    // Keyed as asked: a short hash finds the full one it starts.
+    for (const id of ids.slice(i, i + MESSAGES_PER_CALL)) {
+      const full = [...byFullHash.keys()].find(h => h.startsWith(id.toLowerCase()));
+      if (full !== undefined) { messages.set(id, byFullHash.get(full)!); }
+    }
+  }
+  return messages;
+}
+
 /** The empty tree's object id, per repository object format. */
 const EMPTY_TREE: Record<string, string> = {
   sha1: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",

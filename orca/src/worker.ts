@@ -8,7 +8,7 @@ import './protocol'
 import { log, setLogSink } from '../../src/utils/log'
 import { AnswerPages } from './paging'
 import { packRepoFiles } from './wire'
-import { getCurrentBranch, getDefaultBranch } from '../../src/git/gitCommitQueries'
+import { getCommitMessages, getCurrentBranch, getDefaultBranch } from '../../src/git/gitCommitQueries'
 import { isSameBranch, workspaceChoices, workspaceTitle } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
@@ -262,6 +262,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ws = await requireWorkspace(orca)
     const from = source?.trim() || HEAD_SOURCE
     return pages.page({ repos: (await Promise.all(ws.repos.map(r => loadCompare(r, from, target.trim() || 'HEAD~10')))).map(packRepoFiles) })
+  })
+
+  orca.panels.handle('commit.messages', async ({ repo, commits }) => {
+    const info = findRepo(await requireWorkspace(orca), repo)
+    return { messages: Object.fromEntries(await getCommitMessages(info.repoFullPath, commits)) }
   })
 
   orca.panels.handle('refs.list', async () => {

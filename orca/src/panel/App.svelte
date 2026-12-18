@@ -15,6 +15,7 @@
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
+  import { messageKey } from './tooltips'
   import { requestPaged } from '../pagedRequest'
   import { unpackRepoFiles, type WireRepoFiles } from '../wire'
   import { filterRepos, searchTerms } from './search'
@@ -139,6 +140,27 @@
   // In Compare, a failing repo says so under its own comparison.
   const failedRepos = $derived(tab === 'fresh' && current.state === 'done' ? current.repos.filter(r => r.error) : [])
   const fileRows = $derived(new Map(rows.flatMap(r => (r.kind === 'file' ? [[r.key, r.row] as [string, FileRow]] : []))))
+
+  /** Holds full commit messages by `messageKey`: the loaded rows carry only what git log's one line gives. */
+  let commitMessages = $state<Record<string, string>>({})
+  /** Remembers the commits already asked for, answered or not, so a failing one isn't asked again on every change. */
+  const askedMessages = new Set<string>()
+  // Loads the messages of the commit rows on screen, one request per repo, before anyone hovers one.
+  $effect(() => {
+    const byRepo = new Map<string, string[]>()
+    for (const row of rows) {
+      if (row.kind !== 'group' || !row.commit?.commit) continue
+      const key = messageKey(row.commit.repo, row.commit.commit)
+      if (askedMessages.has(key)) continue
+      askedMessages.add(key)
+      byRepo.set(row.commit.repo, [...(byRepo.get(row.commit.repo) ?? []), row.commit.commit])
+    }
+    for (const [repo, commits] of byRepo) {
+      orca.plugin.request('commit.messages', { repo, commits }).then(({ messages }) => {
+        commitMessages = { ...commitMessages, ...Object.fromEntries(Object.entries(messages).map(([hash, text]) => [messageKey(repo, hash), text])) }
+      }, () => undefined)
+    }
+  })
 
   /** Rebuilds the full rows of a Fresh or Compare answer, which travels packed (wire.ts). */
   const unpacked = (answer: { repos: WireRepoFiles[] }): { repos: RepoFiles[] } => ({ repos: answer.repos.map(unpackRepoFiles) })
@@ -651,6 +673,7 @@
       {terms}
       {label}
       {indent}
+      messages={commitMessages}
       onselect={key => (selected = key)}
       ontoggle={toggle}
       ondiff={key => void open(key, 'diff')}

@@ -5,6 +5,7 @@
   import { treeKeyAction } from './rows'
   import { fileIconFor, iconSvg } from './fileIcon'
   import { highlightParts } from './search'
+  import { commitTooltip, fileTooltip, messageKey } from './tooltips'
   import { Folder, FolderOpen } from 'lucide'
 
   let {
@@ -15,6 +16,7 @@
     heat,
     terms,
     indent = 0,
+    messages,
     onselect,
     ontoggle,
     ondiff,
@@ -32,6 +34,8 @@
     terms: readonly string[]
     /** Shifts every row this many pixels right, for a tree nested under a row of its own. */
     indent?: number
+    /** Holds the full commit messages loaded so far, by `messageKey`, for the commit rows' tooltips. */
+    messages: Record<string, string>
     onselect: (key: string) => void
     ontoggle: (key: string) => void
     ondiff: (key: string) => void
@@ -138,7 +142,7 @@
         {@const level = heat?.(row.row.date)}
         <span class="label {level ? '' : row.row.pending ? `pending ${statusClass(row.row.status)}` : ''}" class:deleted-file={row.row.status === 'D'}
           style:color={level ? `var(--ffe-age${level})` : undefined}
-          title={row.row.message ? `${row.row.path}\n${row.row.author ?? ''}\n${row.row.message}` : row.row.path}>
+          title={fileTooltip(row.row)}>
           {@render marked(row.row.path.slice(row.row.path.lastIndexOf('/') + 1))}
         </span>
         {#if row.showFolder && row.row.path.includes('/')}
@@ -162,7 +166,9 @@
         <i class="codicon twistie {row.expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
         {#if row.kind === 'group'}
           {#if row.icon !== 'moon'}<i class="codicon icon {GROUP_ICONS[row.icon]}"></i>{/if}
-          <span class="label" title={row.label}>{row.label}</span>
+          <span class="label" title={row.commit
+            ? commitTooltip(row.commit, row.count, messages[messageKey(row.commit.repo, row.commit.commit ?? '')])
+            : row.label}>{row.label}</span>
           {#if row.description}<span class="folder">{row.description}</span>{/if}
         {:else}
           {#if row.kind === 'repo'}

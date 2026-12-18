@@ -108,6 +108,8 @@ declare module 'orca' {
     /** Files changed between `target` and HEAD, plus pending changes, per repo; paged (PagedAnswers). */
     /** `source` defaults to HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. */
     'compare.load': { input: { source?: string; target: string }; output: PagedText }
+    /** Full messages (body and trailers) of commits in one repo, keyed by the hash asked for, for tooltips. */
+    'commit.messages': { input: { repo: string; commits: string[] }; output: { messages: Record<string, string> } }
     /** Branches, tags and recent commits per repo, for the Compare fields' picker. */
     'refs.list': { output: { repos: RepoRefs[] } }
     /** Files changed in the last `days` days (fractions for hours; 0 for pending only), pending first, per repo; paged. */
