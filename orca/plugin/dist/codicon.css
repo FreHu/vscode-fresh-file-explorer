@@ -6,7 +6,7 @@
 @font-face {
 	font-family: "codicon";
 	font-display: block;
-	src: url("./codicon.ttf?721d4c0a96379d0c13d3d5596893c348") format("truetype");
+	src: url("./codicon.woff2") format("woff2");
 }
 
 .codicon[class*='codicon-'] {
