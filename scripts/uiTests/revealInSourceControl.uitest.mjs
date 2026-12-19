@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rowIn, runContextMenu, selectTimeWindow, setPaneExpanded } from "../demo/vscodeActions.mjs";
+import { rowIn, runContextMenu, selectPendingChanges, setPaneExpanded } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 const sidebarTitle = page => page.locator(".part.sidebar .composite.title").first();
@@ -25,10 +25,9 @@ test("SC1: an unchanged file says so and stays in the Explorer; a changed one op
     }
     await setPaneExpanded(page, "orbit-shop", true);
     await setPaneExpanded(page, "Fresh Files", true);
-    await selectTimeWindow(page, "Pending changes");
+    await selectPendingChanges(page);
     // The menu entry in the Explorer needs the git extension to have opened the repo. The repo row
     // gains its branch once it has, and that redraws the tree, so the right-click comes after it.
-    await rowIn(page, "Fresh Files", "payment.ts").waitFor({ timeout: 20000 });
     await rowIn(page, "Fresh Files", "orbit-shop").filter({ hasText: "main" }).waitFor({ timeout: 20000 });
 
     await reveal(page, "orbit-shop", "package.json");

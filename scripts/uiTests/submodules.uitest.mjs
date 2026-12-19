@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildSubmoduleWorkspace } from "../demo/fixtureRepo.mjs";
-import { openFile, pane, pickQuickInput, runCommand, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
+import { openFile, pane, pickQuickInput, runCommand, selectPendingChanges, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { childrenByRoot, git, treeRows, withVSCode } from "./harness.mjs";
 
 const SDK = "vendor/payments-sdk";
@@ -18,10 +18,10 @@ const rowIn = (page, text) => pane(page, "Fresh Files").locator(".monaco-list-ro
 async function showFreshFiles(page, window) {
   await showOnlyPane(page, "Fresh Files");
   await rowIn(page, SDK).waitFor({ timeout: 20000 });
-  await selectTimeWindow(page, window);
   if (window === "Pending changes") {
-    // Committed 4h ago, not pending: once it's gone, the tree shows the new window.
-    await rowIn(page, "discounts.ts").waitFor({ state: "detached", timeout: 20000 });
+    await selectPendingChanges(page);
+  } else {
+    await selectTimeWindow(page, window);
   }
 }
 

@@ -184,6 +184,18 @@ export async function selectTimeWindow(page, label) {
   await pickQuickInput(page, label);
 }
 
+/**
+ * Switches Fresh Files to "Pending changes" and waits until the tree shows it. Pending files are in
+ * the longer window too, so their rows are there before the switch: a right-click on one during the
+ * redraw runs the menu entry with no item. The fixture's `discounts.ts`, committed and not pending,
+ * must be on screen before the call; once it's gone, the redraw is done.
+ */
+export async function selectPendingChanges(page) {
+  await rowIn(page, "Fresh Files", "discounts.ts").waitFor({ timeout: 20000 });
+  await selectTimeWindow(page, "Pending changes");
+  await rowIn(page, "Fresh Files", "discounts.ts").waitFor({ state: "detached", timeout: 20000 });
+}
+
 /** Crop of a sidebar section from its header down to its last rendered row. */
 export async function paneClip(page, title, padding = 6) {
   const p = pane(page, title);

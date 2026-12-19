@@ -6,7 +6,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildWorktreeWorkspace } from "../demo/fixtureRepo.mjs";
-import { openFile, pane, pickQuickInput, rowIn, runCommand, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
+import { openFile, pane, pickQuickInput, rowIn, runCommand, selectPendingChanges, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { childrenByRoot, git, treeRows, waitForLog, withVSCode } from "./harness.mjs";
 
 const FLAT_PENDING = {
@@ -18,10 +18,7 @@ const FLAT_PENDING = {
 /** Fresh Files on its own, on pending changes, flat: each repo node lists its uncommitted files. */
 async function showPendingFlat(page) {
   await showOnlyPane(page, "Fresh Files", "agents");
-  await rowIn(page, "Fresh Files", "orbit-shop").waitFor({ timeout: 20000 });
-  await selectTimeWindow(page, "Pending changes");
-  // Committed 4h ago, not pending: once it's gone, the tree shows the new window.
-  await rowIn(page, "Fresh Files", "discounts.ts").waitFor({ state: "detached", timeout: 20000 });
+  await selectPendingChanges(page);
 }
 
 const repoRow = (page, label) => pane(page, "Fresh Files").locator(".monaco-list-row[aria-level='1']", {

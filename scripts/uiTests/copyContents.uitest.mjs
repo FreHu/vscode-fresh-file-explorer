@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { png } from "../demo/scenes/agentScreenshots.mjs";
-import { rowIn, runContextMenu, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
+import { rowIn, runContextMenu, selectPendingChanges, showOnlyPane } from "../demo/vscodeActions.mjs";
 import { withVSCode } from "./harness.mjs";
 
 /** The fixture repo plus two uncommitted files in `docs/`: an image and a text file. */
@@ -24,7 +24,7 @@ const SETTINGS = {
 
 async function pendingFreshFiles(page) {
   await showOnlyPane(page, "Fresh Files");
-  await selectTimeWindow(page, "Pending changes");
+  await selectPendingChanges(page);
   // The repo row gains its branch once the git extension has read HEAD, and that redraws the whole
   // tree. A redraw drops every row handle in the extension host until the rows are fetched again,
   // so a menu entry run during it gets no item. Waiting for the branch puts the menu after it.
