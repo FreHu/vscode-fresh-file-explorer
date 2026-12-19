@@ -215,7 +215,9 @@
   async function loadWorkspace(): Promise<void> {
     const answer = await orca.plugin.request('workspace.current').catch(error => ({ error: message(error) }))
     if ('error' in answer) {
-      workspaceName = null
+      // A workspace with no repo still names itself, so the picker stays to switch away from it.
+      workspaceName = 'name' in answer ? answer.name ?? null : null
+      workspaceBranch = undefined
       const failed: Load = { state: 'failed', message: answer.error }
       freshLoad = failed
       compareLoads = Object.fromEntries(comparisons.map(c => [c.id, failed]))
@@ -272,7 +274,7 @@
     const read = ++refRead
     orca.plugin.request('refs.list').then(
       answer => { if (read === refRead) refList = answer.repos },
-      () => { if (read === refRead) refList ??= [] },
+      error => { if (read === refRead) refList = [{ repo: '', refs: [], commits: [], error: message(error) }] },
     ).finally(() => { if (read === refRead) refsReading = false })
   }
   function forgetRefs(): void {

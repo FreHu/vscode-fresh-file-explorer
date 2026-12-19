@@ -11,7 +11,7 @@ import { packRepoFiles } from './wire'
 import { getCommitMessages, getCurrentBranch, getDefaultBranch } from '../../src/git/gitCommitQueries'
 import { isSameBranch, workspaceChoices, workspaceTitle } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
-import { discoverRepos, errorText, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
+import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
 import { displayOptions } from './displaySettings'
@@ -31,7 +31,11 @@ const discovered = new Map<string, Workspace>()
 /** Holds the later parts of answers too large for one Orca message, until the page fetches them. */
 const pages = new AnswerPages()
 
-async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promise<Workspace | { error: string }> {
+/**
+ * Reads the focused workspace and its repos. A workspace with no repo to read answers its reason,
+ * and its name so the header's picker stays; it isn't remembered, so a `git init` shows on Refresh.
+ */
+async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promise<Workspace | { error: string; name?: string }> {
   const context = await orca.host.call('workspace.readContext')
   if (!context?.workspaceId) {
     return { error: 'No workspace is focused.' }
@@ -46,12 +50,18 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
   if (!row) {
     return { error: 'Orca did not list the focused workspace.' }
   }
+  const name = workspaceTitle(row)
   if (row.hostId !== null && row.hostId !== 'local') {
-    return { error: 'This workspace is on another machine. The plugin reads repositories on this computer only.' }
+    return { error: 'This workspace is on another machine. The plugin reads repositories on this computer only.', name }
   }
   const root = asAbsolutePath(row.path)
-  const repos = await discoverRepos(root, row.name)
-  const workspace: Workspace = { id: context.workspaceId, name: workspaceTitle(row), root, repos }
+  const { repos, error } = await findWorkspaceRepos(root, row.name)
+  if (error) {
+    watch?.dispose()
+    watch = undefined
+    return { error, name }
+  }
+  const workspace: Workspace = { id: context.workspaceId, name, root, repos }
   discovered.set(workspace.id, workspace)
   await ensureWatch(orca, workspace, true)
   return workspace

@@ -21,8 +21,33 @@ export type { RepoInfo }
 
 /** Finds the git repos in a workspace folder (nested checkouts, submodules, or the folder itself). */
 export async function discoverRepos(root: AbsolutePath, name: string): Promise<RepoInfo[]> {
-  const { repos } = await DataCollector.discoverAllRepos([{ path: root, name, gitRepos: [] }])
-  return repos.filter(r => !r.isUninitialized)
+  return (await findWorkspaceRepos(root, name)).repos
+}
+
+/**
+ * Finds the git repos in a workspace folder and, when there are none, says why: no repository in
+ * the folder or below it (an Orca bot's home, a plain folder), a checkout git refuses, or git
+ * itself failing. Without the reason, every tab would read an empty folder as "no changes".
+ */
+export async function findWorkspaceRepos(root: AbsolutePath, name: string): Promise<{ repos: RepoInfo[]; error?: string }> {
+  const { repos, brokenWorktrees } = await DataCollector.discoverAllRepos([{ path: root, name, gitRepos: [] }])
+  const readable = repos.filter(r => !r.isUninitialized)
+  if (readable.length > 0) {
+    return { repos: readable }
+  }
+  if (brokenWorktrees.length > 0) {
+    const where = brokenWorktrees.map(p => normalizePath(p)).join(', ')
+    return { repos: [], error: `Git doesn't recognise the checkout in ${where}: its .git points to a folder that's gone. Run \`git worktree repair\` there.` }
+  }
+  try {
+    // Discovery reads every failed probe as "not a repo": ask git once more, so a missing or failing git says so.
+    await execGitWithArgs(['rev-parse', '--git-dir'], root, { timeout: coreSettings().gitTimeoutMs() })
+    return { repos: [], error: `Git found no repository to read in ${root}.` }
+  } catch (error) {
+    return /not a git repository/i.test(errorText(error))
+      ? { repos: [], error: `Not a Git repository: no repository in ${root} or below it.` }
+      : { repos: [], error: `Git failed in ${root}: ${errorText(error)}` }
+  }
 }
 
 /** Names a repo by its path relative to the workspace folder, '' for the folder itself. */
@@ -164,8 +189,12 @@ export async function loadRefs(repo: RepoInfo): Promise<RepoRefs> {
   try {
     const [branches, log] = await Promise.all([
       getAvailableBranches(repo.repoFullPath),
-      // An unborn branch has no HEAD to read: list no commits rather than fail the repo.
-      execGitWithArgs(['log', '--first-parent', `-n${TAG_SCAN_COMMITS}`, '--decorate-refs=refs/tags', `--format=${LINE_LOG_FORMAT}`, 'HEAD', '--'], repo.repoFullPath, opts).catch(() => ''),
+      // An unborn branch has no HEAD to read: list no commits rather than fail the repo. Any other failure fails it.
+      execGitWithArgs(['log', '--first-parent', `-n${TAG_SCAN_COMMITS}`, '--decorate-refs=refs/tags', `--format=${LINE_LOG_FORMAT}`, 'HEAD', '--'], repo.repoFullPath, opts)
+        .catch(async error => {
+          if (await gitProbeSucceeds(['rev-parse', '--verify', '-q', 'HEAD'], repo.repoFullPath)) throw error
+          return ''
+        }),
     ])
     const { commits, tagBack } = parseLineLog(log, RECENT_COMMITS)
     const refs = branches.map(b => ({ name: b.name, date: b.date, tag: b.isTag, back: b.isTag ? tagBack.get(b.name) : undefined }))

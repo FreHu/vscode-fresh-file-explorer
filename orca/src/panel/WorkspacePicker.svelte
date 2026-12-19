@@ -17,6 +17,8 @@
 
   let open = $state(false)
   let choices = $state<WorkspaceChoice[] | null>(null)
+  /** Holds why Orca's workspace list didn't load, so it isn't shown as an empty match. */
+  let listError = $state<string | null>(null)
   let filter = $state('')
   let active = $state(-1)
   let root: HTMLDivElement | undefined = $state()
@@ -36,7 +38,11 @@
     filter = ''
     active = -1
     queueMicrotask(() => root?.querySelector<HTMLInputElement>('input')?.focus())
-    choices = await load().catch(() => [])
+    listError = null
+    choices = await load().catch(error => {
+      listError = error instanceof Error ? error.message : String(error)
+      return []
+    })
   }
 
   function pick(choice: WorkspaceChoice): void {
@@ -76,6 +82,8 @@
         oninput={() => (active = -1)} />
       {#if choices === null}
         <div class="note">Reading workspaces…</div>
+      {:else if listError}
+        <div class="note">Orca's workspace list didn't load: {listError}</div>
       {:else if shown.length === 0}
         <div class="note">No workspace matches.</div>
       {/if}

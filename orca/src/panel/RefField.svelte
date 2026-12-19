@@ -37,6 +37,8 @@
 
   const choices = $derived(refChoices(refs ?? [], typed ? value : ''))
   const flat = $derived<Choice[]>([...choices.commits, ...choices.refs])
+  /** Lists the repos whose refs didn't load, so a failure doesn't read as "No commits yet". */
+  const failures = $derived((refs ?? []).filter(r => r.error).map(r => (r.repo ? `${r.repo}: ${r.error}` : r.error!)))
   const date = (ms: number) => formatDisplayDate(new Date(ms), display.dateFormat)
   /** Marks the row the field already holds, by hash prefix, HEAD~N or name. */
   const isCurrent = (choice: Choice): boolean => {
@@ -101,7 +103,11 @@
     onmousedown={event => event.preventDefault()}>
     {#if refs === null}
       <div class="note">Reading refs…</div>
-    {:else if flat.length === 0}
+    {/if}
+    {#each failures as failure (failure)}
+      <div class="note">Refs didn't load: {failure}</div>
+    {/each}
+    {#if refs !== null && flat.length === 0 && (failures.length === 0 || (typed && value.trim()))}
       <div class="note">{typed && value.trim() ? 'No commit, branch or tag matches. Enter uses the text as typed.' : 'No commits yet.'}</div>
     {/if}
     {#if choices.commits.length}

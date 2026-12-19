@@ -97,9 +97,10 @@ declare module 'orca' {
       /**
        * `branch` is the root repo's (or the only repo's) checked-out branch; unset when detached or
        * there's no one repo. `base` is the branch it most likely forked from (`origin/main`, `main`),
-       * set only when it's on another branch.
+       * set only when it's on another branch. An error names the workspace when there is one, such
+       * as a folder with no git repository, so the header can still offer the picker.
        */
-      output: { name: string; branch?: string; base?: string; root: string; repos: string[] } | { error: string }
+      output: { name: string; branch?: string; base?: string; root: string; repos: string[] } | { error: string; name?: string }
     }
     /** Lists Orca's workspaces for the header's picker. */
     'workspace.list': { output: { workspaces: WorkspaceChoice[] } }

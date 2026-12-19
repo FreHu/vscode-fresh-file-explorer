@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildFixtureRepo, buildSubmoduleWorkspace } from '../../scripts/demo/fixtureRepo.mjs'
 import { asAbsolutePath } from '../../src/pathTypes'
-import { discoverRepos, HEAD_SOURCE, loadCompare, loadFresh, loadHistory, repoKey, type RepoInfo } from './repoData'
+import { discoverRepos, findWorkspaceRepos, HEAD_SOURCE, loadCompare, loadFresh, loadHistory, loadRefs, repoKey, type RepoInfo } from './repoData'
 
 let dir = ''
 let repo: RepoInfo
@@ -60,6 +60,44 @@ test('history lists what git log --follow lists for the file', async () => {
   const expected = git(join(dir, 'shop'), ['log', '--follow', '--format=%H', '--', 'README.md'])
   assert.deepEqual(history.commits.map(c => c.hash), expected)
   assert.equal(history.label, 'README.md')
+})
+
+test('a folder with no repository says so instead of reading as no changes', async () => {
+  // An Orca bot's home: a few files, no .git at or above it.
+  const home = join(dir, 'bot-home')
+  mkdirSync(join(home, 'memory'), { recursive: true })
+  writeFileSync(join(home, 'SOUL.md'), 'hi\n')
+  const found = await findWorkspaceRepos(asAbsolutePath(home), 'Bot')
+  assert.deepEqual(found.repos, [])
+  assert.match(found.error ?? '', /^Not a Git repository: no repository in .*bot-home or below it\.$/)
+})
+
+test('a folder holding several repos reads each of them, with no error', async () => {
+  const root = join(dir, 'several')
+  buildFixtureRepo(join(root, 'product'))
+  buildFixtureRepo(join(root, 'research'))
+  const found = await findWorkspaceRepos(asAbsolutePath(root), 'several')
+  assert.equal(found.error, undefined)
+  assert.deepEqual(found.repos.map(repoKey).sort(), ['product', 'research'])
+})
+
+test('a folder whose only checkout git refuses names it, rather than reading as empty', async () => {
+  const root = join(dir, 'moved')
+  mkdirSync(join(root, 'feature'), { recursive: true })
+  writeFileSync(join(root, 'feature', '.git'), `gitdir: ${join(dir, 'gone', '.git', 'worktrees', 'feature')}\n`)
+  const found = await findWorkspaceRepos(asAbsolutePath(root), 'moved')
+  assert.deepEqual(found.repos, [])
+  assert.match(found.error ?? '', /feature.*git worktree repair/)
+})
+
+test('refs of a repo with no commits yet list nothing, without an error', async () => {
+  const root = join(dir, 'unborn')
+  mkdirSync(root)
+  git(root, ['init', '-q'])
+  const [unborn] = await discoverRepos(asAbsolutePath(root), 'unborn')
+  const refs = await loadRefs(unborn)
+  assert.equal(refs.error, undefined)
+  assert.deepEqual(refs.commits, [])
 })
 
 test('a workspace folder with a submodule yields both repos', async () => {
