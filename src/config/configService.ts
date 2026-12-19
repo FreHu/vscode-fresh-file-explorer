@@ -4,6 +4,7 @@ import { DATE_FORMATS, DateFormat } from "../utils/dateDisplay";
 import type { CommitDisplayOptions } from "../webview/messages";
 import { DEFAULT_TIME_WINDOWS, TimeWindowValue } from "../fresh-files/timeWindowUtils";
 import { ConfigKeys } from "./configKeyConstants";
+import { resolveColorOverride, type ColorCustomizations } from "./themeColorOverrides";
 import { GroupingMode } from "../fresh-files/groupingMode";
 import { ChangeLevel } from "../extension/versionGate";
 import { DEFAULT_FILE_ICON_STYLE, FileIconStyle } from "../branch-compare/branchCompareConstants";
@@ -28,14 +29,40 @@ function getContributedColors(): ContributedColor[] {
   return (ext?.packageJSON?.contributes?.colors as ContributedColor[] | undefined) ?? [];
 }
 
+/**
+ * Names the active color theme as `"[Theme Name]"` sections in `workbench.colorCustomizations` match it.
+ * VS Code has no API for it: this reads `workbench.colorTheme`, or with `window.autoDetectColorScheme`
+ * the preferred theme for the active kind. Same rule as VS Code's `ThemeConfiguration.colorTheme`.
+ */
+function activeThemeName(): string | undefined {
+  const workbench = vscode.workspace.getConfiguration("workbench");
+  const window = vscode.workspace.getConfiguration("window");
+  const kind = vscode.window.activeColorTheme.kind;
+  const highContrast = kind === vscode.ColorThemeKind.HighContrast || kind === vscode.ColorThemeKind.HighContrastLight;
+  if (highContrast && window.get<boolean>("autoDetectHighContrast", true)) {
+    const preferred = workbench.get<string>(
+      kind === vscode.ColorThemeKind.HighContrast ? "preferredHighContrastColorTheme" : "preferredHighContrastLightColorTheme",
+    );
+    if (preferred) { return preferred; }
+  }
+  if (!highContrast && window.get<boolean>("autoDetectColorScheme", false)) {
+    const preferred = workbench.get<string>(
+      kind === vscode.ColorThemeKind.Light ? "preferredLightColorTheme" : "preferredDarkColorTheme",
+    );
+    if (preferred) { return preferred; }
+  }
+  return workbench.get<string>("colorTheme");
+}
+
 /** Resolve the 8-bucket palette for an `age` or `added` ID prefix, applying
- *  `workbench.colorCustomizations` overrides over the registered defaults. */
+ *  `workbench.colorCustomizations` overrides (the active theme's section first) over the registered defaults. */
 function resolvePalette(prefix: "age" | "added"): string[] {
-  const customizations = vscode.workspace.getConfiguration("workbench").get<Record<string, string>>("colorCustomizations", {});
+  const customizations = vscode.workspace.getConfiguration("workbench").get<ColorCustomizations>("colorCustomizations", {});
+  const themeName = activeThemeName();
   const contributed = getContributedColors();
   return Array.from({ length: 8 }, (_, i) => {
     const id = `freshFileExplorer.heatmap.${prefix}${i + 1}`;
-    const override = customizations[id];
+    const override = resolveColorOverride(customizations, themeName, id);
     if (override) { return override; }
     const entry = contributed.find(c => c.id === id);
     return entry ? pickDefault(entry.defaults) : "#000000";

@@ -129,7 +129,7 @@ The `age*` palette is shared between the file heatmap and the blame heatmap's li
     "freshFileExplorer.heatmap.age1": "#FF0000",
 
     // Exact theme name match
-    "[Default Dark Modern]": {
+    "[Dark Modern]": {
         "freshFileExplorer.heatmap.age1": "#00E5FF",
         "freshFileExplorer.heatmap.age8": "#444444"
     },
@@ -142,4 +142,6 @@ The `age*` palette is shared between the file heatmap and the blame heatmap's li
 }
 ```
 
-Theme-scoped overrides win over the unscoped ones for matching themes; everything else falls back to the unscoped value, then the registered default. Currently this applies to the file heatmap only: the blame heatmap's gutter bar and background read just the unscoped values.
+Theme-scoped overrides win over the unscoped ones for matching themes; everything else falls back to the unscoped value, then the registered default.
+
+The name in brackets is the one `workbench.colorTheme` holds. VS Code 1.113 dropped "Default" from its built-in themes (`Default Dark Modern` is now `Dark Modern`) and doesn't rename the bracketed sections, so a section under the old name stops applying.
