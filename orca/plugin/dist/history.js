@@ -15039,6 +15039,23 @@
     });
   }
 
+  // orca/src/paging.ts
+  async function readPaged(first, part) {
+    if (!first.more) return JSON.parse(first.text);
+    const texts = [first.text];
+    for (let index = 1; index < first.more.parts; index++) {
+      texts.push((await part(first.more.id, index)).text);
+    }
+    return JSON.parse(texts.join(""));
+  }
+
+  // orca/src/pagedRequest.ts
+  async function requestPaged(orca, name, input) {
+    const request = orca.plugin.request;
+    const first = await request(name, input);
+    return readPaged(first, (id, index) => orca.plugin.request("answer.part", { id, index }));
+  }
+
   // orca/src/history/shim.ts
   var orcaFrame = window.orca;
   var shown;
@@ -15058,7 +15075,7 @@
       const doc = await orcaFrame.document.get();
       const text = doc.content.kind === "text" ? doc.content.text : "";
       const request = JSON.parse(text);
-      const { paths, ...answer } = await orcaFrame.plugin.request("history.load", request);
+      const { paths, ...answer } = await requestPaged(orcaFrame, "history.load", request);
       const subjects = Object.fromEntries(answer.commits.map((c4) => [c4.hash, c4.message.split("\n")[0].trim()]));
       shown = { ...request, order: answer.commits.map((c4) => c4.hash), paths, subjects };
       window.postMessage({ command: "setCommits", ...answer, openCommitTitle: OPEN_COMMIT_TITLE }, "*");
