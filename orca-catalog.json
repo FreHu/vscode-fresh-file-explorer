@@ -18,9 +18,9 @@
       ],
       "releases": [
         {
-          "version": "1.20.1",
-          "commit": "1ddbe688120ce70f0f0b420df21fee56f1ad644a",
-          "contentHash": "498d92b16630120d137a3f098b0a80209136eaa9262caf7f549627d86ae42b0e",
+          "version": "1.21.0",
+          "commit": "b8be8554fdbbfd65cf89cf6bd0894ec2aeb5cda4",
+          "contentHash": "f3af7d7261121652cb4f89417330c1dcfbe04e19bf4562ac9e0120fd1ba84087",
           "execution": "trusted-worker",
           "minimumOrca": "1.4.291",
           "name": "Fresh File Explorer",
@@ -92,6 +92,46 @@
               }
             ]
           },
+          "license": "MIT",
+          "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
+          "homepage": "https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca"
+        },
+        {
+          "version": "1.20.1",
+          "commit": "1ddbe688120ce70f0f0b420df21fee56f1ad644a",
+          "contentHash": "498d92b16630120d137a3f098b0a80209136eaa9262caf7f549627d86ae42b0e",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "Fresh File Explorer",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Fresh Files"
+            },
+            {
+              "kind": "customEditors",
+              "name": "File History",
+              "detail": ".ffehistory"
+            },
+            {
+              "kind": "customEditors",
+              "name": "Diff",
+              "detail": ".ffediff"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "settings:own"
+          ],
+          "fileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
+          "editorFileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
           "license": "MIT",
           "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
           "homepage": "https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca"
