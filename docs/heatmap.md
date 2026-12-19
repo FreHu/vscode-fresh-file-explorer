@@ -52,7 +52,7 @@ Use it to answer:
 ### Modes
 
 - **Age** — line color reflects recency of the last commit on that line. Other blame tools surface who/when textually — hover popups, inline annotations — and stop there. This one paints the file. The pattern reads at a glance: fresh code stands out, ancient code fades. Drill into the metadata only when you actually want it. The recency window auto-derives from the file's own oldest line, so the full range (`age1..age7`) gets used regardless of how old the file is overall.
-- **Baseline** — colors only lines from commits made since the baseline: the merge-base of your branch and a ref you pick (branch, tag, SHA, `HEAD~N`), i.e. "since I branched off". Pre-baseline lines stay uncolored, and so do lines you haven't committed yet. Added lines get a distinct (green) palette; modified lines keep the age palette. Pure deletions surface as red gutter badges with the deleted line count.
+- **Baseline** — colors only lines from commits made since the baseline: the merge-base of your branch and a ref you pick (branch, tag, SHA, `HEAD~N`), i.e. "since I branched off". Pre-baseline lines stay uncolored. Lines you haven't committed yet count as changed since the baseline, as your newest work. Added lines get a distinct (green) palette; modified lines keep the age palette. Pure deletions surface as red gutter badges with the deleted line count.
 
 ### Activation surfaces
 

@@ -11,6 +11,14 @@ import { blameTimestampToBucket } from "./heatmapUtils";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/** Holds the SHA `git blame` gives lines that aren't committed yet ("Not Committed Yet"). */
+export const UNCOMMITTED_SHA = "0".repeat(40);
+
+/** Tells whether a blamed line changed since the baseline: a branch commit, or not committed yet. */
+function isBranchLine(sha: string, branchCommitShas: Set<string>): boolean {
+  return sha === UNCOMMITTED_SHA || branchCommitShas.has(sha);
+}
+
 /** A line → bucket mapping. Returns -1 to signal "skip this line" (no decoration). */
 export type BucketFn = (sha: string, timestamp: number) => number;
 
@@ -22,7 +30,7 @@ export interface WindowResult {
 
 /**
  * Branch mode: only lines whose commit is part of the branch (between merge-base
- * and HEAD) get a bucket; everything older returns -1.
+ * and HEAD), or not committed yet, get a bucket; everything older returns -1.
  *
  * The window spans the actual age range of branch-touched lines in *this file*
  * (oldest branch line → now), not merge-base→now. Anchoring on merge-base
@@ -35,14 +43,14 @@ export function computeBranchWindow(
   nowMs: number,
 ): WindowResult & { branchLinesInFile: number } {
   const branchLineTimestamps = blameLines
-    .filter(l => branchCommitShas.has(l.sha))
+    .filter(l => isBranchLine(l.sha, branchCommitShas))
     .map(l => l.timestamp);
   const oldestBranchTimestamp = branchLineTimestamps.length > 0
     ? Math.min(...branchLineTimestamps)
     : Math.floor(nowMs / 1000); // no branch lines in this file → window irrelevant
   const windowDays = Math.max(1, (nowMs - oldestBranchTimestamp * 1000) / MS_PER_DAY);
   const getBucket: BucketFn = (sha, timestamp) =>
-    branchCommitShas.has(sha) ? blameTimestampToBucket(timestamp, windowDays, nowMs) : -1;
+    isBranchLine(sha, branchCommitShas) ? blameTimestampToBucket(timestamp, windowDays, nowMs) : -1;
   return { windowDays, getBucket, branchLinesInFile: branchLineTimestamps.length };
 }
 
@@ -76,7 +84,7 @@ export function detectAllNewFile(
   hasDeletions: boolean,
 ): boolean {
   if (existedAtMergeBase || hasDeletions) { return false; }
-  return blameLines.every(l => branchCommitShas.has(l.sha));
+  return blameLines.every(l => isBranchLine(l.sha, branchCommitShas));
 }
 
 /**

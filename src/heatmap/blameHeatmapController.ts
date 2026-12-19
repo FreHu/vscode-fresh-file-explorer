@@ -17,6 +17,7 @@ import {
   computeBranchWindow,
   computeAbsoluteWindow,
   detectAllNewFile,
+  UNCOMMITTED_SHA,
   type BucketFn,
 } from "./blameHeatmapCompute";
 import { DeletionMarkers, DeletionDecoration } from "./deletionMarkers";
@@ -601,13 +602,15 @@ export class BlameHeatmapController implements vscode.Disposable {
       }
       const bucket = getBucket(sha, timestamp);
       if (bucket < 0) continue; // pre-branch line — no decoration in branch mode
-      const relativeAge = formatRelativeDateLong(new Date(timestamp * 1000));
-      const shortHash = sha.slice(0, 7);
-      const commandArgs = encodeURIComponent(JSON.stringify([sha, repoResult.repoFullPath]));
-      const commitLink = `[${shortHash}](command:freshFileExplorer.openCommitFromBlame?${commandArgs})`;
-      const hover = new vscode.MarkdownString(
-        `**${author}** · ${relativeAge} · ${commitLink}\n\n${summary}`,
-      );
+      // An uncommitted line has no commit to open: git names its author "Not Committed Yet".
+      let hoverText = "**Not committed yet**";
+      if (sha !== UNCOMMITTED_SHA) {
+        const relativeAge = formatRelativeDateLong(new Date(timestamp * 1000));
+        const commandArgs = encodeURIComponent(JSON.stringify([sha, repoResult.repoFullPath]));
+        const commitLink = `[${sha.slice(0, 7)}](command:freshFileExplorer.openCommitFromBlame?${commandArgs})`;
+        hoverText = `**${author}** · ${relativeAge} · ${commitLink}\n\n${summary}`;
+      }
+      const hover = new vscode.MarkdownString(hoverText);
       hover.isTrusted = true;
       // Route pure-addition lines (branch mode) to the parallel "added" bucket
       // so a different palette can highlight them. Modifications and absolute

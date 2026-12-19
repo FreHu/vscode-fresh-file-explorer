@@ -1,5 +1,11 @@
 # Change Log
 
+## [Unreleased]
+
+### Fixes
+
+- **The baseline heatmap colors your uncommitted lines** as the newest change since the baseline. They were left uncolored. Their hover says "Not committed yet" instead of linking to a commit that doesn't exist, in the age heatmap too.
+
 ## [1.21.0]
 
 ### Fixes
