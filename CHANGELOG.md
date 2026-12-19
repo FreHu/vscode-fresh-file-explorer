@@ -1,5 +1,26 @@
 # Change Log
 
+## [1.21.0]
+
+### Fixes
+
+- **A failed git call shows as an error instead of an empty result.** Where git fails, you now see its message:
+  - Fresh Files keeps a repo's last pending files and shows the error on the repo row, as it already did for history.
+  - Diff Search marks the repo "Failed" and names it in the summary, instead of counting it as no matches.
+  - The Add Commit picker, the Branch Compare branch list and the blame heatmap's baseline say so instead of listing nothing. The branch list retries on the next open.
+- Text from git no longer shows replacement characters (`��`) where a non-ASCII character fell on a read boundary in large outputs.
+- **Scope to Folder** inside a nested repo scopes that repo, not the one around it. **Clear Folder Scope** on a nested repo's root clears its own scope.
+- Branch Compare no longer shows the previous comparison's short-history warning or agent screenshots while a changed comparison reloads.
+- Search in Found Files warns again when the paths are too long to search.
+- The Code Telescope finder shows markup in commit messages and author names as text.
+
+#### Orca plugin
+
+- Commit tooltips show the whole commit message with its hash, author, date and file count. File tooltips match the extension's.
+- Fresh, Compare, File History and diffs work on large workspaces: an answer over Orca's 1 MiB limit used to fail.
+- A workspace with no git repository says so instead of "No changes". So does a checkout git refuses, with a hint to repair the worktree.
+- The ref picker and workspace picker show an error when loading fails, instead of "No commits yet." or "No workspace matches."
+
 ## [1.20.1]
 
 ### Fixes

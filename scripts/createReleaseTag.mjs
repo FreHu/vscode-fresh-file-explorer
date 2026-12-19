@@ -2,8 +2,10 @@
 // the full suite has passed. Invoked via `npm run tag`, which runs `npm test`
 // first, so a red build never produces a tag.
 //
-// Pushing the tag is left to you (`git push origin <tag>`) — that push is what
-// triggers the publish pipeline, so it stays a deliberate, separate step.
+// Run it on the "Orca catalog lists <version>" commit that `npm run release:orca`
+// makes; orca/DEVELOP.md has the order. Pushing the tag is left to you
+// (`git push origin <tag>`): Orca's directory lists the plugin from it. The stores
+// publish only when you run release.yml by hand (`gh workflow run release.yml --ref <tag>`).
 
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
