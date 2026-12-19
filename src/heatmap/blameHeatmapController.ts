@@ -25,7 +25,7 @@ import { buildDecorationTypes } from "./heatmapDecorationTypes";
 import { isEditorInDiff } from "./editorDiffDetection";
 import { HeatmapFileState } from "./heatmapFileState";
 import { formatRelativeDateLong } from "../utils/formatUtils";
-import { log, showInfo, showError } from "../extension/logger";
+import { log, showInfo, showError, showWarning } from "../extension/logger";
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
 import { normalizePath } from "../utils";
 import { BlameHeatmapStatusBar } from "./blameHeatmapStatusBar";
@@ -567,11 +567,16 @@ export class BlameHeatmapController implements vscode.Disposable {
 
       // Fetch the branch diff once: deletions (gutter badges) + added-line set
       // + modified-line set (different tints below).
-      const diffOutput = await getBranchFileDeletedHunks(
-        repoResult.repoFullPath,
-        mergeBaseSha,
-        repoResult.filePathInRepo,
-      );
+      let diffOutput = "";
+      try {
+        diffOutput = await getBranchFileDeletedHunks(repoResult.repoFullPath, mergeBaseSha, repoResult.filePathInRepo);
+      } catch (err) {
+        // Colour the lines anyway, but say the branch's added and deleted lines are missing.
+        showWarning(
+          `Blame heatmap: couldn't diff ${repoResult.filePathInRepo} against ${baseRef!}, so added and deleted lines aren't marked: ${err instanceof Error ? err.message : String(err)}`,
+          true,
+        );
+      }
       if (isStale()) { return; }
       const branchHunks = parseBranchHunks(diffOutput);
       addedLineNumbers = branchHunks.addedLines;

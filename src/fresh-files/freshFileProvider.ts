@@ -39,6 +39,7 @@ import { FilesExcludeFilter } from "./filesExcludeFilter";
 import { buildTree, buildFlatList, buildRepoRootItems, type TreeBuildContext, type RepoViewContext } from "./treeStructureBuilder";
 import { resolveConfigRefreshAction } from "./configRefreshAction";
 import { RepoHealthNotifier } from "./repoHealthNotifier";
+import { RepoLoadErrors } from "./repoLoadErrors";
 import { GeneratedFilesStore } from "./generatedFilesStore";
 import { RepoDiscovery } from "./repoDiscovery";
 import { LoadOrchestrator } from "./loadOrchestrator";
@@ -93,8 +94,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
   /** Builds the "Agent screenshots" rows; set once at activation, absent in tests. */
   agentMedia: FreshFilesAgentMedia | undefined;
   workspaceFolders: WorkspaceFolderInfo[] = [];
-  /** Per repo, so one failing repo doesn't hide the others. */
-  private readonly historyErrors = new Map<NormalizedRepoPath, string>();
+  private readonly repoErrors = new RepoLoadErrors();
   private readonly repoHealth = new RepoHealthNotifier();
   /** Files .gitattributes marks generated; Branch Compare reads it too. */
   readonly generatedFiles = new GeneratedFilesStore(() => this._freshFiles, () => this.resolvedRepos.map(r => r.normalizedRepoPath), () => this.refreshTreeOnly());
@@ -364,13 +364,16 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
     const folders = targetRepoPaths
       ? buildTargetWorkspaceFolders(this.workspaceFolders, targetRepoPaths)
       : this.workspaceFolders;
-    const { files: pendingFiles, removedPaths } = await DataCollector.collectPendingFiles(folders);
+    const { files: pendingFiles, removedPaths, succeeded, failed } = await DataCollector.collectPendingFiles(folders);
+    this.repoErrors.notePending(succeeded, failed);
+    for (const f of failed) { void this.repoHealth.notifyCorruptIndex(f.normalizedPath, f.folder.name, f.repoRelPath, f.error); }
     this._setFreshFiles(mergePendingFiles({
       historicalFiles: this.historicalCache.historicalFiles,
       currentFiles: this._freshFiles,
       pendingFiles,
       removedPaths,
       targetRepoPaths,
+      failedRepoPaths: failed.map(f => f.normalizedPath),
     }));
   }
 
@@ -776,12 +779,8 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       }
       const media = isRepoNode ? await this.agentMedia?.repoGroup(element.resourceUri.fsPath) : undefined;
       if (media) { children.unshift(media); }
-      const historyError = isRepoNode ? this.historyErrors.get(normalizedPath) : undefined;
-      if (historyError !== undefined) {
-        const item = new MessageTreeItem(historyError, "error");
-        item.tooltip = historyError;
-        children.unshift(item);
-      }
+      const repoError = isRepoNode ? this.repoErrors.get(normalizedPath) : undefined;
+      if (repoError !== undefined) { children.unshift(new MessageTreeItem(repoError, "error")); }
       return children;
     }
 
@@ -819,7 +818,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       repoBranches: this.repoBranches,
       reposLoading: this.load.reposLoading,
       reposLoadingHistorical: this.load.reposLoadingHistorical,
-      historyErrors: this.historyErrors,
+      repoErrors: this.repoErrors,
       openChangesMode: this.openChangesMode,
     };
   }
@@ -966,14 +965,13 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       if (targetRepoPaths && !targetRepoPaths.includes(normalizedRepoPath)) {
         continue;
       }
-      this.historyErrors.delete(normalizedRepoPath);
+      this.repoErrors.delete(normalizedRepoPath, "history");
 
       // Phase 2a: Load pending changes
       const pendingError = await this.loadPendingForRepo(folder, repoRelPath, normalizedRepoPath, newFiles, pendingOnly);
       assertNotCancelled();
-      if (pendingError) {
-        void this.repoHealth.notifyCorruptIndex(normalizedRepoPath, folder.name, repoRelPath, pendingError);
-      }
+      this.repoErrors.notePending(pendingError ? [] : [normalizedRepoPath], pendingError ? [{ normalizedPath: normalizedRepoPath, error: pendingError }] : []);
+      if (pendingError) { void this.repoHealth.notifyCorruptIndex(normalizedRepoPath, folder.name, repoRelPath, pendingError); }
 
       if (pendingOnly) {
         continue; // skip historical
@@ -1000,7 +998,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
           this.refresh({ targetRepoPaths: [normalizedRepoPath] });
           throw new RefreshCancelledError();
         }
-        this.historyErrors.set(normalizedRepoPath, repoError.message);
+        this.repoErrors.set(normalizedRepoPath, "history", repoError.message);
         this._onDidChangeTreeData.fire(); // the repo node's icon changes too
       }
     }

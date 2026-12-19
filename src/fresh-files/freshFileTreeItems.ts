@@ -208,6 +208,8 @@ constructor(
 export class MessageTreeItem extends vscode.TreeItem {
   constructor(message: string, icon?: string, action?: { command: string; title: string; args?: unknown[] }) {
     super(message, vscode.TreeItemCollapsibleState.None);
+    // A long message (a git error) is cut off in the row: the tooltip holds all of it.
+    this.tooltip = message;
     this.contextValue = TreeItemContextValues.MESSAGE;
     if (icon) {
       this.iconPath = new vscode.ThemeIcon(icon);

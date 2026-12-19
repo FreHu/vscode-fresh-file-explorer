@@ -35,7 +35,10 @@ function toItem(commit: LoggedCommit, found: boolean): CommitPickItem {
   };
 }
 
-/** Runs `git log` in the picker's format; a failure finds nothing, and is logged unless `expectFailure`. */
+/**
+ * Runs `git log` in the picker's format. A repo with no commits finds nothing, as does an
+ * `expectFailure` call; any other failure rejects, so the picker shows it instead of an empty list.
+ */
 async function gitLog(repoFullPath: string, args: string[], expectFailure = false): Promise<LoggedCommit[]> {
   try {
     const out = await execGitWithArgs(
@@ -45,10 +48,12 @@ async function gitLog(repoFullPath: string, args: string[], expectFailure = fals
     );
     return parseCommitLog(out);
   } catch (err) {
-    if (!expectFailure) {
-      log(`addCommit: git log ${args.join(" ")} failed — ${err instanceof Error ? err.message : String(err)}`, "warn");
+    const message = err instanceof Error ? err.message : String(err);
+    if (expectFailure || /does not have any commits yet/.test(message)) {
+      return [];
     }
-    return [];
+    log(`addCommit: git log ${args.join(" ")} failed — ${message}`, "warn");
+    throw err;
   }
 }
 
@@ -87,12 +92,18 @@ function pickCommit(repoFullPath: string, repoName: string): Promise<LoggedCommi
     qp.items = [...commitsNotIn(found, loadedHashes).map(c => toItem(c, true)), ...loaded.map(c => toItem(c, false))];
   };
 
+  /** Says in the picker that git failed, so the empty list isn't read as "no commits". */
+  const showFailure = (what: string, err: unknown): void => {
+    qp.busy = false;
+    qp.placeholder = `${what} didn't load: ${err instanceof Error ? err.message : String(err)}. You can still paste a SHA or ref.`;
+  };
+
   void gitLog(repoFullPath, ["-n", String(LOADED_COMMITS), "HEAD", "--"]).then(commits => {
     loaded = commits;
     loadedHashes = new Set(commits.map(c => c.hash));
     showResults([]);
     qp.busy = false;
-  });
+  }, err => showFailure("Recent commits", err));
 
   qp.onDidChangeValue(value => {
     if (timer) { clearTimeout(timer); }
@@ -104,7 +115,7 @@ function pickCommit(repoFullPath: string, repoName: string): Promise<LoggedCommi
       const searchHistory = loaded.length >= LOADED_COMMITS;
       void searchCommits(repoFullPath, query, searchHistory).then(found => {
         if (generation === searchGeneration) { showResults(found); }
-      });
+      }, err => { if (generation === searchGeneration) { showFailure("Commit search", err); } });
     }, SEARCH_DEBOUNCE_MS);
   });
 

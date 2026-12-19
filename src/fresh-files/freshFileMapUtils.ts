@@ -53,6 +53,8 @@ export function buildTargetWorkspaceFolders(
  * changes were reverted. With `targetRepoPaths`, only those repos are reset to
  * baseline and every other repo keeps its current entry. New pending entries
  * override the baseline; `removedPaths` (old sides of renames) are dropped last.
+ * Repos in `failedRepoPaths` (their `git status` failed) keep their current entries,
+ * so a failure doesn't read as "no pending changes".
  */
 export function mergePendingFiles<V>(opts: {
   historicalFiles: Map<AbsolutePath, V>;
@@ -60,18 +62,17 @@ export function mergePendingFiles<V>(opts: {
   pendingFiles: Map<AbsolutePath, V>;
   removedPaths: AbsolutePath[];
   targetRepoPaths?: string[];
+  failedRepoPaths?: string[];
 }): Map<AbsolutePath, V> {
-  const { historicalFiles, currentFiles, pendingFiles, removedPaths, targetRepoPaths } = opts;
+  const { historicalFiles, currentFiles, pendingFiles, removedPaths, targetRepoPaths, failedRepoPaths = [] } = opts;
+  const isReset = (absPath: string) =>
+    (!targetRepoPaths || fileInTargetRepo(absPath, targetRepoPaths)) && !fileInTargetRepo(absPath, failedRepoPaths);
   const merged = new Map<AbsolutePath, V>();
-  if (targetRepoPaths) {
-    for (const [absPath, metadata] of historicalFiles) {
-      if (fileInTargetRepo(absPath, targetRepoPaths)) { merged.set(absPath, metadata); }
-    }
-    for (const [absPath, metadata] of currentFiles) {
-      if (!fileInTargetRepo(absPath, targetRepoPaths)) { merged.set(absPath, metadata); }
-    }
-  } else {
-    for (const [absPath, metadata] of historicalFiles) { merged.set(absPath, metadata); }
+  for (const [absPath, metadata] of historicalFiles) {
+    if (isReset(absPath)) { merged.set(absPath, metadata); }
+  }
+  for (const [absPath, metadata] of currentFiles) {
+    if (!isReset(absPath)) { merged.set(absPath, metadata); }
   }
   for (const [absPath, metadata] of pendingFiles) { merged.set(absPath, metadata); }
   for (const removed of removedPaths) { merged.delete(removed); }

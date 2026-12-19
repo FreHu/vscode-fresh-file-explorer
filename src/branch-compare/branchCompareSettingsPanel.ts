@@ -5,7 +5,7 @@ import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { execGitWithArgs } from "../git/gitOperations";
 import { clampAncestorRef, getAvailableBranches } from "../git/gitCommitQueries";
 import { ConfigService } from "../config/configService";
-import { log } from "../extension/logger";
+import { log, showWarning } from "../extension/logger";
 import { normalizePath } from "../utils";
 import { getWebviewAssetUris, webviewOptions } from "../utils/webviewPanelOptions";
 import { NormalizedRepoPath } from "../pathTypes";
@@ -333,7 +333,10 @@ export class BranchCompareSettingsPanel implements vscode.WebviewViewProvider, v
     let promise = this._refsCache.get(key);
     if (!promise) {
       promise = getAvailableBranches(repoFullPath).catch(err => {
-        log(`branchCompareSettings: getAvailableBranches failed for ${repoFullPath} — ${err}`, "warn");
+        // Say so, and don't cache the failure: the next open of the picker tries again.
+        const message = err instanceof Error ? err.message : String(err);
+        showWarning(`Couldn't list the branches of ${repoFullPath}: ${message}`, true);
+        this._refsCache.delete(key);
         return [] as { name: string; relativeDate: string }[];
       });
       this._refsCache.set(key, promise);

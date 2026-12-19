@@ -11,6 +11,7 @@ import { DiffSearchHistoryEntry, DiffSearchToWebview, DiffSearchFromWebview } fr
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
 import { parseTimeWindowValue } from "../fresh-files/timeWindowUtils";
 import { getWebviewAssetUris, webviewOptions } from "../utils/webviewPanelOptions";
+import { plural } from "../utils/plural";
 const MAX_HISTORY = 25;
 
 /** The `search` request variant of the inbound message union. */
@@ -303,13 +304,23 @@ export class DiffSearchPanel {
         return;
       }
 
-      // Aggregate results
-      results.forEach((result) => {
+      // Aggregate results. A repo whose git failed says so on its row and in the summary,
+      // so it doesn't count as a repo with no matches.
+      const failures: string[] = [];
+      results.forEach((result, index) => {
         if (result.status === "fulfilled") {
           allMatches = allMatches.concat(result.value);
           totalMatchCount += result.value.length;
+          return;
         }
+        const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+        failures.push(`${actualRepos[index].name}: ${reason}`);
+        this._post({ command: "repoProgress", repoIndex: index + 1, status: `Failed: ${reason}` });
       });
+      if (failures.length > 0) {
+        showError(`Diff search failed in ${plural(failures.length, "repository", "repositories")}: ${failures.join("; ")}`);
+      }
+      const failedNote = failures.length > 0 ? ` (failed in ${plural(failures.length, "repository", "repositories")})` : "";
 
       // Now update tree view once with all results
       this._resultProvider.showResults(pattern, allMatches, repoNames, worktreeRepos);
@@ -322,14 +333,14 @@ export class DiffSearchPanel {
       if (totalMatchCount === 0) {
         this._post({
           command: "searchComplete",
-          message: "No matches found",
+          message: `No matches found${failedNote}`,
           count: 0,
           gitCommand: ConfigService.getShowGitCommand() ? buildSearchGitCommand(searchData) : undefined,
         });
       } else {
         this._post({
           command: "searchComplete",
-          message: `Search complete`,
+          message: `Search complete${failedNote}`,
           count: totalMatchCount,
           gitCommand: ConfigService.getShowGitCommand() ? buildSearchGitCommand(searchData) : undefined,
         });

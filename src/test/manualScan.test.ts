@@ -64,7 +64,7 @@ suite("manual scan mode", () => {
     // (the tree load uses the per-repo pair; refreshPending uses the batch call).
     DataCollector.collectPendingFiles = async () => {
       historyReads++;
-      return { files: new Map(), removedPaths: [] };
+      return { files: new Map(), removedPaths: [], succeeded: [], failed: [] };
     };
     DataCollector.collectPendingForRepo = async (folder) => {
       historyReads++;

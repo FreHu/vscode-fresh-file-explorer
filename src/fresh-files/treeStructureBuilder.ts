@@ -15,6 +15,7 @@ import * as path from "path";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
 import { FileMetadata, SortOrder, WorkspaceFolderInfo } from "../types";
 import { FileIndex } from "./fileIndex";
+import type { RepoLoadErrors } from "./repoLoadErrors";
 import { FilterManager } from "./freshFileFilterManager";
 import { FilesExcludeFilter, findOwningFolder } from "./filesExcludeFilter";
 import { FreshFileItem, SubmoduleEntryItem } from "./freshFileTreeItems";
@@ -62,8 +63,8 @@ export interface RepoViewContext {
   repoBranches: Map<NormalizedRepoPath, BranchName>;
   reposLoading: Set<NormalizedRepoPath>;
   reposLoadingHistorical: Set<NormalizedRepoPath>;
-  /** Repos whose history failed to load in the last load: the git error. */
-  historyErrors: ReadonlyMap<NormalizedRepoPath, string>;
+  /** Repos whose pending changes or history failed to load: the git error. */
+  repoErrors: Pick<RepoLoadErrors, "get">;
   openChangesMode: boolean;
 }
 
@@ -125,8 +126,8 @@ export function buildRepoRootItems(contextValue: string, ctx: RepoViewContext): 
     // locks in collapsibleState by item id, so a "Collapsed during load,
     // Expanded after" sequence leaves the repo permanently collapsed. During
     // loading we expand under the assumption that data is coming.
-    const historyError = ctx.historyErrors.get(normalizedRepoPath);
-    const expectFiles = fileCount > 0 || isLoading || isLoadingHistorical || historyError !== undefined;
+    const repoError = ctx.repoErrors.get(normalizedRepoPath);
+    const expectFiles = fileCount > 0 || isLoading || isLoadingHistorical || repoError !== undefined;
     const shouldExpand = ConfigService.getAutoExpandDepth() > 0 && expectFiles;
 
     const repoItem = FreshFileItem.forRepository(
@@ -143,9 +144,9 @@ export function buildRepoRootItems(contextValue: string, ctx: RepoViewContext): 
       isLoadingHistorical,
       repoKindOf(repo),
     );
-    if (historyError !== undefined && !isLoading && !isLoadingHistorical) {
+    if (repoError !== undefined && !isLoading && !isLoadingHistorical) {
       repoItem.iconPath = new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"));
-      repoItem.tooltip = `${repoItem.tooltip ?? repoName}\n\n${historyError}`;
+      repoItem.tooltip = `${repoItem.tooltip ?? repoName}\n\n${repoError}`;
     }
     items.push(repoItem);
   }

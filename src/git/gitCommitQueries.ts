@@ -392,20 +392,16 @@ export interface BranchInfo {
  * still didn't have the lines, and the user could "restore" the same hunk
  * repeatedly, accumulating duplicates.
  *
- * Returns an empty string when the file did not exist at the merge base (all
- * new file) — the resulting empty diff produces no deletion hunks.
+ * A file missing at the merge base diffs as all additions (or, untracked, as
+ * nothing), so git succeeds there; a failure rejects rather than reading as
+ * "no deleted lines".
  */
 export async function getBranchFileDeletedHunks(repoFullPath: string, mergeBaseSha: string, fileRelativePath: string): Promise<string> {
-  try {
-    return await execGitWithArgs(
-      ["diff", "--unified=0", mergeBaseSha, "--", fileRelativePath],
-      repoFullPath,
-      { timeout: coreSettings().gitTimeoutMs() },
-    );
-  } catch {
-    // File didn't exist at mergeBase or other benign error — treat as no hunks.
-    return "";
-  }
+  return execGitWithArgs(
+    ["diff", "--unified=0", mergeBaseSha, "--", fileRelativePath],
+    repoFullPath,
+    { timeout: coreSettings().gitTimeoutMs() },
+  );
 }
 
 /**

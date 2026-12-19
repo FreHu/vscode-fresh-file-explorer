@@ -189,6 +189,17 @@ suite("mergePendingFiles", () => {
     assert.deepStrictEqual(result, maps([["/ws/tgt/a.ts", 2], ["/ws/other/cur.ts", 5]]));
   });
 
+  test("a repo whose git status failed keeps its current entries instead of losing its pending files", () => {
+    const result = mergePendingFiles({
+      historicalFiles: maps([["/ws/ok/a.ts", 1], ["/ws/broken/b.ts", 1]]),
+      currentFiles: maps([["/ws/ok/stale.ts", 9], ["/ws/broken/b.ts", 7], ["/ws/broken/pending.ts", 7]]),
+      pendingFiles: maps([]),
+      removedPaths: [],
+      failedRepoPaths: ["/ws/broken"],
+    });
+    assert.deepStrictEqual(result, maps([["/ws/ok/a.ts", 1], ["/ws/broken/b.ts", 7], ["/ws/broken/pending.ts", 7]]));
+  });
+
   test("targeted: removal applies after the merge", () => {
     const result = mergePendingFiles({
       historicalFiles: maps([["/ws/tgt/old.ts", 1]]),

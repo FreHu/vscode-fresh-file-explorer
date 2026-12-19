@@ -9,6 +9,14 @@ import { discoverGitReposInSubdirs, isGitRepository, isGitRepositoryRoot, probeG
 import { plural } from "../utils/plural";
 import { listWorkspaceRepos } from "../utils/workspaceRepos";
 
+/** Names a repo whose `git status` failed during a pending refresh, with git's message. */
+export interface PendingFailure {
+  normalizedPath: NormalizedRepoPath;
+  folder: WorkspaceFolderInfo;
+  repoRelPath: string;
+  error: string;
+}
+
 /** Fully-resolved information about a single Git repository within a workspace folder. */
 export interface RepoInfo {
   folder: WorkspaceFolderInfo;
@@ -214,14 +222,18 @@ export class DataCollector {
    * Collect only pending (uncommitted) changes for all known repositories.
    * Skips repository discovery — requires gitRepos to already be populated on each folder
    * from a prior discoverAllRepos() call.
-   * Returns pending files and absolute paths that should be removed (rename sources).
+   * Returns pending files, absolute paths that should be removed (rename sources), the repos
+   * that read, and the ones whose `git status` failed, so the caller can keep their last files
+   * and show the error.
    */
   static async collectPendingFiles(
     workspaceFolders: WorkspaceFolderInfo[],
-  ): Promise<{ files: Map<AbsolutePath, FileMetadata>; removedPaths: AbsolutePath[] }> {
+  ): Promise<{ files: Map<AbsolutePath, FileMetadata>; removedPaths: AbsolutePath[]; succeeded: NormalizedRepoPath[]; failed: PendingFailure[] }> {
     const newFiles = new Map<AbsolutePath, FileMetadata>();
     const allRemovedPaths: AbsolutePath[] = [];
-    for (const { folder, repoRel: repoRelativePath, repoFullPath } of listWorkspaceRepos(workspaceFolders)) {
+    const succeeded: NormalizedRepoPath[] = [];
+    const failed: PendingFailure[] = [];
+    for (const { folder, repoRel: repoRelativePath, repoFullPath, normalizedPath } of listWorkspaceRepos(workspaceFolders)) {
       try {
         const { files, removedPaths } = await collectPendingChanges(repoRelativePath, repoFullPath, folder.path);
         for (const [filePath, metadata] of files) {
@@ -231,15 +243,15 @@ export class DataCollector {
         for (const removedPath of removedPaths) {
           allRemovedPaths.push(asAbsolutePath(normalizePath(path.join(folder.path, removedPath))));
         }
+        succeeded.push(normalizedPath);
         log(`Collected ${plural(files.size, "pending file")} from ${folder.name}/${repoRelativePath || "root"}`);
       } catch (error) {
-        log(
-          `Failed to get pending changes from ${folder.name}/${repoRelativePath || "root"}: ${String(error)}`,
-          "warn",
-        );
+        const message = error instanceof Error ? error.message : String(error);
+        log(`Failed to get pending changes from ${folder.name}/${repoRelativePath || "root"}: ${message}`, "warn");
+        failed.push({ normalizedPath, folder, repoRelPath: repoRelativePath, error: message });
       }
     }
-    return { files: newFiles, removedPaths: allRemovedPaths };
+    return { files: newFiles, removedPaths: allRemovedPaths, succeeded, failed };
   }
 
   /**

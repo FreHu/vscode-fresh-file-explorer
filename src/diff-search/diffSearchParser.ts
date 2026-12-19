@@ -40,9 +40,14 @@ export function isGitRegexError(stderr: string): boolean {
  * compile failure, so callers surface it instead of treating it as "no matches". Other
  * errors are left for the caller to handle (e.g. log-and-continue).
  */
+/** Reads a failed git call's message: `streamGitDiffOutput` rejects with git's stderr as a string, the rest with an Error. */
+function gitFailureText(err: unknown): string {
+  return typeof err === "string" ? err : err instanceof Error ? err.message : String(err);
+}
+
 function throwIfGitRegexError(err: unknown, isRegex: boolean): void {
   if (!isRegex) { return; }
-  const msg = typeof err === "string" ? err : (err as { message?: string })?.message ?? String(err);
+  const msg = gitFailureText(err);
   if (isGitRegexError(msg)) {
     throw new DiffSearchPatternError(msg.trim());
   }
@@ -128,13 +133,14 @@ export async function searchHistoricalDiffs(
     // A git-side regex compile failure must surface, not masquerade as "no matches".
     // (streamGitDiffOutput rejects with git's stderr string; the child 'error' event
     // rejects with a message string.)
-    const msg = typeof error === "string" ? error : error instanceof Error ? error.message : String(error);
-    if (isRegex && isGitRegexError(msg)) {
-      throw new DiffSearchPatternError(msg.trim());
+    throwIfGitRegexError(error, isRegex);
+    const msg = gitFailureText(error);
+    // A repo with no commits has no history to search; any other failure is the repo's error, not "no matches".
+    if (/does not have any commits yet/.test(msg)) {
+      return [];
     }
-    // Log other errors for debugging; stay resilient (e.g. empty repo) and return nothing.
-    log(`Historical diff search error: ${error}`, "error");
-    return [];
+    log(`Historical diff search error: ${msg}`, "error");
+    throw new Error(msg.trim());
   }
 }
 
@@ -389,14 +395,7 @@ async function searchUntrackedFiles(
     ? ["ls-files", "--others", "--exclude-standard", "--", ...pathspecs]
     : ["ls-files", "--others", "--exclude-standard"];
 
-  let output: string;
-  try {
-    output = await execGitWithArgs(args, repoPath, { timeout: ConfigService.getGitTimeoutMs() });
-  } catch (err) {
-    log(`Untracked files listing error: ${err}`, "warn");
-    return [];
-  }
-
+  const output = await execGitWithArgs(args, repoPath, { timeout: ConfigService.getGitTimeoutMs() });
   const relPaths = output.split("\n").map(l => l.trim()).filter(Boolean);
   if (relPaths.length === 0) {
     return [];
@@ -448,68 +447,37 @@ export async function searchPendingDiffs(
   const regexFlags = caseInsensitive ? "i" : "";
   const searchRegex = isRegex ? new RegExp(pattern, regexFlags) : null;
   const timeout = ConfigService.getGitTimeoutMs();
+  const argOpts = { pattern, isRegex, caseInsensitive, includePattern, excludePattern };
 
-  try {
-    const argOpts = { pattern, isRegex, caseInsensitive, includePattern, excludePattern };
-
-    // Search unstaged changes (working tree vs index)
-    const unstagedArgs = buildPendingSearchArgs({ ...argOpts, staged: false });
-
+  // Unstaged (working tree vs index), then staged (index vs HEAD). A failure rejects: a bad
+  // pattern as DiffSearchPatternError, anything else as the repo's error, never as "no matches".
+  for (const staged of [false, true]) {
     try {
       // Don't pass onBatch here because we filter line-by-line afterwards.
-      const unstagedMatches = await streamGitDiffOutput(unstagedArgs, repoPath, timeout, false);
-      const filtered = filterMatchesByPattern(unstagedMatches, pattern, searchRegex, caseInsensitive);
+      const found = await streamGitDiffOutput(buildPendingSearchArgs({ ...argOpts, staged }), repoPath, timeout, false);
+      const filtered = filterMatchesByPattern(found, pattern, searchRegex, caseInsensitive);
       filtered.forEach(m => {
-        m.isStaged = false;
+        m.isStaged = staged;
         matches.push(m);
       });
-
-      // If we have a callback and found matches, send them as a batch
-      if (onBatch && filtered.length > 0) {
-        onBatch(filtered);
-      }
-    } catch (err) {
-      throwIfGitRegexError(err, isRegex); // surface a bad pattern; don't mask as "no changes"
-      log(`Unstaged diff search error: ${err}`, "warn");
-    }
-
-    // Search staged changes (index vs HEAD)
-    const stagedArgs = buildPendingSearchArgs({ ...argOpts, staged: true });
-
-    try {
-      const stagedMatches = await streamGitDiffOutput(stagedArgs, repoPath, timeout, false);
-      const filtered = filterMatchesByPattern(stagedMatches, pattern, searchRegex, caseInsensitive);
-      filtered.forEach(m => {
-        m.isStaged = true;
-        matches.push(m);
-      });
-
-      // If we have a callback and found matches, send them as a batch
       if (onBatch && filtered.length > 0) {
         onBatch(filtered);
       }
     } catch (err) {
       throwIfGitRegexError(err, isRegex);
-      log(`Staged diff search error: ${err}`, "warn");
+      const msg = gitFailureText(err);
+      log(`${staged ? "Staged" : "Unstaged"} diff search error: ${msg}`, "warn");
+      throw new Error(msg.trim());
     }
+  }
 
-    // Search untracked files (new files not yet added to git)
-    try {
-      const untrackedMatches = await searchUntrackedFiles(
-        repoPath, pattern, isRegex, caseInsensitive, includePattern, excludePattern
-      );
-      if (untrackedMatches.length > 0) {
-        untrackedMatches.forEach(m => matches.push(m));
-        if (onBatch) {
-          onBatch(untrackedMatches);
-        }
-      }
-    } catch (err) {
-      log(`Untracked files search error: ${err}`, "warn");
-    }
-  } catch (error) {
-    if (error instanceof DiffSearchPatternError) { throw error; } // bubble up to the panel
-    log(`Pending diff search error: ${error}`, "error");
+  // Untracked files (new files not yet added to git).
+  const untrackedMatches = await searchUntrackedFiles(
+    repoPath, pattern, isRegex, caseInsensitive, includePattern, excludePattern
+  );
+  if (untrackedMatches.length > 0) {
+    untrackedMatches.forEach(m => matches.push(m));
+    onBatch?.(untrackedMatches);
   }
 
   return matches;
