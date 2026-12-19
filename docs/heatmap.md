@@ -75,7 +75,7 @@ Use it to answer:
 
 ### Performance
 
-- `git blame` runs once per file, results cached. Re-applies on text change debounced 1.5s. It blames the saved file, so unsaved edits that add or remove lines shift the colors until you save.
+- `git blame` runs once per file, results cached. Re-applies on text change debounced 1.5s. With unsaved changes it blames and diffs the editor's text, so colors and deletion badges stay on their lines before you save.
 - Configurable max line count limit. "No blame because file is over limit" vs "no blame for other reasons (e.g. new file)" is distinguishable in the status bar.
 - Baseline mode caches the merge-base SHA per `(repo, ref)`, invalidates on any git state change for that repo (HEAD move, fetch, branch switch).
 - Status bar shows a spinner during compute so slow files don't appear stuck.

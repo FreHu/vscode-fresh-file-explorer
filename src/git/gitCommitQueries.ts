@@ -1,3 +1,6 @@
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
 import { log } from "../utils/log";
 import { coreSettings } from "../config/coreSettings";
 import { execGitWithArgs, execGitWithArgsBuffer, gitProbeSucceeds } from "./gitOperations";
@@ -395,13 +398,41 @@ export interface BranchInfo {
  * A file missing at the merge base diffs as all additions (or, untracked, as
  * nothing), so git succeeds there; a failure rejects rather than reading as
  * "no deleted lines".
+ *
+ * Given `bufferText` (an editor with unsaved changes), diffs against that text
+ * instead, so line numbers match the editor. `git diff` can't take one side from
+ * stdin, so the merge base's copy goes to a temp file for `diff --no-index`.
  */
-export async function getBranchFileDeletedHunks(repoFullPath: string, mergeBaseSha: string, fileRelativePath: string): Promise<string> {
-  return execGitWithArgs(
-    ["diff", "--unified=0", mergeBaseSha, "--", fileRelativePath],
-    repoFullPath,
-    { timeout: coreSettings().gitTimeoutMs() },
-  );
+export async function getBranchFileDeletedHunks(
+  repoFullPath: string,
+  mergeBaseSha: string,
+  fileRelativePath: string,
+  bufferText?: string,
+): Promise<string> {
+  const timeout = coreSettings().gitTimeoutMs();
+  if (bufferText === undefined) {
+    return execGitWithArgs(["diff", "--unified=0", mergeBaseSha, "--", fileRelativePath], repoFullPath, { timeout });
+  }
+  const atMergeBase = await fileExistsAtRef(repoFullPath, mergeBaseSha, fileRelativePath)
+    ? await execGitWithArgs(["cat-file", "blob", `${mergeBaseSha}:${fileRelativePath}`], repoFullPath, { timeout })
+    : "";
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "ffe-baseline-"));
+  try {
+    const baseFile = path.join(dir, "base");
+    // Both sides in LF: a plain `git diff` applies the repo's line-ending conversion, `--no-index` doesn't.
+    await fs.promises.writeFile(baseFile, toLf(atMergeBase));
+    return await execGitWithArgs(
+      ["diff", "--no-index", "--unified=0", "--", baseFile, "-"],
+      repoFullPath,
+      { timeout, stdin: toLf(bufferText), okExitCodes: [1] },
+    );
+  } finally {
+    await fs.promises.rm(dir, { recursive: true, force: true });
+  }
+}
+
+function toLf(text: string): string {
+  return text.replace(/\r\n/g, "\n");
 }
 
 /**
@@ -447,13 +478,16 @@ export async function isFileTracked(repoFullPath: string, filePathInRepo: string
 
 /**
  * Run `git blame --porcelain` for the given file and return the raw output.
+ * Given `bufferText` (an editor with unsaved changes), blames that text instead
+ * of the file on disk, so line numbers match the editor.
  * Throws if git blame fails (e.g. empty repo or git error).
  */
-export async function runGitBlamePorcelain(repoFullPath: string, filePathInRepo: string): Promise<string> {
+export async function runGitBlamePorcelain(repoFullPath: string, filePathInRepo: string, bufferText?: string): Promise<string> {
+  const contents = bufferText === undefined ? [] : ["--contents", "-"];
   return execGitWithArgs(
-    ["blame", "--porcelain", "--", filePathInRepo],
+    ["blame", "--porcelain", ...contents, "--", filePathInRepo],
     repoFullPath,
-    { timeout: coreSettings().gitTimeoutMs() },
+    { timeout: coreSettings().gitTimeoutMs(), stdin: bufferText },
   );
 }
 

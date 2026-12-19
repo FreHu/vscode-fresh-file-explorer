@@ -92,6 +92,8 @@ export interface SpawnGitHandlers<T> {
   onSuccess(): T;
   /** Written to git's stdin, which is then closed (for `--stdin` commands). */
   stdin?: string;
+  /** Lists exit codes besides 0 that mean success, such as 1 for "files differ" from `diff --no-index`. */
+  okExitCodes?: readonly number[];
 }
 
 /**
@@ -147,7 +149,7 @@ export function spawnGitSettled<T>(
         return;
       }
 
-      if (code !== 0) {
+      if (code !== 0 && !(code !== null && handlers.okExitCodes?.includes(code))) {
         reject(
           new GitError(stderr || `git exited with code ${code}`, {
             stderr,

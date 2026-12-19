@@ -494,9 +494,13 @@ export class BlameHeatmapController implements vscode.Disposable {
     }
     if (isStale()) { return; }
 
+    // Unsaved edits shift lines against the file on disk, so blame and diff the editor's text.
+    // One snapshot for both keeps their line numbers in step; an edit after it re-applies.
+    const bufferText = editor.document.isDirty ? editor.document.getText() : undefined;
+
     let blameOutput: string;
     try {
-      blameOutput = await runGitBlamePorcelain(repoResult.repoFullPath, repoResult.filePathInRepo);
+      blameOutput = await runGitBlamePorcelain(repoResult.repoFullPath, repoResult.filePathInRepo, bufferText);
     } catch (err) {
       showError(`Blame heatmap: git blame failed — ${err}`, true);
       this.forgetFile(uri.fsPath);
@@ -570,7 +574,7 @@ export class BlameHeatmapController implements vscode.Disposable {
       // + modified-line set (different tints below).
       let diffOutput = "";
       try {
-        diffOutput = await getBranchFileDeletedHunks(repoResult.repoFullPath, mergeBaseSha, repoResult.filePathInRepo);
+        diffOutput = await getBranchFileDeletedHunks(repoResult.repoFullPath, mergeBaseSha, repoResult.filePathInRepo, bufferText);
       } catch (err) {
         // Colour the lines anyway, but say the branch's added and deleted lines are missing.
         showWarning(

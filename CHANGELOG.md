@@ -6,6 +6,7 @@
 
 - **The baseline heatmap colors your uncommitted lines** as the newest change since the baseline. They were left uncolored. Their hover says "Not committed yet" instead of linking to a commit that doesn't exist, in the age heatmap too.
 - **Per-theme color overrides (`"[Theme Name]": {…}` in `workbench.colorCustomizations`) reach the blame heatmap's gutter bar and line background**, not only the file heatmap and the overview ruler. The heatmap docs now name VS Code's current theme names: since VS Code 1.113, `[Default Dark Modern]` no longer matches; use `[Dark Modern]`.
+- **The blame heatmap follows unsaved edits.** It blamed and diffed the saved file, so typing or deleting lines shifted the colors, the added-line palette and the deletion badges until you saved. It now reads the editor's text.
 
 ## [1.21.0]
 

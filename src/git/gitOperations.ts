@@ -11,10 +11,14 @@ const gitPathEncoder = new TextEncoder();
  * This is CRITICAL for security - avoids shell injection from filenames.
  * @param args Array of git arguments (e.g., ['show', 'HEAD:file.txt'])
  * @param cwd The working directory
- * @param options Optional settings: timeout (ms)
+ * @param options Optional settings: timeout (ms), text for stdin, exit codes besides 0 that count as success
  * @returns The command output as a string
  */
-export function execGitWithArgs(args: string[], cwd: string, options: { timeout?: number; stdin?: string } = {}): Promise<string> {
+export function execGitWithArgs(
+  args: string[],
+  cwd: string,
+  options: { timeout?: number; stdin?: string; okExitCodes?: readonly number[] } = {},
+): Promise<string> {
   // Streams the decoding, so a UTF-8 character split between two chunks arrives whole.
   const decoder = new TextDecoder("utf-8");
   let stdout = "";
@@ -24,6 +28,7 @@ export function execGitWithArgs(args: string[], cwd: string, options: { timeout?
     },
     onSuccess: () => stdout + decoder.decode(),
     stdin: options.stdin,
+    okExitCodes: options.okExitCodes,
   });
 }
 
