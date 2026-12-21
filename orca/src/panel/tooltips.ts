@@ -9,17 +9,15 @@ export function messageKey(repo: string, commit: string): string {
 }
 
 /**
- * Describes a commit group as the extension's commit headers do: hash, author, date, file count and
- * the whole message once `fullMessage` has loaded (the subject until then).
+ * Describes a commit group as the extension's commit headers do: hash, author, date and file count,
+ * then the whole message once `fullMessage` has loaded (the subject until then). The message stays
+ * apart so the hover card can render it as markdown.
  */
-export function commitTooltip(row: FileRow, fileCount: number, fullMessage: string | undefined): string {
-  return formatCommitTooltip({
-    hash: row.commit ?? '',
-    author: row.author,
-    date: new Date(row.date ?? 0),
-    fileCount,
-    message: fullMessage ?? row.message,
-  })
+export function commitTooltip(row: FileRow, fileCount: number, fullMessage: string | undefined): { header: string; message: string } {
+  return {
+    header: formatCommitTooltip({ hash: row.commit ?? '', author: row.author, date: new Date(row.date ?? 0), fileCount }),
+    message: fullMessage ?? row.message ?? '',
+  }
 }
 
 /** Describes a file row: its path (the row shows only the name), then the extension's file tooltip. */

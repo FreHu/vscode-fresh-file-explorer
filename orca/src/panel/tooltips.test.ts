@@ -12,10 +12,10 @@ const row: FileRow = {
 
 test('a commit row shows the whole message once it has loaded, the subject before', () => {
   const before = commitTooltip(row, 2, undefined)
-  assert.match(before, new RegExp(`^Commit: ${HASH}\nAuthor: Ada Okafor\nDate: .+\nFiles: 2\n`))
-  assert.match(before, /Message:\nFix the cart$/)
+  assert.match(before.header, new RegExp(`^Commit: ${HASH}\nAuthor: Ada Okafor\nDate: .+\nFiles: 2$`))
+  assert.equal(before.message, 'Fix the cart')
   const after = commitTooltip(row, 2, 'Fix the cart\n\nThe total ignored coupons.')
-  assert.match(after, /Message:\nFix the cart\n\nThe total ignored coupons\.$/)
+  assert.equal(after.message, 'Fix the cart\n\nThe total ignored coupons.')
 })
 
 test('a file row names its path, then status, date, author, commit and subject', () => {

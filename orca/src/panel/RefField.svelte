@@ -99,7 +99,7 @@
 {#if open}
   <!-- Mousedown keeps focus in the field, so the click lands before blur closes the list. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="choices" id={listId} role="listbox" tabindex="-1" aria-label="{label}: commits, branches and tags" bind:this={list}
+  <div class="choices popover" id={listId} role="listbox" tabindex="-1" aria-label="{label}: commits, branches and tags" bind:this={list}
     onmousedown={event => event.preventDefault()}>
     {#if refs === null}
       <div class="note">Reading refs…</div>
@@ -160,11 +160,6 @@
     max-height: 320px;
     overflow: auto;
     padding: 4px 0;
-    border-radius: 6px;
-    background: var(--orca-popover, var(--vscode-editor-background));
-    border: 1px solid var(--vscode-panel-border);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    font-size: 12px;
   }
   .section {
     padding: 6px 10px 2px;

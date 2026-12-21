@@ -3,12 +3,13 @@
 // can't reach while its window is on screen: other tabs, groupings, settings.
 //
 //   node orca/preview.mjs --data <dir> --out <png> [--width 420] [--height 900]
-//        [--storage key=value ...] [--setting key=value ...] [--titles]
+//        [--storage key=value ...] [--setting key=value ...] [--titles] [--hover <label text>]
 //
 // <dir> holds one file per request, named after it (`workspace.current.json`, `compare.load.json`,
 // `fresh.load.json`), each either the answer itself or `orca plugin dev request --json` output.
 // --storage seeds the panel's localStorage (without its `ffe.` prefix): tab, grouping.compare, ...
-// --titles prints every row's tooltip, which a screenshot can't show; commit.messages.json feeds the full messages.
+// --titles prints every row's tooltip, which a screenshot can't show. --hover shows the card of the first commit row
+// whose label holds the text; commit.messages.json feeds the full messages.
 import { chromium } from "playwright-core";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,6 +26,7 @@ const { values } = parseArgs({
     storage: { type: "string", multiple: true, default: [] },
     setting: { type: "string", multiple: true, default: [] },
     titles: { type: "boolean", default: false },
+    hover: { type: "string" },
   },
 });
 if (!values.data || !values.out) {
@@ -66,11 +68,15 @@ await page.addInitScript(installStubOrca, { answers, settings, storage });
 
 await page.goto(pathToFileURL(join(here, "build", "dist", "panel.html")).href);
 await page.waitForFunction(() => !document.body.innerText.includes("Reading git"), undefined, { timeout: 5000 }).catch(() => undefined);
+if (values.hover) {
+  await page.locator(".tree .row .label", { hasText: values.hover }).first().hover();
+  await page.locator('[role="tooltip"]').waitFor({ timeout: 3000 });
+}
 await page.screenshot({ path: values.out });
 if (values.titles) {
-  // Tooltips never show in a headless screenshot: print each row label's instead.
+  // Tooltips never show in a headless screenshot: print each row label's instead. Commit rows have a hover card (--hover).
   await page.waitForTimeout(300);
-  for (const title of await page.locator(".tree .row .label").evaluateAll(els => els.map(e => e.title))) console.log(`--- ${title}`);
+  for (const title of await page.locator(".tree .row .label[title]").evaluateAll(els => els.map(e => e.title))) console.log(`--- ${title}`);
 }
 await browser.close();
 console.log(`Saved ${values.out}`);

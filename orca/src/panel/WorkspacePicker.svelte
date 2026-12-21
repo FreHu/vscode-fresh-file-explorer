@@ -77,7 +77,7 @@
     <i class="codicon codicon-repo"></i><span class="text">{title}</span><i class="codicon codicon-chevron-down caret"></i>
   </button>
   {#if open}
-    <div class="list" role="listbox" tabindex="-1" aria-label="Workspaces">
+    <div class="list popover" role="listbox" tabindex="-1" aria-label="Workspaces">
       <input type="search" placeholder="Filter workspaces" aria-label="Filter workspaces" spellcheck="false" bind:value={filter} {onkeydown}
         oninput={() => (active = -1)} />
       {#if choices === null}
@@ -148,12 +148,6 @@
     max-height: 360px;
     overflow: auto;
     padding: 4px 0;
-    border-radius: 6px;
-    background: var(--orca-popover, var(--vscode-editor-background));
-    border: 1px solid var(--vscode-panel-border);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    font-size: 12px;
-    color: var(--vscode-foreground);
   }
   .list input {
     display: block;

@@ -6,6 +6,7 @@
   import { fileIconFor, iconSvg } from './fileIcon'
   import { highlightParts } from './search'
   import { commitTooltip, fileTooltip, messageKey } from './tooltips'
+  import CommitHoverCard from './CommitHoverCard.svelte'
   import { Folder, FolderOpen } from 'lucide'
 
   let {
@@ -46,6 +47,33 @@
   } = $props()
 
   let tree: HTMLDivElement | undefined = $state()
+
+  /** Names the commit row whose hover card shows, and where its label sits. */
+  let hover: { key: string; anchor: DOMRect } | undefined = $state()
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined
+  const hoverRow = $derived(hover && rows.find(r => r.key === hover?.key))
+  const hoverTip = $derived(hoverRow?.kind === 'group' && hoverRow.commit
+    ? commitTooltip(hoverRow.commit, hoverRow.count, messages[messageKey(hoverRow.commit.repo, hoverRow.commit.commit ?? '')])
+    : undefined)
+
+  /** Shows a commit's card after the native tooltip's delay, or at once when another card is up. */
+  function hoverStart(key: string, label: HTMLElement): void {
+    clearTimeout(hoverTimer)
+    hoverTimer = setTimeout(() => { hover = { key, anchor: label.getBoundingClientRect() } }, hover ? 0 : 500)
+  }
+
+  /** Hides the card after a moment, so the pointer can cross into it to select text. */
+  function hoverEnd(): void {
+    clearTimeout(hoverTimer)
+    hoverTimer = setTimeout(() => { hover = undefined }, 150)
+  }
+
+  /** Hides the card on a key, a click or a scroll anywhere but inside the card itself. */
+  function hoverClose(event: Event): void {
+    if (!hover || (event.target instanceof Element && event.target.closest('[role="tooltip"]'))) return
+    clearTimeout(hoverTimer)
+    hover = undefined
+  }
 
   /** Matches the extension's group header icons; a moon phase's emoji is already in its label. */
   const GROUP_ICONS = { author: 'codicon-account', commit: 'codicon-git-commit', pending: 'codicon-edit', moon: '' } as const
@@ -166,9 +194,13 @@
         <i class="codicon twistie {row.expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
         {#if row.kind === 'group'}
           {#if row.icon !== 'moon'}<i class="codicon icon {GROUP_ICONS[row.icon]}"></i>{/if}
-          <span class="label" title={row.commit
-            ? commitTooltip(row.commit, row.count, messages[messageKey(row.commit.repo, row.commit.commit ?? '')])
-            : row.label}>{row.label}</span>
+          {#if row.commit}
+            <span class="label" role="note"
+              onmouseenter={event => hoverStart(row.key, event.currentTarget)}
+              onmouseleave={hoverEnd}>{row.label}</span>
+          {:else}
+            <span class="label" title={row.label}>{row.label}</span>
+          {/if}
           {#if row.description}<span class="folder">{row.description}</span>{/if}
         {:else}
           {#if row.kind === 'repo'}
@@ -188,6 +220,14 @@
     </div>
   {/each}
 </div>
+
+<svelte:window onkeydown={hoverClose} onmousedown={hoverClose} onblur={hoverClose} />
+<svelte:document onscrollcapture={hoverClose} />
+
+{#if hover && hoverTip}
+  <CommitHoverCard anchor={hover.anchor} header={hoverTip.header} message={hoverTip.message}
+    onenter={() => clearTimeout(hoverTimer)} onleave={hoverEnd} />
+{/if}
 
 <style>
   .tree {

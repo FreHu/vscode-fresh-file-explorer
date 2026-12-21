@@ -32,6 +32,15 @@
     .icon-button:hover {
       background: var(--vscode-toolbar-hoverBackground);
     }
+    /* A box floating over the panel: menus, pickers, hover cards. Each sets its own place and size. */
+    .popover {
+      border-radius: 6px;
+      background: var(--orca-popover, var(--vscode-editor-background));
+      color: var(--orca-popover-foreground, var(--vscode-foreground));
+      border: 1px solid var(--vscode-panel-border);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      font-size: 12px;
+    }
   </style>
 </head>
 <body>

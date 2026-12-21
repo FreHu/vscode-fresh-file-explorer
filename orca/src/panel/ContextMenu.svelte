@@ -48,7 +48,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="backdrop" onclick={onclose} oncontextmenu={event => { event.preventDefault(); onclose() }}></div>
-<div class="menu" role="menu" tabindex="-1" bind:this={menu} style:left="{left}px" style:top="{top}px" {onkeydown}>
+<div class="menu popover" role="menu" tabindex="-1" bind:this={menu} style:left="{left}px" style:top="{top}px" {onkeydown}>
   {#each items as entry, i (entry.action)}
     {#if entry.separator}<div class="separator" role="separator"></div>{/if}
     <button role="menuitem" class:active={i === active} class:danger={entry.danger}
@@ -67,11 +67,6 @@
     z-index: 11;
     min-width: 190px;
     padding: 4px;
-    background: var(--orca-popover, var(--vscode-editor-background));
-    color: var(--orca-popover-foreground, var(--vscode-foreground));
-    border: 1px solid var(--vscode-panel-border);
-    border-radius: 6px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
     outline: none;
     font-size: 13px;
   }

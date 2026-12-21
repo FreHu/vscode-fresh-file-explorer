@@ -171,7 +171,7 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 
 `orca/` is a second host for the same core: an [Orca](https://github.com/stablyai/orca) plugin with an HTML panel in Svelte (`orca/src/panel/`) and a Node worker (`orca/src/worker.ts`) bundled with the vscode-free core into `orca/build/`. [orca/DEVELOP.md](orca/DEVELOP.md) has the commands to build, load, preview, test and release it; [orca/README.md](orca/README.md) is its page in Orca's directory.
 
-- `npm run compile` builds it, so a `vscode` import that reaches the core fails the build and the pre-push hook.
+- `npm run compile` builds it, so a `vscode` import that reaches the core fails the build and the pre-push hook. `build:orca` typechecks `orca/src` first (`tsc -p orca`): the root tsconfig excludes `orca/`. `.svelte` files aren't typechecked.
 - To look at a panel state yourself (a tab, a grouping, a setting), use `orca/preview.mjs`: the built panel in headless Edge with a stand-in `window.orca`, answering from saved `orca plugin dev request --json` output. `orca plugin shot --act` only works while Orca's window is hidden.
 - Its tests (`orca/src/**/*.test.ts`, `node:test`) run through `orca/test.mjs`, which bundles them first: `orca plugin test` refuses imports from outside the plugin. `npm run test:unit` runs them, so the pre-push hook and CI do too.
 - Plugin settings mirror the extension's under the same names (`showAuthor`, `dateFormat`, `timeWindows`…), parsed by the same code (`orca/src/displaySettings.ts`). Orca settings have no list type, so a list is comma-separated text.
