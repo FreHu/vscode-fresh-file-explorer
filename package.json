@@ -2780,8 +2780,8 @@
     "lucide": "^1.94.0",
     "omggif": "1.0.10",
     "playwright-core": "^1.66.1",
-    "rimraf": "^6.1.5",
-    "svelte": "^5.61.1",
+    "rimraf": "^6.1.6",
+    "svelte": "^5.63.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "wawoff2": "^2.0.1"
