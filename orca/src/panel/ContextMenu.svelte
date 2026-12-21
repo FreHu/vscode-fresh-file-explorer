@@ -51,7 +51,7 @@
 <div class="menu popover" role="menu" tabindex="-1" bind:this={menu} style:left="{left}px" style:top="{top}px" {onkeydown}>
   {#each items as entry, i (entry.action)}
     {#if entry.separator}<div class="separator" role="separator"></div>{/if}
-    <button role="menuitem" class:active={i === active} class:danger={entry.danger}
+    <button role="menuitem" class={{ active: i === active, danger: entry.danger }}
       onmouseenter={() => (active = i)} onclick={() => onpick(entry.action)}>{entry.label}</button>
   {/each}
 </div>

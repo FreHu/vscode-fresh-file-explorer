@@ -89,7 +89,7 @@
       {/if}
       {#each shown as c (c.id)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="choice" class:active={pickable[active] === c} class:current={c.current} class:remote={c.remote}
+        <div class={["choice", { active: pickable[active] === c, current: c.current, remote: c.remote }]}
           role="option" tabindex="-1" aria-selected={c.current} aria-disabled={c.remote || c.current}
           title={c.remote ? `${c.title}: on another machine; the plugin reads this computer's repositories only` : c.current ? `${c.title}: shown now` : `Show ${c.title} in Orca`}
           onclick={() => pick(c)}>

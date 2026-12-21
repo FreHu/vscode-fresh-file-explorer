@@ -153,8 +153,7 @@
   {#each rows as row (row.key)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
-      class="row"
-      class:selected={row.key === selected}
+      class={["row", { selected: row.key === selected }]}
       role="treeitem"
       tabindex="-1"
       aria-selected={row.key === selected}
@@ -167,8 +166,8 @@
       {#if row.kind === 'file'}
         <span class="twistie"></span>
         <span class="icon file-icon">{@html iconSvg(fileIconFor(row.row.path))}</span>
-        {@const level = heat?.(row.row.date)}
-        <span class="label {level ? '' : row.row.pending ? `pending ${statusClass(row.row.status)}` : ''}" class:deleted-file={row.row.status === 'D'}
+        {const level = $derived(heat?.(row.row.date))}
+        <span class={["label", !level && row.row.pending && `pending ${statusClass(row.row.status)}`, { 'deleted-file': row.row.status === 'D' }]}
           style:color={level ? `var(--ffe-age${level})` : undefined}
           title={fileTooltip(row.row)}>
           {@render marked(row.row.path.slice(row.row.path.lastIndexOf('/') + 1))}
@@ -188,7 +187,7 @@
         {#if display.showDate && row.row.date !== undefined}
           <span class="age" title={formatExactDateTime(new Date(row.row.date))}>{formatDisplayDate(new Date(row.row.date), display.dateFormat)}</span>
         {/if}
-        <span class="status {statusClass(row.row.status)}" class:committed={!row.row.pending}
+        <span class={["status", statusClass(row.row.status), { committed: !row.row.pending }]}
           title={row.row.pending ? 'Not committed' : 'Committed'}>{row.row.status}</span>
       {:else}
         <i class="codicon twistie {row.expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
@@ -208,7 +207,7 @@
           {:else}
             <span class="icon file-icon">{@html iconSvg(row.expanded ? FolderOpen : Folder)}</span>
           {/if}
-          <span class="label" class:repo={row.kind === 'repo'}>{#if row.kind === 'folder'}{@render marked(row.label)}{:else}{row.label}{/if}</span>
+          <span class={["label", { repo: row.kind === 'repo' }]}>{#if row.kind === 'folder'}{@render marked(row.label)}{:else}{row.label}{/if}</span>
         {/if}
         <span class="spacer"></span>
         {#if row.kind === 'repo' && row.error}

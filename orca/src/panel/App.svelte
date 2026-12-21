@@ -591,10 +591,10 @@
       </div>
     {/if}
     <div class="tabs" role="tablist">
-      <button role="tab" class:active={tab === 'compare'} aria-selected={tab === 'compare'} onclick={() => showTab('compare')}>
+      <button role="tab" class={{ active: tab === 'compare' }} aria-selected={tab === 'compare'} onclick={() => showTab('compare')}>
         <i class="codicon codicon-git-compare"></i> Compare
       </button>
-      <button role="tab" class:active={tab === 'fresh'} aria-selected={tab === 'fresh'} onclick={() => showTab('fresh')}>
+      <button role="tab" class={{ active: tab === 'fresh' }} aria-selected={tab === 'fresh'} onclick={() => showTab('fresh')}>
         <i class="codicon codicon-pulse"></i> Fresh
       </button>
     </div>
@@ -640,13 +640,13 @@
           {/each}
         </select>
       </label>
-      <button class="icon-button" class:on={heatmap} aria-pressed={heatmap}
+      <button class={["icon-button", { on: heatmap }]} aria-pressed={heatmap}
         title={heatmap ? 'Heatmap on: file names coloured by age' : 'Heatmap: colour file names by age'}
         aria-label="Heatmap" onclick={() => (heatmap = !heatmap)}>
         <i class="codicon codicon-color-mode"></i>
       </button>
     </div>
-    <div class="search" class:active={terms.length > 0}>
+    <div class={["search", { active: terms.length > 0 }]}>
       <i class="codicon codicon-search"></i>
       <input type="search" aria-label="Search files" placeholder="Search files (Ctrl+F)" spellcheck="false"
         bind:this={searchBox} value={query} oninput={event => setQuery(event.currentTarget.value)} onkeydown={onSearchKey} />
@@ -703,7 +703,7 @@
       {#if freshLoad.state === 'done' && rows.length}{@render fileTree(rows, 'Fresh files', 0)}{/if}
     {:else}
       {#each sections as s (s.comparison.id)}
-        {@const folded = foldedNow.has(`c:${s.comparison.id}`)}
+        {const folded = $derived(foldedNow.has(`c:${s.comparison.id}`))}
         <section class="comparison-section" data-comparison={s.comparison.id}>
           <ComparisonRow comparison={s.comparison} expanded={!folded} removable={comparisons.length > 1} refs={refList} {display}
             status={!s.comparison.target || !s.load || s.load.state === 'idle' || s.load.state === 'loading' ? { loading: true }
@@ -733,7 +733,7 @@
 {/if}
 
 {#if confirming}
-  {@const ask = confirming}
+  {const ask = $derived(confirming)}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="dialog-backdrop" onclick={() => (confirming = null)}>

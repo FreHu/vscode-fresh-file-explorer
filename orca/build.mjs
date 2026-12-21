@@ -156,6 +156,9 @@ if (process.argv.includes("--watch")) {
 } else {
   const [w, h, p, d] = await Promise.all([esbuild.build(worker), esbuild.build(historyScript), esbuild.build(panelScript), esbuild.build(diffScript), writeHistoryPage(), copyFiles()]);
   await writeNotices([w.metafile, h.metafile, p.metafile, d.metafile]);
+  // A Svelte deprecation or a11y warning is migrated or fixed when it appears, not left to pile up.
+  const warnings = [w, h, p, d].reduce((n, r) => n + r.warnings.length, 0);
+  if (warnings > 0) throw new Error(`the Orca build has ${warnings} warning(s), printed above: fix them`);
   if (!existsSync(join(build, "orca-plugin.json"))) throw new Error("build has no manifest");
   console.log(`Built ${relative(repoRoot, build)}`);
 }

@@ -202,9 +202,9 @@
   {#if findOpen && shown.state === 'done'}
     <div class="find" role="search">
       <input type="text" aria-label="Find in the diff" placeholder="Find" spellcheck="false" bind:this={findBox} bind:value={query} onkeydown={onFindKey} />
-      <button class="toggle" class:on={matchCase} title="Match case" aria-label="Match case" aria-pressed={matchCase}
+      <button class={["toggle", { on: matchCase }]} title="Match case" aria-label="Match case" aria-pressed={matchCase}
         onclick={() => (matchCase = !matchCase)}><i class="codicon codicon-case-sensitive"></i></button>
-      <span class="count" class:none={query !== '' && matches.length === 0}>
+      <span class={["count", { none: query !== '' && matches.length === 0 }]}>
         {query === '' ? '' : matches.length === 0 ? 'No results' : `${current + 1} of ${matches.length}`}
       </span>
       <button title="Previous match (Shift+Enter)" aria-label="Previous match" onclick={() => step(-1)} disabled={matches.length === 0}><i class="codicon codicon-arrow-up"></i></button>
@@ -213,7 +213,7 @@
     </div>
   {/if}
   {#if shown.state === 'done' || shown.state === 'binary'}
-    {@const request = shown.request}
+    {const request = $derived(shown.request)}
     <header>
       <span class="path" title={request.oldPath ? `${request.oldPath} → ${request.path}` : request.path}>
         {#if request.oldPath && request.oldPath !== request.path}<span class="old-path">{request.oldPath} →</span>{/if}

@@ -114,7 +114,7 @@
       <div class="section">Commits on HEAD</div>
       {#each choices.commits as c, i (`${c.repo ?? ''}${c.hash}`)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="choice" class:active={active === i} class:current={isCurrent(c)} role="option" tabindex="-1" aria-selected={active === i}
+        <div class={["choice", { active: active === i, current: isCurrent(c) }]} role="option" tabindex="-1" aria-selected={active === i}
           title="{c.subject}\n{c.hash}\n{c.author} · {formatExactDateTime(new Date(c.date))}"
           onclick={() => pick(c.value)}>
           <button type="button" class="back" title="Use HEAD~{c.back}: it moves along with each new commit, where the hash stays on this one"
@@ -133,9 +133,9 @@
     {#if choices.refs.length}
       <div class="section">Branches and tags</div>
       {#each choices.refs as r, j (r.value)}
-        {@const i = choices.commits.length + j}
+        {const i = $derived(choices.commits.length + j)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div class="choice" class:active={active === i} class:current={isCurrent(r)} role="option" tabindex="-1" aria-selected={active === i}
+        <div class={["choice", { active: active === i, current: isCurrent(r) }]} role="option" tabindex="-1" aria-selected={active === i}
           title={r.inRepos ? `${r.value}: only in ${r.inRepos} of ${refs?.length} repos` : r.value}
           onclick={() => pick(r.value)}>
           <i class="codicon {r.tag ? 'codicon-tag' : 'codicon-git-branch'}"></i>
