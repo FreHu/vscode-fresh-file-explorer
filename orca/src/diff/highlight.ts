@@ -1,6 +1,7 @@
 // Colours source code line by line with twinkleplop's grammars, picked by file name. A whole file is
 // tokenized at once, so a line inside a block comment or a template string colours right; the
 // caller then takes the lines a diff shows. Bundled into the diff editor only.
+import { escapeHtml } from '../../../src/utils/templateHelpers'
 import { tokenize as bash } from '@twinkleplop/bash'
 import { tokenize as c } from '@twinkleplop/c'
 import { tokenize as cpp } from '@twinkleplop/cpp'
@@ -86,10 +87,6 @@ function tokenizerFor(path: string, text: string): Tokenizer | undefined {
     return csvTokenizer('\t')
   }
   return grammarFor(path)?.()
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /** Drops anything a CSS class name can't hold, so a type name can't break the markup. */

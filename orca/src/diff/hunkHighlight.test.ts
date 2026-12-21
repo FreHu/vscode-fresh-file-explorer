@@ -10,7 +10,8 @@ const hunk = [
   ' // done',
 ].join('\n')
 
-const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&amp;': '&' }
+const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&(lt|gt|quot|#039|amp);/g, e => ENTITIES[e] ?? e)
 
 test('every line keeps its text and sign, in the hunk order', () => {
   const lines = highlightHunk(hunk, 'src/x.ts')!
@@ -19,8 +20,8 @@ test('every line keeps its text and sign, in the hunk order', () => {
 
 test("each side is coloured by the file's grammar: removed lines from the old side, added from the new", () => {
   const lines = highlightHunk(hunk, 'src/x.ts')!
-  assert.match(lines[2], /<span class="tk-string">"old"<\/span>/)
-  assert.match(lines[3], /<span class="tk-string">"new"<\/span>/)
+  assert.match(lines[2], /<span class="tk-string">&quot;old&quot;<\/span>/)
+  assert.match(lines[3], /<span class="tk-string">&quot;new&quot;<\/span>/)
   assert.match(lines[4], /tk-comment/)
   assert.doesNotMatch(lines[0], /tk-/, 'the @@ header stays plain')
 })

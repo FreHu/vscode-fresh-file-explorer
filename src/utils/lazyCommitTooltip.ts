@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { formatCommitTooltip } from "./formatUtils";
+import { commitTooltipHtml } from "./commitMarkdown";
 import { getCommitMessage } from "../git/gitCommitQueries";
 import { log } from "../extension/logger";
 
@@ -29,6 +30,13 @@ export async function resolveCommitTooltip(item: vscode.TreeItem, repoFullPath: 
       log(`Commit tooltip: could not read the message of ${fields.hash}: ${error instanceof Error ? error.message : String(error)}`, "warn");
     }
   }
-  item.tooltip = formatCommitTooltip({ ...fields, message });
+  item.tooltip = commitTooltipMarkdown(fields, message);
   return item;
+}
+
+/** Shows the commit's fields as plain lines and its message rendered as markdown. */
+function commitTooltipMarkdown(fields: CommitTooltipFields, message: string | undefined): vscode.MarkdownString {
+  const md = new vscode.MarkdownString(commitTooltipHtml(formatCommitTooltip({ ...fields, message: undefined }), message));
+  md.supportHtml = true;
+  return md;
 }

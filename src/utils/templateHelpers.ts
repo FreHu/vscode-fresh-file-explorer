@@ -37,10 +37,8 @@ export function css(strings: TemplateStringsArray, ...values: unknown[]): string
   return result;
 }
 
-/**
- * Escapes HTML special characters to prevent injection attacks
- */
-function escapeHtml(str: string): string {
+/** Escapes HTML special characters, so text can sit in markup or an attribute value. */
+export function escapeHtml(str: string): string {
   const map: Record<string, string> = {
     "&": "&amp;",
     "<": "&lt;",

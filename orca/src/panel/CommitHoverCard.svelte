@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { commitMessageHtml } from './commitMarkdown'
+  import { commitMessageHtml } from '../../../src/utils/commitMarkdown'
 
   let {
     anchor,

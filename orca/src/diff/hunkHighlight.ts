@@ -2,10 +2,7 @@
 // hunk is pieces of two files, so each side is highlighted on its own (context plus removed lines,
 // context plus added lines) and the lines are put back in the hunk's order.
 import { highlightLines } from './highlight'
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
+import { escapeHtml } from '../../../src/utils/templateHelpers'
 
 /**
  * Returns each line of `hunk` as HTML: a code line as its sign (`+`, `-` or a space) in a

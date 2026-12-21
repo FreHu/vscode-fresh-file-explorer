@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### New
+
+- **Commit tooltips in Fresh Files and Branch Compare render the message as markdown**: code, lists, emphasis, code blocks and links you can click. A closing block of trailers (`Co-authored-by:`, `Fixes #42`) keeps one line each. HTML in a message shows as text, and images as their description, so hovering a commit never loads a remote file.
+
 ### Fixes
 
 - **The baseline heatmap colors your uncommitted lines** as the newest change since the baseline. They were left uncolored. Their hover says "Not committed yet" instead of linking to a commit that doesn't exist, in the age heatmap too.
@@ -10,7 +14,7 @@
 
 #### Orca plugin
 
-- **Commit tooltips render the message as markdown**: code, lists, emphasis and code blocks. You can select text in them. HTML in a message shows as text, and links show as text with the URL on hover.
+- **Commit tooltips render the message as markdown**, as in the extension. You can select text in them. Links show as text with the URL on hover: the panel can't open a URL without asking for another permission.
 
 ## [1.21.0]
 
