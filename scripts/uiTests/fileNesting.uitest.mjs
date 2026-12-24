@@ -131,3 +131,53 @@ test("N2: Fresh Files nests specs, reveals a nested file, and nests a spec creat
     assert.equal(level("tax.spec.ts"), level("tax.ts") + 1);
   });
 });
+
+test("N3: grouped by commit, both views nest within a commit, and Fresh Files reveals a nested file there", async () => {
+  await withVSCode("n3-nesting-commit-groups", {
+    settings: {
+      ...NESTING,
+      "freshFileExplorer.branchCompare.autoFollow": true,
+      "freshFileExplorer.defaultGroupingMode": "Commit Hash",
+      "freshFileExplorer.autoExpandDepth": 3,
+    },
+    workspace(ctx) {
+      const repo = workspace(ctx);
+      const commit = (message, ...paths) => {
+        git(repo, "add", ...paths);
+        git(repo, "commit", "-q", "-m", message, "--", ...paths);
+      };
+      commit("Add quotes", "src/quotes/quote.ts", "src/quotes/quote.spec.ts", "src/quotes/quote.test.ts");
+      // A later commit takes only the test: it leaves the first commit's nest.
+      writeFileSync(join(repo, "src/quotes/quote.test.ts"), "export const changed = true;\n");
+      commit("Fix the quote test", "src/quotes/quote.test.ts");
+      return repo;
+    },
+  }, async page => {
+    /** The rows under the group row labelled `group`, as { label: levels below the group }. */
+    const under = async (view, group) => {
+      const rows = await treeRows(page, view);
+      const at = rows.findIndex(r => r.label.startsWith(group));
+      assert.notEqual(at, -1, `${view} has a group "${group}"`);
+      const rest = rows.slice(at + 1);
+      const end = rest.findIndex(r => r.level <= rows[at].level);
+      return Object.fromEntries((end < 0 ? rest : rest.slice(0, end)).map(r => [r.label, r.level - rows[at].level]));
+    };
+
+    await showOnlyPane(page, "Branch Compare");
+    const section = rowIn(page, "Branch Compare", "feature/quotes");
+    await section.waitFor({ timeout: 30000 });
+    await rowIn(page, "Branch Compare", "quote.spec.ts").waitFor({ timeout: 20000 });
+    await runContextMenu(page, section, ["Group By", "Commit Hash"]);
+    await rowIn(page, "Branch Compare", "Add quotes").waitFor({ timeout: 20000 });
+    assert.deepEqual(await under("Branch Compare", "Add quotes"), { "quote.ts": 1, "quote.spec.ts": 2 });
+    assert.deepEqual(await under("Branch Compare", "Fix the quote test"), { "quote.test.ts": 1 });
+
+    await showOnlyPane(page, "Fresh Files");
+    await rowIn(page, "Fresh Files", "Add quotes").waitFor({ timeout: 20000 });
+    await rowIn(page, "Fresh Files", "quote.spec.ts").waitFor({ timeout: 20000 });
+    assert.deepEqual(await under("Fresh Files", "Add quotes"), { "quote.ts": 1, "quote.spec.ts": 2 });
+    assert.deepEqual(await under("Fresh Files", "Fix the quote test"), { "quote.test.ts": 1 });
+    await openFile(page, "quote.spec.ts");
+    await pane(page, "Fresh Files").locator(".monaco-list-row.selected", { hasText: "quote.spec.ts" }).waitFor({ timeout: 10000 });
+  });
+});

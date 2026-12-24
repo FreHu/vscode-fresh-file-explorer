@@ -58,6 +58,17 @@ suite("file nesting", () => {
     assert.deepStrictEqual(nest(["a.ts", "b.ts"], { "*.ts": "${basename}.*" }), ["a.ts", "b.ts"]);
   });
 
+  test("a list from several folders nests each folder on its own", () => {
+    const nesting = new FileNesting(() => true, () => ({ enabled: true, patterns: { "*.ts": "${capture}.spec.ts" } }), false);
+    const rows = (files: string[], newestFirst: boolean) => nesting.nestAcrossFolders(files, f => f, [], newestFirst)
+      .map(({ file, nested }) => [file, ...nested].join(" > "));
+    assert.deepStrictEqual(rows(["/x/a.spec.ts", "/y/a.ts", "/y/a.spec.ts"], false), ["/x/a.spec.ts", "/y/a.ts > /y/a.spec.ts"]);
+    // The spec is the newest, so its nest leads; sorted by name, the nest keeps its parent's place.
+    const files = ["/x/b.spec.ts", "/y/a.ts", "/x/b.ts"];
+    assert.deepStrictEqual(rows(files, true), ["/x/b.ts > /x/b.spec.ts", "/y/a.ts"]);
+    assert.deepStrictEqual(rows(files, false), ["/y/a.ts", "/x/b.ts > /x/b.spec.ts"]);
+  });
+
   test("case counts unless the file system ignores it", () => {
     const patterns = { "*.resx": "${capture}.Designer.cs" };
     assert.deepStrictEqual(nest(["Text.resx", "text.designer.cs"], patterns), ["Text.resx", "text.designer.cs"]);

@@ -157,6 +157,27 @@ export class FileNesting {
     return roots;
   }
 
+  /**
+   * Nests a sorted list of files from several folders, each folder on its own. Nested files keep the
+   * list's order. A nest sits where its parent was or, with `newestFirst`, where its newest file was.
+   */
+  nestAcrossFolders<T>(sorted: readonly T[], pathOf: (file: T) => string, folders: readonly FolderPath[], newestFirst: boolean): Nest<T>[] {
+    const byFolder = new Map<string, T[]>();
+    const position = new Map<T, number>();
+    sorted.forEach((file, i) => {
+      position.set(file, i);
+      const filePath = pathOf(file);
+      const dir = filePath.slice(0, Math.max(0, filePath.lastIndexOf("/")));
+      const siblings = byFolder.get(dir);
+      if (siblings) { siblings.push(file); } else { byFolder.set(dir, [file]); }
+    });
+    const placeOf = ({ file, nested }: Nest<T>) =>
+      Math.min(...[file, ...(newestFirst ? nested.slice(0, 1) : [])].map(f => position.get(f)!));
+    return [...byFolder]
+      .flatMap(([dir, files]) => this.nest(files, f => pathOf(f).slice(pathOf(f).lastIndexOf("/") + 1), dir, folders))
+      .sort((a, b) => placeOf(a) - placeOf(b));
+  }
+
   private rulesFor(folderPath: string | undefined): NestingRule[] | undefined {
     const key = folderPath ?? "";
     if (!this.rules.has(key)) {

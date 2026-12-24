@@ -4,7 +4,7 @@
 
 ### New
 
-- **File nesting.** With `explorer.fileNesting.enabled` on, Branch Compare and Fresh Files nest related files as the Explorer does (`file.spec.ts` under `file.ts`) when grouped by File Structure, using your `explorer.fileNesting.patterns`. Ticking a file as reviewed leaves its nested files unticked, and the other way round. Turn it off with `freshFileExplorer.respectFileNesting`. ([docs](docs/fresh-files.md#file-nesting))
+- **File nesting.** With `explorer.fileNesting.enabled` on, Branch Compare and Fresh Files nest related files as the Explorer does (`file.spec.ts` under `file.ts`), in every grouping but Flat List, using your `explorer.fileNesting.patterns`. Ticking a file as reviewed leaves its nested files unticked, and the other way round. Turn it off with `freshFileExplorer.respectFileNesting`. ([docs](docs/fresh-files.md#file-nesting))
 - **Commit tooltips in Fresh Files and Branch Compare render the message as markdown**: code, lists, emphasis, code blocks and links you can click. A closing block of trailers (`Co-authored-by:`, `Fixes #42`) keeps one line each. HTML in a message shows as text, and images as their description, so hovering a commit never loads a remote file.
 
 ### Fixes
@@ -18,7 +18,7 @@
 
 #### Orca plugin
 
-- **File nesting** in both tabs when grouped by folder: `file.spec.ts` shows under `file.ts`. Its chevron folds it; clicking the row still opens the diff. On by default, with patterns for common test files and lockfiles. Change them in the plugin's settings, or paste your `explorer.fileNesting.patterns` from VS Code; the panel names any line it can't read.
+- **File nesting** in both tabs, in every grouping but the flat list: `file.spec.ts` shows under `file.ts`. Its chevron folds it; clicking the row still opens the diff. On by default, with patterns for common test files and lockfiles. Change them in the plugin's settings, or paste your `explorer.fileNesting.patterns` from VS Code; the panel names any line it can't read.
 - **Commit tooltips render the message as markdown**, as in the extension. You can select text in them. Links show as text with the URL on hover: the panel can't open a URL without asking for another permission.
 
 ## [1.21.0]

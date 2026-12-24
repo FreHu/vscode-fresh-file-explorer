@@ -964,7 +964,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   }
 
   private renderFolderChildren(cmp: ResolvedComparison, node: FolderNode): BranchCompareTreeItem[] {
-    const items: (BranchCompareFolderItem | BranchCompareFileItem)[] = this.nestedFileItems(cmp, node);
+    const items: (BranchCompareFolderItem | BranchCompareFileItem)[] = this.nestedFileItems(cmp, node.files, comparisonDiffRefs(cmp));
     const folderDates = new Map<BranchCompareFolderItem, Date | undefined>();
     for (const child of node.children.values()) {
       const allFilesInChild = collectFilesIn(child);
@@ -986,30 +986,29 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     return items;
   }
 
-  /** Visible file rows of one folder, with related files nested. A file whose parent is hidden gets its own row. */
-  private nestedFileItems(cmp: ResolvedComparison, node: FolderNode): BranchCompareFileItem[] {
-    const dirPath = normalizePath(path.posix.join(normalizePath(cmp.repoFullPath), node.pathInRepo));
-    const files = this.visibleFiles(cmp, node.files);
+  /**
+   * Visible, sorted rows of a folder's or group's files, with related files nested. A file whose
+   * parent is hidden, or in another group, gets its own row.
+   */
+  private nestedFileItems(cmp: ResolvedComparison, files: ChangedFile[], refs: DiffRefs): BranchCompareFileItem[] {
+    const sorted = sortFilesForGrouping(this.visibleFiles(cmp, files), this.sortOrder);
     return explorerFileNesting
-      .nest(files, f => path.posix.basename(f.pathInRepo), dirPath, this.freshFileProvider.workspaceFolders)
-      .map(({ file, nested }) => this.fileItem(cmp, file, comparisonDiffRefs(cmp), this.fileItems(cmp, nested)));
+      .nestAcrossFolders(sorted, f => normalizePath(f.absolutePath), this.freshFileProvider.workspaceFolders, this.sortOrder === "date")
+      .map(({ file, nested }) => this.fileItem(cmp, file, refs, nested.map(f => this.fileItem(cmp, f, refs))));
   }
 
   private renderFlatChildren(cmp: ResolvedComparison): BranchCompareTreeItem[] {
-    return this.fileItems(cmp, cmp.files ?? []);
+    return sortFilesForGrouping(this.visibleFiles(cmp, cmp.files ?? []), this.sortOrder)
+      .map(f => this.fileItem(cmp, f, comparisonDiffRefs(cmp)));
   }
 
   private renderGroupChildren(group: BranchCompareGroupItem): BranchCompareTreeItem[] {
     const cmp = this.comparisons.get(group.comparisonId);
     if (!cmp) { return []; }
-    return this.fileItems(cmp, group.files, groupDiffRefs(cmp.groupingMode, group.groupKey, comparisonDiffRefs(cmp)));
+    return this.nestedFileItems(cmp, group.files, groupDiffRefs(cmp.groupingMode, group.groupKey, comparisonDiffRefs(cmp)));
   }
 
-  /** Visible, sorted file rows for `files` under `cmp`, diffing `refs` (the whole comparison unless a group narrows it). */
-  private fileItems(cmp: ResolvedComparison, files: ChangedFile[], refs: DiffRefs = comparisonDiffRefs(cmp)): BranchCompareFileItem[] {
-    return sortFilesForGrouping(this.visibleFiles(cmp, files), this.sortOrder).map(f => this.fileItem(cmp, f, refs));
-  }
-
+  /** One file's row, diffing `refs`: the whole comparison unless a group narrows it. */
   private fileItem(cmp: ResolvedComparison, file: ChangedFile, refs: DiffRefs, nested: BranchCompareFileItem[] = []): BranchCompareFileItem {
     return new BranchCompareFileItem(
       file, refs.sourceRef, refs.baseRef, cmp.id, refs.diffMode, this.openChangesMode,

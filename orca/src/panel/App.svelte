@@ -98,7 +98,7 @@
   /** Asks before an action that can't be undone; `run` does it. */
   let confirming = $state<{ title: string; detail: string; verb: string; run: () => Promise<void> } | null>(null)
   let display = $state<CommitDisplayOptions>(displayOptions({}))
-  /** Nests related files in the folder tree, and names the setting's rules that were skipped. */
+  /** Nests related files, and names the setting's rules that were skipped. */
   let nestingSetting = $state.raw(fileNesting({}, false))
   const nesting = $derived(nestingSetting.nesting)
   /** Windows and macOS file names match whatever their case, as in VS Code's nesting. */

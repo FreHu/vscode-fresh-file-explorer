@@ -10,6 +10,7 @@ import { TreeItemContextValues } from "../fresh-files/treeItemConstants";
 import { getMoonPhase, MOON_PHASE_ORDER, type MoonPhase } from "../fresh-files/moonPhase";
 import { type GroupingMode } from "../fresh-files/groupingMode";
 import { plural } from "../utils/plural";
+import { explorerFileNesting } from "./explorerFileNesting";
 
 /**
  * Calculate total line changes from items with metadata.
@@ -146,7 +147,7 @@ export class GroupingViewBuilder {
     return GroupingViewBuilder.buildGroupFiles(
       freshFiles,
       filterPredicate,
-      (metadata) => !metadata.isPending && (metadata.author || "(No author)") === authorName,
+      (metadata) => (metadata.author || "(No author)") === authorName,
       sortOrder,
       openChangesMode,
       skipAuthorInDescription ? { showAuthor: false } : undefined,
@@ -154,15 +155,16 @@ export class GroupingViewBuilder {
   }
 
   /**
-   * Shared filter → sort → build pipeline behind every per-group file list.
+   * Shared filter → sort → nest → build pipeline behind every per-group file list.
    * `groupPredicate` selects the files belonging to one group (author, commit,
-   * moon phase, …); `descriptionFormatOverride` tweaks the per-file description
+   * moon phase, …), never pending ones: those have the shared (Pending) group,
+   * which asks for "pending". `descriptionFormatOverride` tweaks the per-file description
    * (e.g. hide the author inside an author group).
    */
   private static buildGroupFiles(
     freshFiles: Map<AbsolutePath, FileMetadata>,
     filterPredicate: (metadata: FileMetadata) => boolean,
-    groupPredicate: (metadata: FileMetadata) => boolean,
+    groupPredicate: ((metadata: FileMetadata) => boolean) | "pending",
     sortOrder: SortOrder,
     openChangesMode: boolean,
     descriptionFormatOverride?: Partial<DescriptionFormat>,
@@ -170,7 +172,8 @@ export class GroupingViewBuilder {
     const filesList: Array<{ filePath: AbsolutePath; metadata: FileMetadata }> = [];
     for (const [filePath, metadata] of freshFiles) {
       if (!filterPredicate(metadata)) { continue; }
-      if (!groupPredicate(metadata)) { continue; }
+      const inGroup = groupPredicate === "pending" ? metadata.isPending : !metadata.isPending && groupPredicate(metadata);
+      if (!inGroup) { continue; }
       filesList.push({ filePath, metadata });
     }
 
@@ -180,11 +183,12 @@ export class GroupingViewBuilder {
       ? { ...ConfigService.getDescriptionFormat(), ...descriptionFormatOverride }
       : ConfigService.getDescriptionFormat();
 
-    const items: FreshFileItem[] = [];
-    for (const { filePath, metadata } of filesList) {
-      items.push(FreshFileItem.forFreshFile(vscode.Uri.file(filePath), openChangesMode, metadata, descriptionFormat));
-    }
-    return items;
+    const row = ({ filePath, metadata }: (typeof filesList)[number], nested?: FreshFileItem[]) =>
+      FreshFileItem.forFreshFile(vscode.Uri.file(filePath), openChangesMode, metadata, descriptionFormat, nested);
+    const folders = (vscode.workspace.workspaceFolders ?? []).map(f => ({ path: f.uri.fsPath }));
+    return explorerFileNesting
+      .nestAcrossFolders(filesList, f => f.filePath, folders, sortOrder === "date")
+      .map(({ file, nested }) => row(file, nested.map(f => row(f))));
   }
 
   /**
@@ -281,7 +285,7 @@ export class GroupingViewBuilder {
     return GroupingViewBuilder.buildGroupFiles(
       freshFiles,
       filterPredicate,
-      (metadata) => !metadata.isPending && metadata.commitHash === commitHash,
+      (metadata) => metadata.commitHash === commitHash,
       sortOrder,
       openChangesMode,
       { showCommitHash: false, showAuthor: false, showDate: false, showCommitMessage: false },
@@ -364,7 +368,7 @@ export class GroupingViewBuilder {
     return GroupingViewBuilder.buildGroupFiles(
       freshFiles,
       filterPredicate,
-      (metadata) => !metadata.isPending && metadata.date !== undefined && getMoonPhase(metadata.date).name === moonPhaseName,
+      (metadata) => metadata.date !== undefined && getMoonPhase(metadata.date).name === moonPhaseName,
       sortOrder,
       openChangesMode,
     );
@@ -482,7 +486,7 @@ export class GroupingViewBuilder {
     return GroupingViewBuilder.buildGroupFiles(
       freshFiles,
       filterPredicate,
-      (metadata) => metadata.isPending === true,
+      "pending",
       sortOrder,
       openChangesMode,
       // Pending rows carry no commit metadata; show status, hide the rest.

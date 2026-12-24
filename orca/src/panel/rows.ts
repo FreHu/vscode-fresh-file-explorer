@@ -68,13 +68,14 @@ function fileNode(row: FileRow, showFolder: boolean, children: TreeNode[] = []):
   return { kind: 'file', key: `f:${row.key}`, row, showFolder, children }
 }
 
-/** Lists one folder's files, newest first, with related files nested; a file goes by the newest one in its nest. */
-function nestedFiles(rows: readonly FileRow[], dirPath: string, nesting: FileNesting | undefined): TreeNode[] {
-  const nests = nesting?.nest(rows, r => r.path.slice(r.path.lastIndexOf('/') + 1), dirPath, []) ?? rows.map(file => ({ file, nested: [] }))
-  return nests
-    .map(({ file, nested }) => ({ file, nested: [...nested].sort(byRecency), newest: [file, ...nested].sort(byRecency)[0] }))
-    .sort((a, b) => byRecency(a.newest, b.newest))
-    .map(({ file, nested }) => fileNode(file, false, nested.map(n => fileNode(n, false))))
+/**
+ * Lists files newest first, with related files nested; a file goes by the newest one in its nest.
+ * `showFolder` is for a list without folder rows; a nested file is in its parent's folder, so it never shows it.
+ */
+function fileNodes(rows: readonly FileRow[], showFolder: boolean, nesting: FileNesting | undefined): TreeNode[] {
+  const sorted = [...rows].sort(byRecency)
+  const nests = nesting?.nestAcrossFolders(sorted, r => `${r.repo}/${r.path}`, [], true) ?? sorted.map(file => ({ file, nested: [] }))
+  return nests.map(({ file, nested }) => fileNode(file, showFolder, nested.map(n => fileNode(n, false))))
 }
 
 /** Lists a folder's subfolders, newest first, then its files; a chain of lone subfolders becomes one `a/b` node. */
@@ -92,12 +93,7 @@ function folderNodes(folder: Folder, repo: string, prefix: string, nesting: File
       const folderPath = prefix ? `${prefix}/${label}` : label
       return { kind: 'folder', key: `d:${repo}\u0000${folderPath}`, label, count: node.count, children: folderNodes(node, repo, folderPath, nesting) }
     })
-  return [...folders, ...nestedFiles(folder.files, prefix ? `${repo}/${prefix}` : repo, nesting)]
-}
-
-/** Lists files newest first, each showing its folder, for the modes that drop the folder tree. */
-function flatFiles(rows: readonly FileRow[]): TreeNode[] {
-  return [...rows].sort(byRecency).map(row => fileNode(row, true))
+  return [...folders, ...fileNodes(folder.files, false, nesting)]
 }
 
 const PENDING_GROUP = 'Pending changes'
@@ -127,14 +123,14 @@ function groupOf(row: FileRow, mode: GroupingMode): { key: string; label: string
 /**
  * Groups a repo's files as the mode asks: by folder, flat, or under one node per author, commit or
  * moon phase. Pending changes come first; moon phases follow the lunar cycle; other groups put the
- * most recently changed first. Only the folder tree nests files.
+ * most recently changed first. Every mode but the flat list nests related files.
  */
 function repoNodes(r: RepoFiles, mode: GroupingMode, nesting: FileNesting | undefined): TreeNode[] {
   if (mode === 'File Structure') {
     return folderNodes(folderTree(r.files), r.repo, '', nesting)
   }
   if (mode === 'Flat List') {
-    return flatFiles(r.files)
+    return fileNodes(r.files, true, undefined)
   }
   const groups = new Map<string, { info: ReturnType<typeof groupOf>; rows: FileRow[]; newest: number }>()
   for (const row of r.files) {
@@ -156,7 +152,7 @@ function repoNodes(r: RepoFiles, mode: GroupingMode, nesting: FileNesting | unde
       count: rows.length,
       // A commit's group keeps one of its rows: the commit's tooltip reads its hash, author and date.
       ...(info.icon === 'commit' ? { commit: rows[0] } : {}),
-      children: flatFiles(rows),
+      children: fileNodes(rows, true, nesting),
     }))
 }
 

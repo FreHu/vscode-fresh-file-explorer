@@ -25,7 +25,17 @@ test('the default patterns nest a spec, and a file goes by the newest one in its
   ])
 })
 
-test('only the folder tree nests, and only with the setting on', () => {
+test('grouped by commit, files nest within their commit only', () => {
+  const at = (path: string, date: number, commit: string): FileRow => ({ ...file(path, date), commit, message: commit })
+  const files = [at('src/a.ts', 9, 'new'), at('src/a.spec.ts', 9, 'new'), at('lib/a.spec.ts', 9, 'new'), at('src/b.spec.ts', 9, 'new'), at('src/b.ts', 1, 'old')]
+  const rows = visibleRows(buildTree([{ repo: '', files }], 'Commit Hash', nesting), new Set())
+  assert.deepEqual(rows.map(r => `${'  '.repeat(r.depth)}${r.kind === 'file' ? r.row.path : r.label}`), [
+    'new', '  src/a.ts', '    src/a.spec.ts', '  lib/a.spec.ts', '  src/b.spec.ts', 'old', '  src/b.ts',
+  ])
+  assert.equal(rows[0].kind === 'group' && rows[0].count, 4)
+})
+
+test('the flat list never nests, and nothing does with the setting off', () => {
   assert.ok(buildTree(repos, 'Flat List', nesting).every(n => n.children.length === 0))
   assert.equal(fileNesting({ ...defaults, nestFiles: false }, false).nesting, undefined)
 })

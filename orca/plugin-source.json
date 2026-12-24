@@ -64,7 +64,7 @@
       {
         "key": "nestFiles",
         "title": "Nest related files",
-        "description": "Shows file.spec.ts under file.ts when grouped by folder. A file whose parent isn't in the list keeps its own row.",
+        "description": "Shows file.spec.ts under file.ts, in every grouping but Flat List. A file whose parent isn't in the same folder and group keeps its own row.",
         "type": "boolean",
         "default": true
       },

@@ -42,7 +42,7 @@ Relevant settings: `freshFileExplorer.defaultGroupingMode`, `freshFileExplorer.d
 
 ## File nesting
 
-Fresh Files and Branch Compare nest related files under one row, such as `file.spec.ts` under `file.ts`, when grouped by File Structure. They follow the Explorer's own settings, so turn nesting on there:
+Fresh Files and Branch Compare nest related files under one row, such as `file.spec.ts` under `file.ts`, in every grouping but Flat List. They follow the Explorer's own settings, so turn nesting on there:
 
 ```json
 "explorer.fileNesting.enabled": true,
@@ -52,6 +52,7 @@ Fresh Files and Branch Compare nest related files under one row, such as `file.s
 ```
 
 - A file nests only when its parent is in the tree too. If only the spec changed, it gets its own row.
+- Grouped by commit, author or moon phase, files nest within their group. If a later commit changed only the spec, the spec is under that commit, on its own row.
 - Nested files start expanded, whatever `explorer.fileNesting.expand` says: a collapsed row would hide changes.
 - Sorted by date, a file with nested files takes the date of the newest one.
 - A file that matches several parents goes under one of them. The Explorer lists it under each.
