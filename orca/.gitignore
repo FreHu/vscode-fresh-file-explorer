@@ -1,3 +1,6 @@
-.orca/
+# Orca writes its typings here with a .gitignore of its own; they are committed anyway (git add -f):
+# the build and the type check need them, and CI has no orca CLI.
+.orca/*
+!.orca/types/
 build/
 build-tests/

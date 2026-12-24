@@ -17,7 +17,7 @@
 
 ```sh
 npm run build:orca              # from the repository root; also part of npm run compile
-orca plugin types orca          # typings into orca/.orca/types, for npx tsc -p orca
+orca plugin types orca          # refreshes the typings in orca/.orca/types; commit them (git add -f), CI has no orca CLI
 orca plugin dev load orca/build # needs --approve <fingerprint> the first time
 orca plugin restart local.fresh-file-explorer   # after a rebuild
 orca plugin dev request orca/build compare.load --data '{"target":"HEAD~10"}'

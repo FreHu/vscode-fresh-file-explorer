@@ -3,6 +3,7 @@
 	"format": ["typescript", "javascript", "svelte"],
 	"ignore": [
 		"**/node_modules/**",
+		"orca/.orca/**",
 		"orca/build/**",
 		"orca/build-tests/**",
 		"orca/plugin/**",
