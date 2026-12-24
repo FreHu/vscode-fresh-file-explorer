@@ -45,6 +45,41 @@ export function filesByCommit(
   return out;
 }
 
+/** Lists every change of the files: the uncommitted ones, then each commit's. */
+export function everyChange(files: ReadonlyMap<AbsolutePath, FileMetadata>, committed: ReadonlyMap<AbsolutePath, FileMetadata>, since?: Date): FileEntry[] {
+  return [...[...files].filter(([, m]) => m.isPending), ...[...filesByCommit(files, committed, since).values()].flat()];
+}
+
+/**
+ * Shows each file by its newest change that passes the filters: one filtered commit on top doesn't
+ * hide the changes below it. A file none of whose commits since `since` pass keeps its entry, which
+ * the filters then hide. An uncommitted change is always the newest and isn't looked past.
+ */
+export function newestPassing(
+  files: ReadonlyMap<AbsolutePath, FileMetadata>,
+  passes: (metadata: FileMetadata) => boolean,
+  since?: Date,
+): Map<AbsolutePath, FileMetadata> {
+  const out = new Map(files);
+  for (const [filePath, metadata] of files) {
+    if (metadata.isPending || !metadata.earlier || passes(metadata)) { continue; }
+    for (const [i, touch] of metadata.earlier.entries()) {
+      if (since && touch.commit.date < since) { continue; }
+      const candidate = touchMetadata(touch, metadata);
+      if (passes(candidate)) {
+        out.set(filePath, { ...candidate, earlier: metadata.earlier.slice(i + 1) });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Turns a time window's length into its start; undefined for no limit. */
+export function windowStart(days: number | undefined): Date | undefined {
+  return days === undefined ? undefined : new Date(Date.now() - days * 86_400_000);
+}
+
 /**
  * Remembers `filesByCommit` per repo until the files or the time window change: a tree asks for it
  * once per commit group.
@@ -66,7 +101,7 @@ export class FilesByCommitCache {
     }
     let commits = this.byRepo.get(repo);
     if (!commits) {
-      commits = filesByCommit(inRepo(), committed, days === undefined ? undefined : new Date(Date.now() - days * 86_400_000));
+      commits = filesByCommit(inRepo(), committed, windowStart(days));
       this.byRepo.set(repo, commits);
     }
     return commits;

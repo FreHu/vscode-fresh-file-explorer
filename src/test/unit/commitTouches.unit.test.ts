@@ -1,5 +1,5 @@
 import * as assert from "assert";
-import { FilesByCommitCache, filesByCommit } from "../../fresh-files/commitTouches";
+import { FilesByCommitCache, filesByCommit, newestPassing } from "../../fresh-files/commitTouches";
 import { asAbsolutePath, AbsolutePath } from "../../pathTypes";
 import { asCommitAuthor, asCommitHash, asCommitMessage, CommitTouch, FileMetadata } from "../../types";
 
@@ -48,5 +48,31 @@ suite("files by commit", () => {
     get(files, 7);
     get(new Map(files), 7);
     assert.strictEqual(reads, 3);
+  });
+});
+
+suite("newest change that passes the filters", () => {
+  const byBo = (t: CommitTouch): CommitTouch => ({ ...t, commit: { ...t.commit, author: asCommitAuthor("Bo") } });
+  const notBo = (m: FileMetadata) => m.author !== "Bo";
+  const boOnTop = (earlier: CommitTouch[]): FileMetadata => ({ ...committed("format", 9, earlier), author: asCommitAuthor("Bo") });
+  const shown = (file: FileMetadata, since?: Date) => newestPassing(new Map([[at("a.ts"), file]]), notBo, since).get(at("a.ts"))!;
+
+  test("a file shows by the newest commit below the hidden ones, with that commit's date and author", () => {
+    const out = shown(boOnTop([byBo(touch("c3", 3)), touch("c2", 2), touch("c1", 1, "A")]));
+    assert.deepStrictEqual([out.commitHash, out.author, out.date, out.status], ["c2", "Ada", day(2), "M"]);
+    assert.deepStrictEqual(out.earlier!.map(t => t.commit.hash), ["c1"]);
+  });
+
+  test("a file stays hidden when nothing below passes, or only commits older than the time window do", () => {
+    assert.strictEqual(notBo(shown(boOnTop([byBo(touch("c1", 1))]))), false);
+    assert.strictEqual(notBo(shown(boOnTop([touch("c1", 1)]), day(2))), false);
+    assert.strictEqual(notBo(shown(boOnTop([touch("c2", 2)]), day(2))), true);
+  });
+
+  test("an uncommitted change isn't looked past, and a passing file is left as it is", () => {
+    const pending: FileMetadata = { isPending: true, author: asCommitAuthor("Bo"), earlier: [touch("c1", 1)] };
+    assert.strictEqual(shown(pending), pending);
+    const mine = committed("c2", 2, [touch("c1", 1)]);
+    assert.strictEqual(shown({ ...mine, author: asCommitAuthor("Ada") }).commitHash, "c2");
   });
 });

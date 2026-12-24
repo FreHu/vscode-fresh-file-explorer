@@ -31,7 +31,7 @@ import { normalizePath } from "../utils";
 import { GroupingMode, DEFAULT_GROUPING_MODE } from "./groupingMode";
 import { FilterManager } from "./freshFileFilterManager";
 import { GroupingViewBuilder, type GroupContext } from "./groupingViewBuilder";
-import { FilesByCommitCache } from "./commitTouches";
+import { FilesByCommitCache, everyChange, newestPassing, windowStart, type FileEntry } from "./commitTouches";
 import { DataCollector, RepoInfo } from "./dataCollector";
 import { ContextManager } from "../extension/contextManager";
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
@@ -74,11 +74,17 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
   get freshFiles(): Map<AbsolutePath, FileMetadata> { return this._freshFiles; }
 
   /**
-   * `_freshFiles` with files.exclude applied by each file's *owning* folder —
+   * `_freshFiles` with each file shown by its newest change that passes the filters (see
+   * `newestPassing`). Same reference while no filter is on.
+   */
+  private _filteredFiles: Map<AbsolutePath, FileMetadata> = this._freshFiles;
+
+  /**
+   * `_filteredFiles` with files.exclude applied by each file's *owning* folder —
    * used only by the flat lenses (group-by-author/commit, search) that have no
    * folder-node context. The File Structure / Flat List trees instead evaluate
-   * files.exclude per node at render time. Same reference as `_freshFiles` when
-   * the feature is off or nothing is excluded. Recomputed in `_setFreshFiles`.
+   * files.exclude per node at render time. Same reference as `_filteredFiles` when
+   * the feature is off or nothing is excluded. Recomputed in `_applyFilters`.
    */
   private _displayFreshFiles: Map<AbsolutePath, FileMetadata> = new Map();
   /** Every file under every commit that changed it, for the Commit Hash grouping. */
@@ -350,6 +356,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
 
   /** Refresh the tree display without reloading data from git */
   refreshTreeOnly(): void {
+    if (this.filterManager.hasActiveFilters() || this._filteredFiles !== this._freshFiles) { this._applyFilters(); }
     this.fileIndex.invalidateStats(); // filters/scopes may have changed
     this._onDidChangeTreeData.fire();
   }
@@ -502,14 +509,25 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
     return this.repoScope.passesScope(normalizedFilePath, this.resolvedRepos);
   }
 
-  /** Get list of unique authors from current files */
-  getAvailableAuthors(): AuthorData[] {
-    return aggregateAuthors(this._displayFreshFiles);
+  /** Every change in the time window, filtered out or not: what the filter pickers offer. */
+  private allChanges(): FileEntry[] {
+    const files = this.filesExcludeFilter.filterByOwner(this._freshFiles, this.workspaceFolders);
+    return everyChange(files, this.historicalCache.historicalFiles, windowStart(this.windowDays));
   }
 
-  /** Get list of unique commits from current files */
+  /** The time window's length; undefined for pending changes only. */
+  private get windowDays(): number | undefined {
+    return this.currentTimeWindow.type === "historical" ? this.currentTimeWindow.days : undefined;
+  }
+
+  /** Get list of unique authors from current files */
+  getAvailableAuthors(): AuthorData[] {
+    return aggregateAuthors(this.allChanges());
+  }
+
+  /** Get list of unique commits */
   getAvailableCommits(): CommitDataWithFileCount[] {
-    return aggregateCommits([...this.groupContext().filesByCommit().values()].flat(), this.workspaceFolders);
+    return aggregateCommits(this.allChanges(), this.workspaceFolders);
   }
 
   /** Get per-commit file-change stats for a given repo, from the historical cache. */
@@ -772,12 +790,11 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
 
   /** Bundle the state a repo's author / commit / phase / pending groups are built from. */
   private groupContext(repoScope?: string): GroupContext {
-    const window = this.currentTimeWindow;
     return {
       files: this.freshFilesForRepoScope(repoScope),
       filesByCommit: () => this.commitFiles.get(
         repoScope ?? "", this._displayFreshFiles, this.historicalCache.historicalFiles,
-        window.type === "historical" ? window.days : undefined, () => this.freshFilesForRepoScope(repoScope)),
+        this.windowDays, () => this.freshFilesForRepoScope(repoScope)),
       passesFilters: (metadata) => this.filterManager.passesFilters(metadata),
       sortOrder: this.sortOrder,
       openChangesMode: this.openChangesMode,
@@ -826,7 +843,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
   /** Bundle the state the structural tree builders need (see treeStructureBuilder.ts). */
   private get treeBuildContext(): TreeBuildContext {
     return {
-      freshFiles: this._freshFiles,
+      freshFiles: this._filteredFiles,
       fileIndex: this.fileIndex,
       filterManager: this.filterManager,
       filesExcludeFilter: this.filesExcludeFilter,
@@ -1125,13 +1142,20 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
   private _setFreshFiles(map: Map<AbsolutePath, FileMetadata>): void {
     this._freshFiles = map;
     this.generatedFiles.update();
+    this._applyFilters();
+    this.fileIndex.rebuild(map);
+  }
+
+  private _applyFilters(): void {
+    this._filteredFiles = this.filterManager.hasActiveFilters()
+      ? newestPassing(this._freshFiles, (m) => this.filterManager.passesFilters(m), windowStart(this.windowDays))
+      : this._freshFiles;
     // The flat lenses (group-by-author/commit, search) have no folder-node
     // context, so they get an owner-filtered view. The File Structure / Flat
     // List trees evaluate files.exclude PER NODE at render time (see buildTree /
     // buildFlatList / buildRepoRootItems) — a file can be hidden under one root yet
     // shown under another — so their index is built from the raw map.
-    this._displayFreshFiles = this.filesExcludeFilter.filterByOwner(map, this.workspaceFolders);
-    this.fileIndex.rebuild(map);
+    this._displayFreshFiles = this.filesExcludeFilter.filterByOwner(this._filteredFiles, this.workspaceFolders);
   }
 
   /**
@@ -1152,7 +1176,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
   private _dirStats() {
     const excludeOn = this.filesExcludeFilter.enabled;
     return this.fileIndex.ensureDirStats(
-      this._freshFiles,
+      this._filteredFiles,
       (m) => this.filterManager.passesFilters(m),
       (p) => this.passesRepoScope(p) && !(excludeOn && this.filesExcludeFilter.isExcludedByOwner(p, this.workspaceFolders)),
       ConfigService.getDescriptionFormat().showLineChanges,

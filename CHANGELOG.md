@@ -10,6 +10,7 @@
 ### Fixes
 
 - **Grouped by commit, a file is under every commit that changed it**, in Branch Compare and Fresh Files. It showed only under the newest one, so older commits looked smaller than they were and their changes couldn't be opened. In Branch Compare you tick each commit's change as reviewed on its own; the file counts as reviewed once all of them are. ([docs](docs/branch-compare.md#tipsgotchas))
+- **Filters look past the commits they hide.** Hiding an author or commit in Fresh Files hid every file they touched last, your own changes to it included. A file now shows by its newest change that isn't filtered out. The author and commit lists offer everyone and every commit in the time window.
 - **Revealing the open file works in Fresh Files' Author, Commit Hash and Moon Phase groupings**, automatically and with the command. It did nothing there.
 - Grouped by Author or Moon Phase, Fresh Files lists a pending file once, under (Pending), not under its author or phase too.
 - Pinned files that list their headings show their file icon. It was missing, or a folder icon, depending on the icon theme.

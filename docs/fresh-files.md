@@ -20,7 +20,7 @@ Each repo starts with an **Agent screenshots** row: the images, SVG, HTML and vi
 - **Generated files**: files your `.gitattributes` marks `linguist-generated` or `gitlab-generated` (lockfiles, generated code) are labelled "generated". **Show / Hide Generated Files** in the view's `...` menu hides them (`freshFileExplorer.hideGeneratedFiles`), in Branch Compare too.
 - **Clear filters**
 
-Author, commit and AI filters are temporary and reset when changing time windows.
+Author, commit and AI filters are temporary and reset when changing time windows. They look past the commits you hide: a file shows by its newest change that's left, and disappears once none is.
 
 ![filter-commit](img/filter-commit.png)
 

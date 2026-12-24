@@ -16,15 +16,16 @@ import { AbsolutePath } from "../pathTypes";
  * isolation (no tree/provider state involved).
  */
 
-/** Unique authors with their file counts, sorted by count descending. */
-export function aggregateAuthors(freshFiles: Map<AbsolutePath, FileMetadata>): AuthorData[] {
-  const authorCounts = new Map<CommitAuthor, number>();
-  for (const metadata of freshFiles.values()) {
+/** Unique authors with how many files each changed, sorted by that count descending. A file may be listed once per change. */
+export function aggregateAuthors(changes: Iterable<readonly [AbsolutePath, FileMetadata]>): AuthorData[] {
+  const filesOf = new Map<CommitAuthor, Set<AbsolutePath>>();
+  for (const [filePath, metadata] of changes) {
     const author = asCommitAuthor(metadata.author || "(unknown)");
-    authorCounts.set(author, (authorCounts.get(author) || 0) + 1);
+    const files = filesOf.get(author);
+    if (files) { files.add(filePath); } else { filesOf.set(author, new Set([filePath])); }
   }
-  return Array.from(authorCounts.entries())
-    .map(([author, fileCount]) => ({ author, fileCount }))
+  return Array.from(filesOf.entries())
+    .map(([author, files]) => ({ author, fileCount: files.size }))
     .sort((a, b) => b.fileCount - a.fileCount); // Sort by file count descending
 }
 
