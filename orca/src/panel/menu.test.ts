@@ -9,6 +9,14 @@ function fileRow(over: Partial<FileRow>): VisibleRow {
 }
 const actions = (row: VisibleRow, tab: 'compare' | 'fresh' = 'fresh', hasBase = true) => menuFor(row, { tab, hasBase }).map(i => i.action)
 
+test('an older deletion offers no restore: the file came back since', () => {
+  const row = { key: 'f', repo: '', path: 'a.ts', status: 'D', pending: false, commit: 'c1' }
+  const labels = (superseded?: true) => menuFor({ kind: 'file', key: 'f', depth: 0, showFolder: false, row: { ...row, ...(superseded ? { superseded } : {}) } }, { tab: 'compare', hasBase: true }).map(i => i.action)
+  assert.ok(labels().includes('restoreBase'))
+  assert.ok(!labels(true).includes('restoreBase'))
+  assert.ok(labels(true).includes('open'))
+})
+
 test('an uncommitted file can be discarded, a committed one opened as its commit', () => {
   assert.ok(actions(fileRow({ pending: true })).includes('discard'))
   assert.ok(!actions(fileRow({ pending: true })).includes('openCommit'))

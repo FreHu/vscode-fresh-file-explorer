@@ -1,9 +1,10 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import { AbsolutePath } from "../pathTypes";
-import { DescriptionFormat, FileMetadata, SortOrder } from "../types";
+import { CommitHash, DescriptionFormat, FileMetadata, SortOrder } from "../types";
 import { ConfigService } from "../config/configService";
-import { FreshFileItem, FreshFilesTreeItem } from "../fresh-files/freshFileTreeItems";
+import { FreshFileItem, FreshFilesTreeItem, commitHashOfGroup, isAuthorGroup, isCommitHashGroup, isMoonPhaseGroup, isPendingGroup } from "../fresh-files/freshFileTreeItems";
+import type { FileEntry } from "./commitTouches";
 import { formatDirectoryTooltip, formatRelativeDate, formatGroupDescription, formatTooltipLineChanges, formatCommitGroupHeader } from "../utils/formatUtils";
 import { deferCommitTooltip } from "../utils/lazyCommitTooltip";
 import { TreeItemContextValues } from "../fresh-files/treeItemConstants";
@@ -34,6 +35,17 @@ function calculateTotalLineChanges<T extends { metadata: FileMetadata }>(
 /** The newest date among a group's files (epoch 0 when none has one). */
 function mostRecentDateInGroup<T extends { metadata: FileMetadata }>(group: T[]): Date {
   return group.reduce((max, item) => (item.metadata.date && item.metadata.date > max ? item.metadata.date : max), new Date(0));
+}
+
+/** What a repo's groups are built from. */
+export interface GroupContext {
+  /** The repo's files, each once with its newest change. */
+  files: Map<AbsolutePath, FileMetadata>;
+  /** The repo's files under every commit that changed them (see commitTouches.ts). */
+  filesByCommit: () => Map<CommitHash, FileEntry[]>;
+  passesFilters: (metadata: FileMetadata) => boolean;
+  sortOrder: SortOrder;
+  openChangesMode: boolean;
 }
 
 /**
@@ -162,12 +174,14 @@ export class GroupingViewBuilder {
    * (e.g. hide the author inside an author group).
    */
   private static buildGroupFiles(
-    freshFiles: Map<AbsolutePath, FileMetadata>,
+    freshFiles: Iterable<FileEntry>,
     filterPredicate: (metadata: FileMetadata) => boolean,
     groupPredicate: ((metadata: FileMetadata) => boolean) | "pending",
     sortOrder: SortOrder,
     openChangesMode: boolean,
     descriptionFormatOverride?: Partial<DescriptionFormat>,
+    /** Tells a file's rows apart where several groups list it. */
+    idSuffix = "",
   ): FreshFileItem[] {
     const filesList: Array<{ filePath: AbsolutePath; metadata: FileMetadata }> = [];
     for (const [filePath, metadata] of freshFiles) {
@@ -183,8 +197,11 @@ export class GroupingViewBuilder {
       ? { ...ConfigService.getDescriptionFormat(), ...descriptionFormatOverride }
       : ConfigService.getDescriptionFormat();
 
-    const row = ({ filePath, metadata }: (typeof filesList)[number], nested?: FreshFileItem[]) =>
-      FreshFileItem.forFreshFile(vscode.Uri.file(filePath), openChangesMode, metadata, descriptionFormat, nested);
+    const row = ({ filePath, metadata }: (typeof filesList)[number], nested?: FreshFileItem[]) => {
+      const item = FreshFileItem.forFreshFile(vscode.Uri.file(filePath), openChangesMode, metadata, descriptionFormat, nested);
+      item.id += idSuffix;
+      return item;
+    };
     const folders = (vscode.workspace.workspaceFolders ?? []).map(f => ({ path: f.uri.fsPath }));
     return explorerFileNesting
       .nestAcrossFolders(filesList, f => f.filePath, folders, sortOrder === "date")
@@ -195,19 +212,17 @@ export class GroupingViewBuilder {
    * Build view grouped by commit hash
    */
   static buildCommitHashGroupedView(
-    freshFiles: Map<AbsolutePath, FileMetadata>,
+    commitFiles: Map<CommitHash, FileEntry[]>,
     filterPredicate: (metadata: FileMetadata) => boolean,
     openChangesMode: boolean,
     results: FreshFilesTreeItem[],
   ): FreshFilesTreeItem[] {
-    // Pending files have no commit and get no group.
-    const commitGroups = GroupingViewBuilder.groupFilesBy(
-      freshFiles,
-      filterPredicate,
-      (metadata) => (metadata.isPending || !metadata.commitHash ? undefined : metadata.commitHash),
-    );
+    const commitGroups = Array.from(commitFiles, ([hash, entries]) => [
+      hash,
+      entries.filter(([, metadata]) => filterPredicate(metadata)).map(([, metadata]) => ({ metadata })),
+    ] as const).filter(([, group]) => group.length > 0);
 
-    const sortedCommits = Array.from(commitGroups.entries()).sort((a, b) => {
+    const sortedCommits = commitGroups.sort((a, b) => {
       const dateA = mostRecentDateInGroup(a[1]);
       const dateB = mostRecentDateInGroup(b[1]);
       return dateB.getTime() - dateA.getTime();
@@ -271,11 +286,11 @@ export class GroupingViewBuilder {
   }
 
   /**
-   * Build files for a specific commit hash
+   * Build the files a commit changed
    */
   static buildCommitHashFiles(
     commitHash: string,
-    freshFiles: Map<AbsolutePath, FileMetadata>,
+    commitFiles: Iterable<FileEntry>,
     filterPredicate: (metadata: FileMetadata) => boolean,
     sortOrder: SortOrder,
     openChangesMode: boolean,
@@ -283,12 +298,13 @@ export class GroupingViewBuilder {
     // Every file in a commit shares the same hash / author / date / message —
     // the commit header already shows them, so the rows carry only name + status.
     return GroupingViewBuilder.buildGroupFiles(
-      freshFiles,
+      commitFiles,
       filterPredicate,
-      (metadata) => metadata.commitHash === commitHash,
+      () => true,
       sortOrder,
       openChangesMode,
       { showCommitHash: false, showAuthor: false, showDate: false, showCommitMessage: false },
+      `@${commitHash}`,
     );
   }
 
@@ -420,20 +436,17 @@ export class GroupingViewBuilder {
    */
   static buildForGroupingMode(
     mode: Exclude<GroupingMode, "File Structure" | "Flat List">,
-    freshFiles: Map<AbsolutePath, FileMetadata>,
-    filterPredicate: (metadata: FileMetadata) => boolean,
-    sortOrder: SortOrder,
-    openChangesMode: boolean,
-    results: FreshFilesTreeItem[],
+    { files: freshFiles, filesByCommit, passesFilters: filterPredicate, sortOrder, openChangesMode }: GroupContext,
     /** Normalized repo path these groups are nested under */
     repoScope?: string,
   ): FreshFilesTreeItem[] {
+    const results: FreshFilesTreeItem[] = [];
     // Every non-File-Structure mode buckets uncommitted files into one shared
     // "(Pending)" group at the top — they have no author/commit/phase to group by.
     GroupingViewBuilder.appendPendingGroup(freshFiles, filterPredicate, openChangesMode, results);
     switch (mode) {
       case "Author":      GroupingViewBuilder.buildAuthorGroupedView(freshFiles, filterPredicate, sortOrder, openChangesMode, results); break;
-      case "Commit Hash":  GroupingViewBuilder.buildCommitHashGroupedView(freshFiles, filterPredicate, openChangesMode, results); break;
+      case "Commit Hash":  GroupingViewBuilder.buildCommitHashGroupedView(filesByCommit(), filterPredicate, openChangesMode, results); break;
       case "Moon Phase":   GroupingViewBuilder.buildMoonPhaseGroupedView(freshFiles, filterPredicate, openChangesMode, results); break;
     }
 
@@ -449,6 +462,29 @@ export class GroupingViewBuilder {
       }
     }
     return results;
+  }
+
+  /** Builds the file rows under a group header; undefined when `group` isn't one. */
+  static buildGroupChildren(
+    group: FreshFileItem,
+    { files, filesByCommit, passesFilters, sortOrder, openChangesMode }: GroupContext,
+  ): FreshFileItem[] | undefined {
+    const groupPath = group.resourceUri.path;
+    if (isAuthorGroup(group)) {
+      return GroupingViewBuilder.buildAuthorFiles(group.label as string, files, passesFilters, sortOrder, openChangesMode, true);
+    }
+    if (isCommitHashGroup(group)) {
+      const hash = commitHashOfGroup(group);
+      return GroupingViewBuilder.buildCommitHashFiles(hash, filesByCommit().get(hash as CommitHash) ?? [], passesFilters, sortOrder, openChangesMode);
+    }
+    if (isPendingGroup(group)) {
+      return GroupingViewBuilder.buildPendingFiles(files, passesFilters, sortOrder, openChangesMode);
+    }
+    if (isMoonPhaseGroup(group)) {
+      const phase = decodeURIComponent(groupPath.replace("/", "")) as MoonPhase;
+      return GroupingViewBuilder.buildMoonPhaseFiles(phase, files, passesFilters, sortOrder, openChangesMode);
+    }
+    return undefined;
   }
 
   /**

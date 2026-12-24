@@ -3,7 +3,7 @@ import * as fs from "fs";
 
 import { execGitWithArgs } from "../git/gitOperations";
 import { parseStatusZ, STATUS_Z_ARGS } from "../git/statusPorcelainZ";
-import { COMMIT_NAME_STATUS_PRETTY, streamGitDiffNumstat, streamGitLogNameStatus } from "../git/gitLogStream";
+import { COMMIT_NAME_STATUS_PRETTY, createNameStatusLineProcessor, spawnGitLines, streamGitDiffNumstat } from "../git/gitLogStream";
 import { coreSettings } from "../config/coreSettings";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
 import { normalizePath } from "../pathTypes";
@@ -21,6 +21,9 @@ import { newestDate } from "../utils/treeEntrySort";
  * - `U` untracked working-tree file (not in baseline either; only relevant when working-tree overlay is on)
  */
 export type ChangeStatus = "A" | "M" | "D" | "R" | "T" | "U";
+
+/** Names the uncommitted change among a file's changes, where a commit has its hash. */
+export const PENDING_TOUCH = "pending";
 
 export interface ChangedFile {
   /** Repo this entry belongs to (forward-slash absolute path). */
@@ -42,6 +45,13 @@ export interface ChangedFile {
    * entries fetched without commit info (when grouping mode doesn't need it).
    */
   commit?: CommitData;
+  /**
+   * Set on a row of the Commit Hash grouping, which shows one change of the file, not the whole
+   * comparison: that commit's hash, or `PENDING_TOUCH`.
+   */
+  touch?: string;
+  /** Set on a `touch` that isn't the file's newest: its status says nothing about the file now. */
+  superseded?: true;
   /** Pending entries only: the file's mtime, for date sorting. Unset for deletions. */
   modifiedAt?: Date;
   /**
@@ -257,42 +267,77 @@ export async function fetchWorkingTreeNumstat(
   return normalized;
 }
 
+/** One commit's change of one file. */
+export interface RangeTouch {
+  pathInRepo: string;
+  status: ChangeStatus;
+  renameSource?: string;
+  commit: CommitData;
+}
+
 /**
- * For every file changed between `mergeBaseSha` and HEAD, return its most
- * recent commit (author / date / hash / message). Used by grouping modes
- * Author / Commit Hash / Moon Phase — none of which work
- * without per-file commit metadata.
+ * Lists every change each commit in `mergeBaseSha..source` made, newest commit first. Holds files the
+ * range's diff doesn't: ones added and deleted again, or changed and changed back.
  *
- * Streams `git log --name-status` so memory stays bounded for large branches.
- * Path keys are forward-slash repo-relative paths matching `ChangedFile.pathInRepo`.
+ * Streams `git log --name-status`; paths are forward-slash and repo-relative, as `ChangedFile.pathInRepo`.
  */
-export async function fetchCommitInfoInRange(
+export async function fetchTouchesInRange(
   repoFullPath: string,
   mergeBaseSha: string,
   source: string = "HEAD",
-): Promise<Map<string, CommitData>> {
-  const args = [
-    "log",
-    "--name-status",
-    "--author-date-order",
-    COMMIT_NAME_STATUS_PRETTY,
-    `${mergeBaseSha}..${source}`,
-  ];
-  const fileMap = await streamGitLogNameStatus(
-    args,
+): Promise<RangeTouch[]> {
+  const touches: RangeTouch[] = [];
+  const processLine = createNameStatusLineProcessor("", (pathInRepo, rawStatus, commit, renameSource) => {
+    const status = parseDiffStatusLetter(rawStatus);
+    if (!status) { return; }
+    touches.push({
+      pathInRepo: normalizePath(pathInRepo),
+      status,
+      ...(renameSource ? { renameSource: normalizePath(renameSource) } : {}),
+      commit,
+    });
+  }, coreSettings().aiCoAuthorEmails());
+  await spawnGitLines(
+    ["log", "--name-status", "--author-date-order", COMMIT_NAME_STATUS_PRETTY, `${mergeBaseSha}..${source}`],
     repoFullPath,
-    "",
     coreSettings().gitTimeoutMs(),
-    undefined,
-    coreSettings().aiCoAuthorEmails(),
+    processLine,
   );
-  // streamGitLogNameStatus already keeps the first occurrence per file (newest
-  // commit, since git log streams newest-first), which is what we want.
+  return touches;
+}
+
+/** Picks each file's newest commit, for the groupings and sort orders that put a file in one place. */
+export function newestCommits(touches: readonly RangeTouch[]): Map<string, CommitData> {
   const out = new Map<string, CommitData>();
-  for (const [pathInRepo, entry] of fileMap.entries()) {
-    out.set(normalizePath(pathInRepo), entry.commit);
+  for (const { pathInRepo, commit } of touches) {
+    if (!out.has(pathInRepo)) { out.set(pathInRepo, commit); }
   }
   return out;
+}
+
+/**
+ * Lists the rows of the Commit Hash grouping: every file under every commit that changed it, and the
+ * uncommitted changes of `files`.
+ */
+export function buildCommitFiles(repoFullPath: AbsolutePath, touches: readonly RangeTouch[], files: readonly ChangedFile[]): ChangedFile[] {
+  const pending = files.filter(f => f.isPending).map((f): ChangedFile => ({ ...f, touch: PENDING_TOUCH }));
+  const seen = new Set(pending.map(f => f.pathInRepo));
+  const committed = touches.map((t): ChangedFile => {
+    const superseded = seen.has(t.pathInRepo);
+    seen.add(t.pathInRepo);
+    return {
+      repoFullPath,
+      pathInRepo: t.pathInRepo,
+      absolutePath: asAbsolutePath(path.join(repoFullPath, t.pathInRepo)),
+      status: t.status,
+      renameSource: t.renameSource,
+      isPending: false,
+      commit: t.commit,
+      touch: t.commit.hash,
+      ...(superseded ? { superseded } : {}),
+    };
+  });
+  return [...pending, ...committed];
 }
 
 /**
@@ -307,7 +352,7 @@ export async function fetchCommitInfoInRange(
  * `commitInfo` (optional) is layered onto committed entries by repo-relative
  * path. Working-tree entries don't get commit info — the change is uncommitted.
  * For renames, the **destination** path is the lookup key, matching what
- * `fetchCommitInfoInRange` produces.
+ * `fetchTouchesInRange` produces.
  *
  * Pure function — fully testable without git.
  */

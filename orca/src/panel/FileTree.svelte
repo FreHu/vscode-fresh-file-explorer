@@ -2,7 +2,7 @@
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import { formatExactDateTime, formatDisplayDate } from '../../../src/utils/dateDisplay'
   import type { TreeKey, VisibleRow } from './rows'
-  import { treeKeyAction } from './rows'
+  import { ROW_HEIGHT, rowsInView, treeKeyAction } from './rows'
   import { fileIconFor, iconSvg } from './fileIcon'
   import { highlightParts } from './search'
   import { commitTooltip, fileTooltip, messageKey } from './tooltips'
@@ -18,6 +18,7 @@
     terms,
     indent = 0,
     messages,
+    layout,
     onselect,
     ontoggle,
     ondiff,
@@ -37,6 +38,8 @@
     indent?: number
     /** Holds the full commit messages loaded so far, by `messageKey`, for the commit rows' tooltips. */
     messages: Record<string, string>
+    /** Changes whenever something above this tree may have moved it: the rows of every tree in the panel. */
+    layout: unknown
     onselect: (key: string) => void
     ontoggle: (key: string) => void
     ondiff: (key: string) => void
@@ -47,6 +50,22 @@
   } = $props()
 
   let tree: HTMLDivElement | undefined = $state()
+
+  /** Slices the rows to draw: a long history grouped by commit has tens of thousands. */
+  let view = $state(rowsInView(0, window.innerHeight, 0))
+  const drawn = $derived(rows.slice(view.start, view.end))
+  function measure(): void {
+    if (!tree) return
+    const next = rowsInView(tree.getBoundingClientRect().top, window.innerHeight, rows.length)
+    if (next.start === view.start && next.end === view.end) return
+    // A clicked row holds the focus; once it isn't drawn, the keys would go nowhere.
+    if (tree !== document.activeElement && tree.contains(document.activeElement)) tree.focus({ preventScroll: true })
+    view = next
+  }
+  $effect(() => {
+    void layout
+    measure()
+  })
 
   /** Names the commit row whose hover card shows, and where its label sits. */
   let hover: { key: string; anchor: DOMRect } | undefined = $state()
@@ -131,7 +150,14 @@
   }
 
   function reveal(key: string): void {
-    queueMicrotask(() => tree?.querySelector(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' }))
+    const index = rows.findIndex(r => r.key === key)
+    const scroller = tree?.closest('main')
+    if (!tree || !scroller || index < 0) return
+    // The row may not be drawn yet, so this goes by its place in the list.
+    const top = tree.getBoundingClientRect().top + index * ROW_HEIGHT
+    const screen = scroller.getBoundingClientRect()
+    if (top < screen.top) scroller.scrollTop -= screen.top - top
+    else if (top + ROW_HEIGHT > screen.bottom) scroller.scrollTop += top + ROW_HEIGHT - screen.bottom
   }
 
   function onrowclick(row: VisibleRow): void {
@@ -149,8 +175,9 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="tree" role="tree" aria-label={label} tabindex="0" bind:this={tree} {onkeydown}>
-  {#each rows as row (row.key)}
+<div class="tree" role="tree" aria-label={label} tabindex="0" bind:this={tree} {onkeydown}
+  style:height="{rows.length * ROW_HEIGHT}px" style:padding-top="{view.start * ROW_HEIGHT}px">
+  {#each drawn as row (row.key)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div
       class={["row", { selected: row.key === selected }]}
@@ -158,6 +185,7 @@
       tabindex="-1"
       aria-selected={row.key === selected}
       aria-expanded={row.expanded}
+      aria-level={row.depth + 1}
       data-key={row.key}
       style:padding-left="{row.depth * 12 + 4 + indent}px"
       onclick={() => onrowclick(row)}
@@ -227,8 +255,8 @@
   {/each}
 </div>
 
-<svelte:window onkeydown={hoverClose} onmousedown={hoverClose} onblur={hoverClose} />
-<svelte:document onscrollcapture={hoverClose} />
+<svelte:window onresize={measure} onkeydown={hoverClose} onmousedown={hoverClose} onblur={hoverClose} />
+<svelte:document onscrollcapture={event => { hoverClose(event); measure() }} />
 
 {#if hover && hoverTip}
   <CommitHoverCard anchor={hover.anchor} header={hoverTip.header} message={hoverTip.message}
@@ -237,6 +265,7 @@
 
 <style>
   .tree {
+    box-sizing: border-box;
     outline: none;
     font-size: 13px;
     user-select: none;

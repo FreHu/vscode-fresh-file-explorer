@@ -18,6 +18,20 @@ const repo: RepoFiles = {
   ],
 }
 
+test('commit rows travel packed too, and come back exactly', () => {
+  const older = { commit: 'c'.repeat(40), message: 'Docs', author: 'Bo', date: 900 }
+  const commitRow = (path: string, over: Partial<FileRow>) => { const r = row(path, over); return { ...r, key: `${r.key}\u0000${r.commit}` } }
+  const withCommits: RepoFiles = { ...repo, commitRows: [
+    commitRow('src/b.ts', fix),
+    commitRow('src/c.ts', { ...fix, status: 'R', oldPath: 'src/old-c.ts' }),
+    commitRow('src/b.ts', { ...older, status: 'A', superseded: true }),
+    commitRow('gone.ts', { ...older, status: 'D' }),
+  ] }
+  const packed = packRepoFiles(withCommits)
+  assert.deepEqual(packed.commitRows!.map(r => r.file), [1, 2, 1, 'gone.ts'])
+  assert.deepEqual(unpackRepoFiles(JSON.parse(JSON.stringify(packed))), withCommits)
+})
+
 test('packing and unpacking gives back every row exactly', () => {
   assert.deepEqual(unpackRepoFiles(JSON.parse(JSON.stringify(packRepoFiles(repo)))), repo)
 })

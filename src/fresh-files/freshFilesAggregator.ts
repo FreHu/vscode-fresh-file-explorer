@@ -29,16 +29,16 @@ export function aggregateAuthors(freshFiles: Map<AbsolutePath, FileMetadata>): A
 }
 
 /**
- * Unique commits among the current files (pending files, which have no commit
+ * Unique commits among the given files (pending files, which have no commit
  * hash, are skipped), each with its file count and owning repo name, sorted
  * newest-first.
  */
 export function aggregateCommits(
-  freshFiles: Map<AbsolutePath, FileMetadata>,
+  freshFiles: Iterable<readonly [AbsolutePath, FileMetadata]>,
   workspaceFolders: WorkspaceFolderInfo[],
 ): CommitDataWithFileCount[] {
   const commitInfo = new Map<CommitHash, CommitDataWithFileCount>();
-  for (const [filePath, metadata] of freshFiles.entries()) {
+  for (const [filePath, metadata] of freshFiles) {
     const hash = metadata.commitHash;
     const date = metadata.date;
     if (!hash || !date) {

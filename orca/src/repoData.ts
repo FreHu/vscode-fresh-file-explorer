@@ -11,6 +11,8 @@ import { WORKTREE, type DiffRequest } from './diff/request'
 import { DataCollector, RepoInfo } from '../../src/fresh-files/dataCollector'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { FileMetadata, DatedFileMetadata } from '../../src/types'
+import type { ChangedFile } from '../../src/branch-compare/branchCompareData'
+import { filesByCommit } from '../../src/fresh-files/commitTouches'
 import { fetchComparisonFiles, HEAD_SOURCE, resolveComparisonBase } from '../../src/branch-compare/comparisonFiles'
 import { readFileHistory, toCommitData } from '../../src/logL/fileHistoryData'
 import { formatGitCommand } from '../../src/utils/formatUtils'
@@ -82,26 +84,26 @@ function byPendingThenDate(a: FileRow, b: FileRow): number {
   return Number(b.pending) - Number(a.pending) || (b.date ?? 0) - (a.date ?? 0)
 }
 
-/** Turns DataCollector's absolute-path map into rows relative to the repo. */
-function freshRows(repo: RepoInfo, files: Map<AbsolutePath, FileMetadata>): FileRow[] {
-  const repoRoot = normalizePath(repo.repoFullPath)
-  const rows: FileRow[] = []
-  for (const [absolute, meta] of files) {
-    const filePath = path.posix.relative(repoRoot, absolute)
-    rows.push({
-      key: rowKey(repoKey(repo), filePath),
-      repo: repoKey(repo),
-      path: filePath,
-      status: statusLetter(meta),
-      pending: meta.isPending === true,
-      date: meta.date?.getTime(),
-      author: meta.author,
-      message: meta.commitMessage,
-      commit: meta.commitHash,
-      oldPath: meta.renameSource,
-    })
+/** Turns one entry of DataCollector's absolute-path map into a row relative to the repo. */
+function freshRow(repo: RepoInfo, absolute: AbsolutePath, meta: FileMetadata): FileRow {
+  const filePath = path.posix.relative(normalizePath(repo.repoFullPath), absolute)
+  return {
+    key: rowKey(repoKey(repo), filePath),
+    repo: repoKey(repo),
+    path: filePath,
+    status: statusLetter(meta),
+    pending: meta.isPending === true,
+    date: meta.date?.getTime(),
+    author: meta.author,
+    message: meta.commitMessage,
+    commit: meta.commitHash,
+    oldPath: meta.renameSource,
   }
-  return rows.sort(byPendingThenDate)
+}
+
+/** Gives a commit's row its own key: the file has a row under each commit that changed it. */
+function commitRow(row: FileRow, superseded: boolean): FileRow {
+  return { ...row, key: `${row.key}\u0000${row.commit}`, ...(superseded ? { superseded } : {}) }
 }
 
 /** Lists the files changed in the last `days` days (0: pending changes only), pending first. */
@@ -117,7 +119,10 @@ export async function loadFresh(repo: RepoInfo, days: number): Promise<RepoFiles
   for (const [file, meta] of pending) {
     shown.set(file, meta)
   }
-  return plainJson({ repo: repoKey(repo), files: freshRows(repo, shown), error: pendingError ?? error?.message })
+  const commitRows = [...filesByCommit(shown, history)].flatMap(([hash, entries]) =>
+    entries.map(([file, meta]) => commitRow(freshRow(repo, file, meta), shown.get(file)?.commitHash !== hash)))
+  const files = [...shown].map(([file, meta]) => freshRow(repo, file, meta)).sort(byPendingThenDate)
+  return plainJson({ repo: repoKey(repo), files, commitRows, error: pendingError ?? error?.message })
 }
 
 /** Lists the files changed between `target` and `source` (pending changes too when `source` is HEAD). */
@@ -125,8 +130,8 @@ export async function loadCompare(repo: RepoInfo, source: string, target: string
   const key = repoKey(repo)
   try {
     const { base } = await resolveComparisonBase(repo.repoFullPath, target, source, 'merge')
-    const { files, mergeCone } = await fetchComparisonFiles(asAbsolutePath(repo.repoFullPath), base, source, { withCommitInfo: true })
-    const rows: FileRow[] = files.map(f => ({
+    const { files, commitFiles, mergeCone } = await fetchComparisonFiles(asAbsolutePath(repo.repoFullPath), base, source, { withCommitInfo: true })
+    const row = (f: ChangedFile): FileRow => ({
       key: rowKey(key, f.pathInRepo),
       repo: key,
       path: f.pathInRepo,
@@ -137,8 +142,9 @@ export async function loadCompare(repo: RepoInfo, source: string, target: string
       message: f.commit?.message,
       commit: f.commit?.hash,
       oldPath: f.renameSource,
-    }))
-    return plainJson({ repo: key, files: rows.sort(byPendingThenDate), commits: mergeCone, base, source })
+    })
+    const commitRows = commitFiles?.filter(f => !f.isPending).map(f => commitRow(row(f), f.superseded === true))
+    return plainJson({ repo: key, files: files.map(row).sort(byPendingThenDate), commitRows, commits: mergeCone, base, source })
   } catch (error) {
     return { repo: key, files: [], error: errorText(error) }
   }

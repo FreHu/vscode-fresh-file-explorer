@@ -538,9 +538,9 @@
     }
     let result: { opened: boolean; reason?: string }
     if (what === 'diff') {
-      // Compare diffs against the comparison's own base; Fresh against HEAD or the row's commit.
+      // Compare diffs against the comparison's own base; Fresh, and rows grouped by commit, against HEAD or the row's commit.
       const repo = reposOf(key).find(r => r.repo === row.repo)
-      const view = tab === 'compare' && repo?.base ? { tab: 'compare' as const, base: repo.base, source: repo.source ?? 'HEAD' } : { tab: 'fresh' as const }
+      const view = tab === 'compare' && grouping.compare !== 'Commit Hash' && repo?.base ? { tab: 'compare' as const, base: repo.base, source: repo.source ?? 'HEAD' } : { tab: 'fresh' as const }
       result = await orca.plugin.request('diff.open', diffRequestFor(row, view))
     } else {
       result = await orca.plugin.request(what === 'file' ? 'file.open' : 'history.open', { repo: row.repo, path: row.path })
@@ -687,6 +687,7 @@
       {label}
       {indent}
       messages={commitMessages}
+      layout={rows}
       onselect={key => (selected = key)}
       ontoggle={toggle}
       ondiff={key => void open(key, 'diff')}

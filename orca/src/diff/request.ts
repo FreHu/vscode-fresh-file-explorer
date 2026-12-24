@@ -19,7 +19,8 @@ export interface DiffRequest {
 /**
  * Says what a click on a panel row diffs. In Compare: the comparison's base against its source, or
  * against the working tree for a file with uncommitted changes. In Fresh: an uncommitted file
- * against HEAD (an untracked one against nothing), a committed one as its newest commit's change.
+ * against HEAD (an untracked one against nothing), a committed one as its commit's change. Compare
+ * asks for `fresh` when grouped by commit: each row there is one commit's change.
  */
 export function diffRequestFor(row: FileRow, view: { tab: 'compare'; base: string; source: string } | { tab: 'fresh' }): DiffRequest {
   const sides = view.tab === 'compare'

@@ -24,14 +24,14 @@ import { buildTimeWindows, isPendingChangesMode, showsHistoryLoading, TimeWindow
 import { AbsolutePath, asAbsolutePath, NormalizedRepoPath } from "../pathTypes";
 import { log, showWarning } from "../extension/logger";
 import { resolveCommitTooltip } from "../utils/lazyCommitTooltip";
-import { FreshFileItem, MessageTreeItem, FreshFilesTreeItem, UninitializedSubmodulesGroupItem, UninitializedSubmoduleItem, isAuthorGroup, isCommitHashGroup, commitHashOfGroup, isPendingGroup, isMoonPhaseGroup, syncWarningItems } from "./freshFileTreeItems";
+import { FreshFileItem, MessageTreeItem, FreshFilesTreeItem, UninitializedSubmodulesGroupItem, UninitializedSubmoduleItem, syncWarningItems } from "./freshFileTreeItems";
 import { AgentMediaGroupItem } from "../agent-sessions/agentMediaTreeItems";
 import type { FreshFilesAgentMedia } from "./freshFilesAgentMedia";
 import { normalizePath } from "../utils";
 import { GroupingMode, DEFAULT_GROUPING_MODE } from "./groupingMode";
-import { type MoonPhase } from "./moonPhase";
 import { FilterManager } from "./freshFileFilterManager";
-import { GroupingViewBuilder } from "./groupingViewBuilder";
+import { GroupingViewBuilder, type GroupContext } from "./groupingViewBuilder";
+import { FilesByCommitCache } from "./commitTouches";
 import { DataCollector, RepoInfo } from "./dataCollector";
 import { ContextManager } from "../extension/contextManager";
 import { WorkspaceStateManager } from "../extension/workspaceStateManager";
@@ -81,6 +81,9 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
    * the feature is off or nothing is excluded. Recomputed in `_setFreshFiles`.
    */
   private _displayFreshFiles: Map<AbsolutePath, FileMetadata> = new Map();
+  /** Every file under every commit that changed it, for the Commit Hash grouping. */
+  private readonly commitFiles = new FilesByCommitCache();
+
   /** Applies each folder's `files.exclude` to produce `_displayFreshFiles`. */
   private filesExcludeFilter = new FilesExcludeFilter(
     () => ConfigService.getRespectFilesExclude(),
@@ -506,7 +509,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
 
   /** Get list of unique commits from current files */
   getAvailableCommits(): CommitDataWithFileCount[] {
-    return aggregateCommits(this._displayFreshFiles, this.workspaceFolders);
+    return aggregateCommits([...this.groupContext().filesByCommit().values()].flat(), this.workspaceFolders);
   }
 
   /** Get per-commit file-change stats for a given repo, from the historical cache. */
@@ -713,46 +716,9 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       );
     }
 
-    if (isAuthorGroup(element)) {
-      const authorName = element.label as string;
-      return GroupingViewBuilder.buildAuthorFiles(
-        authorName,
-        this.freshFilesForRepoScope(element.groupRepoScope),
-        (metadata) => this.filterManager.passesFilters(metadata),
-        this.sortOrder,
-        this.openChangesMode,
-        true,
-      );
-    }
-
-    if (isCommitHashGroup(element)) {
-      return GroupingViewBuilder.buildCommitHashFiles(
-        commitHashOfGroup(element),
-        this.freshFilesForRepoScope(element.groupRepoScope),
-        (metadata) => this.filterManager.passesFilters(metadata),
-        this.sortOrder,
-        this.openChangesMode,
-      );
-    }
-
-    if (isPendingGroup(element)) {
-      return GroupingViewBuilder.buildPendingFiles(
-        this.freshFilesForRepoScope(element.groupRepoScope),
-        (metadata) => this.filterManager.passesFilters(metadata),
-        this.sortOrder,
-        this.openChangesMode,
-      );
-    }
-
-    if (isMoonPhaseGroup(element)) {
-      const moonPhaseName = decodeURIComponent(element.resourceUri.path.replace("/", ""));
-      return GroupingViewBuilder.buildMoonPhaseFiles(
-        moonPhaseName as MoonPhase,
-        this.freshFilesForRepoScope(element.groupRepoScope),
-        (metadata) => this.filterManager.passesFilters(metadata),
-        this.sortOrder,
-        this.openChangesMode,
-      );
+    if (element instanceof FreshFileItem) {
+      const groupRows = GroupingViewBuilder.buildGroupChildren(element, this.groupContext(element.groupRepoScope));
+      if (groupRows) { return groupRows; }
     }
 
     // Get children of a directory
@@ -799,13 +765,23 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
     const repoScope = normalizePath(repoFsPath);
     return GroupingViewBuilder.buildForGroupingMode(
       mode,
-      this.freshFilesForRepoScope(repoScope),
-      (metadata) => this.filterManager.passesFilters(metadata),
-      this.sortOrder,
-      this.openChangesMode,
-      [],
+      this.groupContext(repoScope),
       repoScope,
     );
+  }
+
+  /** Bundle the state a repo's author / commit / phase / pending groups are built from. */
+  private groupContext(repoScope?: string): GroupContext {
+    const window = this.currentTimeWindow;
+    return {
+      files: this.freshFilesForRepoScope(repoScope),
+      filesByCommit: () => this.commitFiles.get(
+        repoScope ?? "", this._displayFreshFiles, this.historicalCache.historicalFiles,
+        window.type === "historical" ? window.days : undefined, () => this.freshFilesForRepoScope(repoScope)),
+      passesFilters: (metadata) => this.filterManager.passesFilters(metadata),
+      sortOrder: this.sortOrder,
+      openChangesMode: this.openChangesMode,
+    };
   }
 
   /** Bundle the state the repo-root view builder needs (see treeStructureBuilder.ts). */

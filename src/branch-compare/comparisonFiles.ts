@@ -5,7 +5,9 @@ import { ClampedRef, clampAncestorRef, getMergeBase } from "../git/gitCommitQuer
 import {
   ChangedFile,
   buildChangedFiles,
-  fetchCommitInfoInRange,
+  buildCommitFiles,
+  fetchTouchesInRange,
+  newestCommits,
   fetchCommittedDiff,
   fetchMergeConeStats,
   fetchWorkingTreeNumstat,
@@ -41,16 +43,17 @@ export async function resolveComparisonBase(
 /**
  * Lists the files changed between `base` and `source`, with pending changes on top when `source`
  * is HEAD (another ref isn't necessarily checked out, so the working tree isn't its). Also counts
- * the commits in the range, total and first-parent.
+ * the commits in the range, total and first-parent. `commitFiles` has the rows of the Commit Hash
+ * grouping (see `buildCommitFiles`); undefined without `withCommitInfo`, or when git failed there.
  */
 export async function fetchComparisonFiles(
   repoFullPath: AbsolutePath,
   base: string,
   source: string,
   opts: { withCommitInfo: boolean },
-): Promise<{ files: ChangedFile[]; mergeCone: { total: number; firstParent: number } | undefined }> {
+): Promise<{ files: ChangedFile[]; commitFiles: ChangedFile[] | undefined; mergeCone: { total: number; firstParent: number } | undefined }> {
   const includeWorkingTree = source === HEAD_SOURCE;
-  const [committed, workingTree, workingTreeNumstat, commitInfo, mergeCone] = await Promise.all([
+  const [committed, workingTree, workingTreeNumstat, touches, mergeCone] = await Promise.all([
     fetchCommittedDiff(repoFullPath, base, source),
     includeWorkingTree ? fetchWorkingTreeStatus(repoFullPath) : Promise.resolve([]),
     // Cheap working-tree line counts for pending entries (HEAD diff only).
@@ -61,14 +64,14 @@ export async function fetchComparisonFiles(
         })
       : Promise.resolve(undefined),
     opts.withCommitInfo
-      ? fetchCommitInfoInRange(repoFullPath, base, source).catch(err => {
+      ? fetchTouchesInRange(repoFullPath, base, source).catch(err => {
           log(`branchCompare: commit-info fetch failed (${repoFullPath}) — ${err}`, "warn");
           return undefined;
         })
       : Promise.resolve(undefined),
     fetchMergeConeStats(repoFullPath, base, source),
   ]);
-  const files = buildChangedFiles(repoFullPath, committed, workingTree, commitInfo, workingTreeNumstat);
+  const files = buildChangedFiles(repoFullPath, committed, workingTree, touches && newestCommits(touches), workingTreeNumstat);
   await stampPendingMtimes(files);
-  return { files, mergeCone };
+  return { files, commitFiles: touches && buildCommitFiles(repoFullPath, touches, files), mergeCone };
 }

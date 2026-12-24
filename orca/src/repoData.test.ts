@@ -40,6 +40,56 @@ test('compare from another ref leaves pending changes out', async () => {
   assert.ok(answer.files.every(f => !f.pending))
 })
 
+/** Lists what each commit changed as git itself says, one commit at a time. */
+function filesOfCommits(cwd: string, range: string[]): Record<string, string[]> {
+  return Object.fromEntries(git(cwd, ['log', '--format=%h', ...range])
+    .map(hash => [hash, git(cwd, ['diff-tree', '-r', '--root', '--no-commit-id', '--name-only', hash]).sort()]))
+}
+
+function rowsByCommit(rows: { commit?: string; path: string }[] = []): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const r of rows) (out[r.commit!] ??= []).push(r.path)
+  for (const paths of Object.values(out)) paths.sort()
+  return out
+}
+
+test('commit rows list every file of every commit, in Compare and Fresh, uncommitted changes or not', async () => {
+  const shop = join(dir, 'shop')
+  const compare = await loadCompare(repo, HEAD_SOURCE, 'HEAD~8')
+  assert.deepEqual(rowsByCommit(compare.commitRows), filesOfCommits(shop, ['HEAD~8..HEAD']))
+  const rows = compare.commitRows!
+  assert.equal(new Set(rows.map(r => r.key)).size, rows.length, 'every row has its own key')
+  // payment.ts has an uncommitted change and several commits.
+  const payment = rows.filter(r => r.path === 'src/checkout/payment.ts')
+  assert.ok(payment.length > 1)
+  assert.ok(payment.every(r => r.superseded), 'the uncommitted change is the newest')
+
+  const fresh = await loadFresh(repo, 15)
+  assert.deepEqual(rowsByCommit(fresh.commitRows), filesOfCommits(shop, [`--since=${new Date(Date.now() - 15 * 86_400_000).toISOString()}`]))
+})
+
+test('a file added and deleted again, or renamed, still shows in the commits that changed it', async () => {
+  const cwd = join(dir, 'churn')
+  mkdirSync(cwd)
+  const commit = (message: string) => { git(cwd, ['add', '-A']); git(cwd, ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com', 'commit', '-q', '-m', message]) }
+  git(cwd, ['init', '-q', '-b', 'main'])
+  writeFileSync(join(cwd, 'keep.txt'), 'one\ntwo\nthree\n')
+  commit('base')
+  writeFileSync(join(cwd, 'temp.txt'), 'x\n')
+  commit('add temp')
+  rmSync(join(cwd, 'temp.txt'))
+  git(cwd, ['mv', 'keep.txt', 'kept.txt'])
+  commit('drop temp, rename keep')
+  const [found] = await discoverRepos(asAbsolutePath(cwd), 'churn')
+  const answer = await loadCompare(found, HEAD_SOURCE, 'HEAD~2')
+  assert.deepEqual(answer.files.map(f => f.path), ['kept.txt'])
+  assert.deepEqual(answer.commitRows!.map(r => [r.message, r.status, r.path, r.oldPath, r.superseded]), [
+    ['drop temp, rename keep', 'R', 'kept.txt', 'keep.txt', undefined],
+    ['drop temp, rename keep', 'D', 'temp.txt', undefined, undefined],
+    ['add temp', 'A', 'temp.txt', undefined, true],
+  ])
+})
+
 test('a bad ref is this repo\'s error, not a thrown one', async () => {
   const answer = await loadCompare(repo, HEAD_SOURCE, 'no-such-branch')
   assert.equal(answer.files.length, 0)

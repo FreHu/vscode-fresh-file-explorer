@@ -6,7 +6,7 @@ import { getMergeBase } from "../git/gitCommitQueries";
 import {
   fetchCommittedDiff,
   fetchWorkingTreeStatus,
-  fetchCommitInfoInRange,
+  fetchTouchesInRange,
 } from "./branchCompareData";
 
 /**
@@ -132,7 +132,7 @@ export function createBranchCompareRefreshBenchmark(
               fetchWorkingTreeStatus(repo.path),
             ];
             if (withCommitInfo) {
-              tasks.push(fetchCommitInfoInRange(repo.path, mergeBase, "HEAD"));
+              tasks.push(fetchTouchesInRange(repo.path, mergeBase, "HEAD"));
             }
             await Promise.all(tasks);
           });

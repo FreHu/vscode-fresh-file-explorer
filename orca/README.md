@@ -26,7 +26,7 @@ Fresh lists the files changed in the last 3 hours, day, week, or any window you 
 
 ## In both lists
 
-- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Clicking file after file reuses the tab. Ctrl+F finds text in the diff.
+- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Grouped by commit, both show that commit's change. Clicking file after file reuses the tab. Ctrl+F finds text in the diff.
 - **File History**: the clock on a file's row (or Shift+Enter) opens every commit that touched it, with each commit's change and a chart of lines added and removed.
   - Its buttons open a commit's diff of the file, or compare any two commits.
   - A commit's hash adds the whole commit to Compare, listing every file it changed.

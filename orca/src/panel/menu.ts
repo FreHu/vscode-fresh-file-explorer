@@ -62,7 +62,8 @@ export function menuFor(row: VisibleRow, view: { tab: 'compare' | 'fresh'; hasBa
     ]
   }
   const file: FileRow = row.row
-  const deleted = file.status === 'D'
+  // An older deletion says nothing about the file now: it came back since.
+  const deleted = file.status === 'D' && !file.superseded
   const items: MenuItem[] = [item('diff'), ...(deleted ? [] : [item('open')]), item('history')]
   if (!file.pending && file.commit) {
     items.push(item('openCommit'))

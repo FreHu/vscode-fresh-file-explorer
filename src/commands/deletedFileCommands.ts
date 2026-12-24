@@ -35,11 +35,19 @@ async function getDeletedFileContentAsBuffer(
     return undefined;
   }
 
-  // For pending deletions, use HEAD. For historical, use the commit before deletion.
-  const ref = item.commitHash ? `${item.commitHash}~1` : "HEAD";
+  const ref = lastVersionRef(item);
 
   const content = await getFileFromHistoryAsBuffer(repoLocation.repoFullPath, repoLocation.filePathInRepo, ref);
   return { content, relativePath };
+}
+
+/**
+ * Names the ref that still has a deleted file: HEAD for a pending deletion, the commit before the one
+ * that deleted it, or, on a commit-grouped row of an earlier change, that change's own commit.
+ */
+function lastVersionRef(item: FreshFileItem): string {
+  if (!item.commitHash) { return "HEAD"; }
+  return item.status === "D" ? `${item.commitHash}~1` : item.commitHash;
 }
 
 /**
@@ -140,7 +148,7 @@ export async function handleResurrect(
 
       // `git restore` applies .gitattributes and core.autocrlf, so line endings
       // come out right; `git show` would give the raw blob bytes.
-      const ref = fileItem.commitHash ? `${fileItem.commitHash}~1` : "HEAD";
+      const ref = lastVersionRef(fileItem);
 
       try {
         await execGitWithArgs(

@@ -133,7 +133,9 @@ function repoNodes(r: RepoFiles, mode: GroupingMode, nesting: FileNesting | unde
     return fileNodes(r.files, true, undefined)
   }
   const groups = new Map<string, { info: ReturnType<typeof groupOf>; rows: FileRow[]; newest: number }>()
-  for (const row of r.files) {
+  // Grouped by commit, a file is under every commit that changed it; elsewhere, in one place.
+  const files = mode === 'Commit Hash' && r.commitRows ? [...r.files.filter(f => f.pending), ...r.commitRows] : r.files
+  for (const row of files) {
     const info = groupOf(row, mode)
     const group = groups.get(info.key) ?? { info, rows: [], newest: 0 }
     group.rows.push(row)
@@ -189,6 +191,18 @@ export function visibleRows(nodes: readonly TreeNode[], collapsed: ReadonlySet<s
     }
   }
   return out
+}
+
+/** Every row's height in pixels; FileTree.svelte draws only the rows on screen and places them by it. */
+export const ROW_HEIGHT = 22
+
+/**
+ * Says which rows to draw, as a slice: the ones on screen and some around them, so a fast scroll
+ * shows no gap. `treeTop` is where the tree starts, relative to the top of the screen.
+ */
+export function rowsInView(treeTop: number, screenHeight: number, count: number, around = 30): { start: number; end: number } {
+  const start = Math.min(count, Math.max(0, Math.floor(-treeTop / ROW_HEIGHT) - around))
+  return { start, end: Math.max(start, Math.min(count, Math.ceil((screenHeight - treeTop) / ROW_HEIGHT) + around)) }
 }
 
 export type TreeKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Home' | 'End'

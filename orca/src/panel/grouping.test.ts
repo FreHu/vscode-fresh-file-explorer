@@ -44,6 +44,17 @@ test('Commit Hash: the subject is the label, the short hash beside it', () => {
   ])
 })
 
+test('Commit Hash: a file is under every commit that changed it, and Pending keeps its own', () => {
+  const row = (path: string, commit: string, date: number): FileRow => ({ ...file(path, { date, commit, message: commit }), key: `\u0000${path}\u0000${commit}` })
+  const files = [file('src/a.ts', { date: 9, pending: true }), file('src/b.ts', { date: 3, commit: 'new', message: 'new' })]
+  const commitRows = [row('src/b.ts', 'new', 3), row('src/b.ts', 'old', 1), row('src/a.ts', 'old', 1)]
+  const rows = visibleRows(buildTree([{ repo: '', files, commitRows }], 'Commit Hash'), new Set())
+  assert.deepEqual(rows.map(r => (r.kind === 'file' ? r.row.path : `${r.label} ${r.kind === 'group' ? r.count : ''}`)), [
+    'Pending changes 1', 'src/a.ts', 'new 1', 'src/b.ts', 'old 2', 'src/b.ts', 'src/a.ts',
+  ])
+  assert.equal(new Set(rows.map(r => r.key)).size, rows.length)
+})
+
 test('Moon Phase: groups follow the lunar cycle, not recency', () => {
   const labels = visibleRows(buildTree(repo, 'Moon Phase'), new Set()).filter(r => r.kind === 'group').map(r => r.kind === 'group' ? r.label : '')
   assert.equal(labels[0], 'Pending changes')

@@ -1,7 +1,7 @@
 import * as path from "path";
 
 import { log } from "../utils/log";
-import { CommitData, CommitStats, DatedFileMetadata, asCommitAuthor, asCommitHash, asCommitMessage } from "../types";
+import { CommitData, CommitStats, CommitTouch, DatedFileMetadata, asCommitAuthor, asCommitHash, asCommitMessage } from "../types";
 import { coreSettings } from "../config/coreSettings";
 import { parseCommitDate } from "./gitDateUtils";
 import { detectAiCoAuthors } from "../fresh-files/aiCoAuthor";
@@ -38,11 +38,11 @@ export const COMMIT_NAME_STATUS_PRETTY =
 /**
  * Stateful line processor for `git log --name-status` output.
  * Calls `onFileEntry` for every file entry parsed, passing the workspace-relative
- * path, the git status code, and the enclosing commit.
+ * path, the git status code, the enclosing commit, and a rename's old path.
  */
 export function createNameStatusLineProcessor(
   repoRelativePath: string,
-  onFileEntry: (relativePath: string, status: string, commit: CommitData) => void,
+  onFileEntry: (relativePath: string, status: string, commit: CommitData, renameSource?: string) => void,
   aiCoAuthorEmails: ReadonlySet<string> = new Set(),
 ): (line: string) => void {
   let currentCommit: CommitData | null = null;
@@ -85,11 +85,13 @@ export function createNameStatusLineProcessor(
 
     const status = line.substring(0, tabIndex);
     let fileName: string;
+    let renameSource: string | undefined;
 
     if (status.startsWith("R") || status.startsWith("C")) {
       const rest = line.substring(tabIndex + 1);
       const secondTab = rest.indexOf("\t");
       // Use the NEW path (destination) for renames/copies
+      if (secondTab !== -1 && status.startsWith("R")) { renameSource = decodeGitPath(rest.substring(0, secondTab)); }
       fileName = secondTab !== -1
         ? decodeGitPath(rest.substring(secondTab + 1))
         : decodeGitPath(rest);
@@ -98,7 +100,7 @@ export function createNameStatusLineProcessor(
     }
 
     const fileRelativePath = repoRelativePath ? repoRelativePath + "/" + fileName : fileName;
-    onFileEntry(fileRelativePath, status, currentCommit);
+    onFileEntry(fileRelativePath, status, currentCommit, renameSource);
   };
 }
 
@@ -139,6 +141,19 @@ export function spawnGitLines(
   });
 }
 
+/** A file's newest change, with the older ones behind it. */
+export type FileTouches = CommitTouch & { earlier?: CommitTouch[] };
+
+/** Adds a change to its file's; git log streams newest first, so the first one seen stays the newest. */
+function recordTouch(touches: Map<string, FileTouches>, relativePath: string, status: string, commit: CommitData): void {
+  const newest = touches.get(relativePath);
+  if (!newest) {
+    touches.set(relativePath, { status, commit });
+  } else {
+    (newest.earlier ??= []).push({ status, commit });
+  }
+}
+
 export function streamGitLogNameStatus(
   args: string[],
   cwd: string,
@@ -146,12 +161,10 @@ export function streamGitLogNameStatus(
   timeout: number | undefined,
   commitStatsMap?: Map<string, CommitStats>,
   aiCoAuthorEmails?: ReadonlySet<string>,
-): Promise<Map<string, { status: string; commit: CommitData }>> {
-  const fileStatusMap = new Map<string, { status: string; commit: CommitData }>();
+): Promise<Map<string, FileTouches>> {
+  const fileStatusMap = new Map<string, FileTouches>();
   const processLine = createNameStatusLineProcessor(repoRelativePath, (relativePath, status, commit) => {
-    if (!fileStatusMap.has(relativePath)) {
-      fileStatusMap.set(relativePath, { status, commit });
-    }
+    recordTouch(fileStatusMap, relativePath, status, commit);
     if (commitStatsMap) {
       accumulateCommitStats(commitStatsMap, status, commit);
     }
@@ -178,18 +191,16 @@ export function streamGitLogNameStatusWithProgress(
   timeout: number | undefined,
   thresholds: number[],
   now: Date,
-  onThresholdCrossed: (days: number, snapshot: Map<string, { status: string; commit: CommitData }>) => void,
+  onThresholdCrossed: (days: number, snapshot: Map<string, FileTouches>) => void,
   commitStatsMap?: Map<string, CommitStats>,
   aiCoAuthorEmails?: ReadonlySet<string>,
-): Promise<Map<string, { status: string; commit: CommitData }>> {
-  const fileStatusMap = new Map<string, { status: string; commit: CommitData }>();
+): Promise<Map<string, FileTouches>> {
+  const fileStatusMap = new Map<string, FileTouches>();
   // Work through thresholds ascending so smaller windows fire first.
   const remaining = [...thresholds].sort((a, b) => a - b);
 
   const baseProcessLine = createNameStatusLineProcessor(repoRelativePath, (relativePath, status, commit) => {
-    if (!fileStatusMap.has(relativePath)) {
-      fileStatusMap.set(relativePath, { status, commit });
-    }
+    recordTouch(fileStatusMap, relativePath, status, commit);
     if (commitStatsMap) {
       accumulateCommitStats(commitStatsMap, status, commit);
     }
@@ -278,7 +289,7 @@ export function streamGitDiffNumstat(
  * Line counts are omitted (not available until the numstat pass).
  */
 async function buildPartialMetadataMap(
-  snapshot: Map<string, { status: string; commit: CommitData }>,
+  snapshot: Map<string, FileTouches>,
   workspaceRoot: string,
 ): Promise<Map<string, DatedFileMetadata>> {
   const entries = Array.from(snapshot.entries());
@@ -301,6 +312,7 @@ async function buildPartialMetadataMap(
         isPending: false,
         aiCoAuthored: statusInfo.commit.aiCoAuthored,
         aiTools: statusInfo.commit.aiTools,
+        ...(statusInfo.earlier ? { earlier: statusInfo.earlier } : {}),
       });
     }
   }
@@ -354,7 +366,7 @@ export async function collectHistoricalChanges(
 
   const aiCoAuthorEmails = coreSettings().aiCoAuthorEmails();
 
-  let fileStatusMap: Map<string, { status: string; commit: CommitData }>;
+  let fileStatusMap: Map<string, FileTouches>;
   if (thresholds && thresholds.length > 0 && onThresholdCrossed) {
     fileStatusMap = await streamGitLogNameStatusWithProgress(
       statusArgs, repoFullPath, repoRelativePath, coreSettings().gitTimeoutMs(),

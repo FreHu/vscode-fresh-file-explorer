@@ -132,7 +132,7 @@ test("N2: Fresh Files nests specs, reveals a nested file, and nests a spec creat
   });
 });
 
-test("N3: grouped by commit, both views nest within a commit, and Fresh Files reveals a nested file there", async () => {
+test("N3: grouped by commit, both views list a file under every commit that changed it, nested, and Fresh Files reveals it there", async () => {
   await withVSCode("n3-nesting-commit-groups", {
     settings: {
       ...NESTING,
@@ -147,7 +147,7 @@ test("N3: grouped by commit, both views nest within a commit, and Fresh Files re
         git(repo, "commit", "-q", "-m", message, "--", ...paths);
       };
       commit("Add quotes", "src/quotes/quote.ts", "src/quotes/quote.spec.ts", "src/quotes/quote.test.ts");
-      // A later commit takes only the test: it leaves the first commit's nest.
+      // A later commit changes only the test: it's listed under both.
       writeFileSync(join(repo, "src/quotes/quote.test.ts"), "export const changed = true;\n");
       commit("Fix the quote test", "src/quotes/quote.test.ts");
       return repo;
@@ -169,13 +169,25 @@ test("N3: grouped by commit, both views nest within a commit, and Fresh Files re
     await rowIn(page, "Branch Compare", "quote.spec.ts").waitFor({ timeout: 20000 });
     await runContextMenu(page, section, ["Group By", "Commit Hash"]);
     await rowIn(page, "Branch Compare", "Add quotes").waitFor({ timeout: 20000 });
-    assert.deepEqual(await under("Branch Compare", "Add quotes"), { "quote.ts": 1, "quote.spec.ts": 2 });
+    assert.deepEqual(await under("Branch Compare", "Add quotes"), { "quote.ts": 1, "quote.spec.ts": 2, "quote.test.ts": 2 });
     assert.deepEqual(await under("Branch Compare", "Fix the quote test"), { "quote.test.ts": 1 });
+
+    // Each of a file's changes is reviewed on its own. The later commit's group comes first.
+    const testRows = pane(page, "Branch Compare").locator(".monaco-list-row", { hasText: "quote.test.ts" });
+    assert.equal(await testRows.count(), 2);
+    await checkbox(testRows.nth(0)).click();
+    await waitForChecked(testRows.nth(0), true, "the test's later change");
+    await page.waitForTimeout(500);
+    await waitForChecked(testRows.nth(1), false, "the test's first change");
+
+    // The first commit's row opens that commit's change.
+    await testRows.nth(1).click();
+    await page.locator(".monaco-editor .view-lines", { hasText: 'name = "quote.test.ts"' }).first().waitFor({ timeout: 15000 });
 
     await showOnlyPane(page, "Fresh Files");
     await rowIn(page, "Fresh Files", "Add quotes").waitFor({ timeout: 20000 });
     await rowIn(page, "Fresh Files", "quote.spec.ts").waitFor({ timeout: 20000 });
-    assert.deepEqual(await under("Fresh Files", "Add quotes"), { "quote.ts": 1, "quote.spec.ts": 2 });
+    assert.deepEqual(await under("Fresh Files", "Add quotes"), { "quote.ts": 1, "quote.spec.ts": 2, "quote.test.ts": 2 });
     assert.deepEqual(await under("Fresh Files", "Fix the quote test"), { "quote.test.ts": 1 });
     await openFile(page, "quote.spec.ts");
     await pane(page, "Fresh Files").locator(".monaco-list-row.selected", { hasText: "quote.spec.ts" }).waitFor({ timeout: 10000 });

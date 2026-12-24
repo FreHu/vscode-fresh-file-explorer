@@ -9,6 +9,7 @@
 
 ### Fixes
 
+- **Grouped by commit, a file is under every commit that changed it**, in Branch Compare and Fresh Files. It showed only under the newest one, so older commits looked smaller than they were and their changes couldn't be opened. In Branch Compare you tick each commit's change as reviewed on its own; the file counts as reviewed once all of them are. ([docs](docs/branch-compare.md#tipsgotchas))
 - **Revealing the open file works in Fresh Files' Author, Commit Hash and Moon Phase groupings**, automatically and with the command. It did nothing there.
 - Grouped by Author or Moon Phase, Fresh Files lists a pending file once, under (Pending), not under its author or phase too.
 - Pinned files that list their headings show their file icon. It was missing, or a folder icon, depending on the icon theme.
@@ -18,6 +19,8 @@
 
 #### Orca plugin
 
+- **Grouped by commit, a file is under every commit that changed it**, and in Compare too its diff shows that commit's change.
+- Long lists stay fast: the panel draws only the rows on screen.
 - **File nesting** in both tabs, in every grouping but the flat list: `file.spec.ts` shows under `file.ts`. Its chevron folds it; clicking the row still opens the diff. On by default, with patterns for common test files and lockfiles. Change them in the plugin's settings, or paste your `explorer.fileNesting.patterns` from VS Code; the panel names any line it can't read.
 - **Commit tooltips render the message as markdown**, as in the extension. You can select text in them. Links show as text with the URL on hover: the panel can't open a URL without asking for another permission.
 

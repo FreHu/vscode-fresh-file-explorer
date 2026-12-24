@@ -87,6 +87,16 @@ Every grouping but Flat List nests files as the Explorer does (per folder within
 - An expandable file row needs `ThemeIcon.File`, or VS Code draws it as a folder.
 - Branch Compare sets `manageCheckboxStateManually`. VS Code's cascade would mark a file reviewed because its nested files are.
 
+## Commit grouping lists changes, not files
+
+Every other view has one row per file. Grouped by Commit Hash, a file is under every commit that changed it, so nothing there may be keyed by path alone.
+
+- Fresh Files: `FileMetadata.earlier` holds a file's older commits, and [commitTouches.ts](src/fresh-files/commitTouches.ts) spreads them per commit within the time window.
+- Branch Compare: `commitFiles` comes from `git log`, not the diff, so it also has files added and deleted again. Its rows are `ChangedFile`s with a `touch` (the commit, or `pending`).
+- A row with `superseded` isn't the file's newest change: its status says nothing about the file now. Never offer Restore on one.
+- Review marks are per file or per change ([reviewedMarks.ts](src/branch-compare/reviewedMarks.ts)).
+- Orca: `commitRows`. The panel draws only the rows on screen (`rowsInView`), so don't look a row up in the DOM: it may not be there.
+
 ## Path Handling
 
 - Git uses forward slashes; Windows uses backslashes. We try to stick to normalized paths `/`.

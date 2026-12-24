@@ -86,6 +86,8 @@ export interface FileMetadata {
   aiCoAuthored?: boolean; // True if the originating commit has a known AI-agent Co-authored-by trailer
   aiTools?: readonly string[]; // Display names of detected AI agents (for badge/tooltip)
   generated?: boolean; // Marked linguist-generated / gitlab-generated in .gitattributes
+  /** The older commits that changed the file, newest first; the fields above are the newest one's. */
+  earlier?: readonly CommitTouch[];
 }
 
 /** Metadata from git history: always dated. */
@@ -136,6 +138,12 @@ export interface CommitData {
   aiCoAuthored?: boolean;
   /** Display names of detected AI agents (for badge/tooltip). */
   aiTools?: readonly string[];
+}
+
+/** One commit's change of one file, by git's status letter. */
+export interface CommitTouch {
+  status: string;
+  commit: CommitData;
 }
 
 export interface CommitDataWithFileCount extends CommitData {

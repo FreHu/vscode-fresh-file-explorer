@@ -8,7 +8,7 @@ export {}
 declare module 'orca' {
   /** One changed file, JSON-safe for `plugin.request`. */
   interface FileRow {
-    /** Unique across repos: `<repo>\u0000<path>`. */
+    /** Unique across repos: `<repo>\u0000<path>`, and `\u0000<commit>` after it on a `commitRows` row. */
     key: string
     /** The repo's path relative to the workspace root, '' for the root itself. */
     repo: string
@@ -26,11 +26,15 @@ declare module 'orca' {
     commit?: string
     /** The file's earlier path, when it was renamed. */
     oldPath?: string
+    /** On a `commitRows` row that isn't the file's newest change: its status says nothing about the file now. */
+    superseded?: true
   }
 
   interface RepoFiles {
     repo: string
     files: FileRow[]
+    /** Every file under every commit that changed it, for the Commit Hash grouping; pending changes are in `files` only. */
+    commitRows?: FileRow[]
     /** Set when git failed for this repo, e.g. a branch name only other repos have. */
     error?: string
     /** Commits in the compared range; `firstParent` lower than `total` means merged-in commits. */

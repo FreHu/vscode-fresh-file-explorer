@@ -226,7 +226,9 @@ export class BranchCompareFileItem extends vscode.TreeItem {
     // Its own id with nested files: VS Code keeps an id's first collapsibleState, so a file
     // that gains its first nested file would stay a leaf.
     const nestSuffix = nested.length > 0 ? `#nest${collapseEpochSuffix(collapseEpoch)}` : "";
-    this.id = `branchCompare:file:${comparisonId}:${file.absolutePath}${nestSuffix}`;
+    // A file grouped by commit has a row under each commit that changed it.
+    const touchSuffix = file.touch ? `@${file.touch}` : "";
+    this.id = `branchCompare:file:${comparisonId}:${file.absolutePath}${touchSuffix}${nestSuffix}`;
     this.resourceUri = uri;
     this.checkboxState = reviewed
       ? vscode.TreeItemCheckboxState.Checked
@@ -246,7 +248,8 @@ export class BranchCompareFileItem extends vscode.TreeItem {
       + `\nbaseline: ${targetRef}`;
 
     if (file.status === "D") {
-      this.contextValue = BranchCompareContextValues.FILE_DELETED;
+      // Only the newest deletion can be restored: after an older one, the file came back.
+      this.contextValue = file.superseded ? BranchCompareContextValues.FILE : BranchCompareContextValues.FILE_DELETED;
       this.iconPath = new vscode.ThemeIcon("trash", new vscode.ThemeColor("errorForeground"));
       // Deleted file: clicking opens the baseline content (read-only).
       this.command = {

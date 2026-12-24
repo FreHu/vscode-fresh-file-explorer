@@ -112,12 +112,8 @@ async function openOneAsDiff(
     return;
   }
 
-  // For renames, the baseline-side path is the rename source. A row under a commit group can
-  // name a rename from earlier in the range: that commit's parent already has the new path.
-  let baselineRelPath = file.renameSource ?? file.pathInRepo;
-  if (file.renameSource && !(await fileExistsAtRef(file.repoFullPath, baseSha, file.renameSource))) {
-    baselineRelPath = file.pathInRepo;
-  }
+  // For renames, the baseline-side path is the rename source.
+  const baselineRelPath = file.renameSource ?? file.pathInRepo;
   const baselineFsUri = vscode.Uri.file(path.join(file.repoFullPath, baselineRelPath));
 
   if (!(await fileExistsAtRef(file.repoFullPath, baseSha, baselineRelPath))) {
@@ -186,8 +182,12 @@ async function resolveDiffBase(
  */
 export async function handleBranchCompareOpenFile(item: BranchCompareFileItem | undefined): Promise<void> {
   if (!item) { return; }
-  if (item.file.status === "D") {
-    // No working-tree file to open — fall back to the baseline view.
+  // A row grouped by commit can name a file that a later commit deleted or renamed, or one that came back.
+  const onDisk = item.file.touch
+    ? await vscode.workspace.fs.stat(vscode.Uri.file(item.file.absolutePath)).then(() => true, () => false)
+    : item.file.status !== "D";
+  if (!onDisk) {
+    // No working-tree file to open: show the change instead.
     return handleBranchCompareOpen(item);
   }
   await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(item.file.absolutePath));
@@ -381,7 +381,7 @@ export async function handleBranchCompareRestoreFromBaseline(
   const items: BranchCompareFileItem[] = (selectedItems && selectedItems.length > 0)
     ? selectedItems
     : (arg ? [arg] : []);
-  const deleted = items.filter(i => i instanceof BranchCompareFileItem && i.file.status === "D");
+  const deleted = items.filter(i => i instanceof BranchCompareFileItem && i.file.status === "D" && !i.file.superseded);
   if (deleted.length === 0) { return; }
 
   // Confirm because this writes to the working tree. Match the wording style of

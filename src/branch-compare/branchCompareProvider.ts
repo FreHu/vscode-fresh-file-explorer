@@ -16,8 +16,10 @@ import {
   ChangedFile,
   countCommits,
   FolderNode,
+  PENDING_TOUCH,
 } from "./branchCompareData";
 import { fetchComparisonFiles, resolveComparisonBase } from "./comparisonFiles";
+import { byPath, isMarked, markKey, parseMarkKey, setMarked } from "./reviewedMarks";
 import {
   BranchCompareFileItem,
   BranchCompareFolderItem,
@@ -71,6 +73,13 @@ interface ResolvedComparison {
    */
   rawFiles: ChangedFile[] | undefined;
   tree: FolderNode | undefined;
+  /**
+   * Every file under every commit that changed it, and the pending ones: the rows of the Commit
+   * Hash grouping. Undefined until commits are loaded.
+   */
+  commitFiles: ChangedFile[] | undefined;
+  /** Same rows before `files.exclude` is applied. */
+  rawCommitFiles: ChangedFile[] | undefined;
   error: string | undefined;
   /**
    * True when the last refresh failed because `source` or `target` doesn't
@@ -114,7 +123,7 @@ interface ResolvedComparison {
 
 /** The fields a diff load fills in. A new one goes here too, so every reset clears it. */
 type LoadedDiff = Pick<ResolvedComparison,
-  "files" | "rawFiles" | "tree" | "error" | "invalidRef" | "mergeCone" | "targetOnlyCommits"
+  "files" | "rawFiles" | "tree" | "commitFiles" | "rawCommitFiles" | "error" | "invalidRef" | "mergeCone" | "targetOnlyCommits"
   | "availableCommits" | "baseTime" | "sourceTime" | "sourceBranch" | "hasCommitInfo">;
 
 /** Returns the not-yet-loaded state, shown as "Loading…" until the next load fills it. */
@@ -123,6 +132,8 @@ function unloadedDiff(): LoadedDiff {
     files: undefined,
     rawFiles: undefined,
     tree: undefined,
+    commitFiles: undefined,
+    rawCommitFiles: undefined,
     error: undefined,
     invalidRef: false,
     mergeCone: undefined,
@@ -447,7 +458,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       if (this.loadingTokens.get(id) !== myToken) return;
 
       const wantsCommitInfo = this.needsCommitInfo(cmp.groupingMode);
-      const [{ files: rawFiles, mergeCone }, baseTime, sourceKind] = await Promise.all([
+      const [{ files: rawFiles, commitFiles: rawCommitFiles, mergeCone }, baseTime, sourceKind] = await Promise.all([
         fetchComparisonFiles(cmp.repoFullPath, base, sourceRef, { withCommitInfo: wantsCommitInfo }),
         // Bounds the agent screenshots row to the work this comparison covers.
         getCommitTime(cmp.repoFullPath, base),
@@ -457,7 +468,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       if (this.loadingTokens.get(id) !== myToken) return;
 
       void this.freshFileProvider.generatedFiles.classify(
-        normalizePath(cmp.repoFullPath), rawFiles.map(f => normalizePath(`${cmp.repoFullPath}/${f.pathInRepo}`)));
+        normalizePath(cmp.repoFullPath), [...rawFiles, ...rawCommitFiles ?? []].map(f => normalizePath(`${cmp.repoFullPath}/${f.pathInRepo}`)));
       const files = this.filterHiddenFiles(cmp.repoFullPath, rawFiles);
       // Only an empty diff needs the reverse count: it decides the empty-section message.
       const targetOnlyCommits = files.length === 0 && mergeCone?.total === 0
@@ -468,6 +479,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       cmp.rawFiles = rawFiles;
       cmp.files = files;
       cmp.tree = buildFolderTree(cmp.files);
+      cmp.rawCommitFiles = rawCommitFiles;
+      cmp.commitFiles = rawCommitFiles && this.filterHiddenFiles(cmp.repoFullPath, rawCommitFiles);
       cmp.error = undefined;
       cmp.mergeCone = mergeCone;
       cmp.targetOnlyCommits = targetOnlyCommits;
@@ -569,28 +582,29 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       if (cmp.rawFiles === undefined) { continue; }
       cmp.files = this.filterHiddenFiles(cmp.repoFullPath, cmp.rawFiles);
       cmp.tree = buildFolderTree(cmp.files);
+      cmp.commitFiles = cmp.rawCommitFiles && this.filterHiddenFiles(cmp.repoFullPath, cmp.rawCommitFiles);
     }
     this.fireChange();
   }
 
   // ── Reviewed state ──────────────────────────────────────────────────────
 
-  isReviewed(comparisonId: string, pathInRepo: string): boolean {
-    return this.reviewedFiles.get(comparisonId)?.has(pathInRepo) ?? false;
+  private isReviewed(comparisonId: string, file: ChangedFile): boolean {
+    return isMarked(this.reviewedFiles.get(comparisonId), file);
   }
 
   /** True when every file in `files` is reviewed. Empty input is never "reviewed". */
   private allReviewed(comparisonId: string, files: ChangedFile[]): boolean {
-    return files.length > 0 && files.every(f => this.isReviewed(comparisonId, f.pathInRepo));
+    return files.length > 0 && files.every(f => this.isReviewed(comparisonId, f));
   }
 
   /** How many of `files` are marked reviewed. */
   private reviewedCountIn(comparisonId: string, files: ChangedFile[] | undefined): number {
     if (!files) { return 0; }
-    return files.filter(f => this.isReviewed(comparisonId, f.pathInRepo)).length;
+    return files.filter(f => this.isReviewed(comparisonId, f)).length;
   }
 
-  /** Set a single file's reviewed state. Re-renders (display-only, no git). */
+  /** Set the reviewed state of a file, or of its one change a commit-grouped row shows. Re-renders (display-only, no git). */
   setFileReviewed(comparisonId: string, file: ChangedFile, reviewed: boolean): void {
     this.setFilesReviewedInternal(comparisonId, [file], reviewed);
     this.fireChange();
@@ -608,22 +622,15 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   }
 
   private setFilesReviewedInternal(comparisonId: string, files: ChangedFile[], reviewed: boolean): void {
-    let map = this.reviewedFiles.get(comparisonId);
+    const map = this.reviewedFiles.get(comparisonId) ?? new Map<string, number>();
+    setMarked(map, files, reviewed, byPath(this.comparisons.get(comparisonId)?.commitFiles ?? []));
+    if (map.size > 0) { this.reviewedFiles.set(comparisonId, map); } else { this.reviewedFiles.delete(comparisonId); }
+    this.persistReviewed();
     if (reviewed) {
-      if (!map) {
-        map = new Map();
-        this.reviewedFiles.set(comparisonId, map);
-      }
-      for (const f of files) { map.set(f.pathInRepo, 0); }
-      this.persistReviewed();
       // Mtime capture is async (workspace.fs.stat) and only matters for
       // HEAD-source comparisons — fire-and-forget so the checkbox click
       // itself never waits on disk I/O.
       void this.captureReviewedMtimes(comparisonId, files);
-    } else if (map) {
-      for (const f of files) { map.delete(f.pathInRepo); }
-      if (map.size === 0) { this.reviewedFiles.delete(comparisonId); }
-      this.persistReviewed();
     }
   }
 
@@ -634,10 +641,14 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     const map = this.reviewedFiles.get(comparisonId);
     if (!map) { return; }
     await Promise.all(files.map(async f => {
-      if (!map.has(f.pathInRepo)) { return; } // unreviewed again before this resolved
+      // The marks an edit resets: the file's, and its pending change's. A commit never changes.
+      const keys = [f.pathInRepo, markKey({ pathInRepo: f.pathInRepo, touch: PENDING_TOUCH })];
+      if (!keys.some(k => map.has(k))) { return; } // unreviewed again before this resolved
       try {
         const stat = await vscode.workspace.fs.stat(vscode.Uri.file(f.absolutePath));
-        map.set(f.pathInRepo, stat.mtime);
+        for (const key of keys) {
+          if (map.has(key)) { map.set(key, stat.mtime); }
+        }
       } catch {
         // File unreadable (e.g. deleted right after being marked) — leave the
         // placeholder; reconcileReviewed's own stat call will drop it next refresh.
@@ -650,7 +661,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
    * Drop review marks that no longer make sense after a refresh: paths no
    * longer in the diff at all, and — for HEAD-source comparisons only, since
    * only those overlay the working tree — files edited again since being
-   * marked reviewed. Fixed ref-to-ref comparisons have nothing local to
+   * marked reviewed. Marks on single commits go only when the commit left the
+   * range (a rebase). Fixed ref-to-ref comparisons have nothing local to
    * invalidate against, so their marks are left untouched here.
    */
   private async reconcileReviewed(cmp: ResolvedComparison): Promise<void> {
@@ -659,21 +671,27 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
 
     const filesByPath = new Map((cmp.files ?? []).map(f => [f.pathInRepo, f]));
     let changed = false;
-    for (const path of [...map.keys()]) {
-      if (!filesByPath.has(path)) {
-        map.delete(path);
+    const commitMarks = cmp.commitFiles && new Set(cmp.commitFiles.map(markKey));
+    for (const key of [...map.keys()]) {
+      const { pathInRepo, touch } = parseMarkKey(key);
+      const gone = touch === undefined ? !filesByPath.has(pathInRepo)
+        : touch === PENDING_TOUCH ? !filesByPath.get(pathInRepo)?.isPending
+        : commitMarks !== undefined && !commitMarks.has(key);
+      if (gone) {
+        map.delete(key);
         changed = true;
       }
     }
 
     if (cmp.source === HEAD_SOURCE && map.size > 0) {
-      await Promise.all([...map.entries()].map(async ([path, recordedMtime]) => {
-        const file = filesByPath.get(path);
-        if (!file) { return; }
+      await Promise.all([...map.entries()].map(async ([key, recordedMtime]) => {
+        const { pathInRepo, touch } = parseMarkKey(key);
+        const file = filesByPath.get(pathInRepo);
+        if (!file || (touch !== undefined && touch !== PENDING_TOUCH)) { return; }
         if (file.isPending) {
           // Already stat'ed this refresh; a deletion has no mtime and drops the mark.
           if (file.modifiedAt?.getTime() !== recordedMtime) {
-            map.delete(path);
+            map.delete(key);
             changed = true;
           }
           return;
@@ -681,12 +699,12 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
         try {
           const stat = await vscode.workspace.fs.stat(vscode.Uri.file(file.absolutePath));
           if (stat.mtime !== recordedMtime) {
-            map.delete(path);
+            map.delete(key);
             changed = true;
           }
         } catch {
           // File no longer readable (e.g. deleted after being reviewed) — drop the mark.
-          map.delete(path);
+          map.delete(key);
           changed = true;
         }
       }));
@@ -934,7 +952,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       )];
     }
 
-    if (cmp.hideReviewed && this.visibleFiles(cmp, cmp.files).length === 0) {
+    const groupedFiles = cmp.groupingMode === "Commit Hash" ? cmp.commitFiles ?? cmp.files : cmp.files;
+    if (cmp.hideReviewed && this.visibleFiles(cmp, groupedFiles).length === 0) {
       return [new BranchCompareMessageItem(`All ${plural(cmp.files.length, "changed file")} reviewed`, "check")];
     }
 
@@ -945,7 +964,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       case "Commit Hash":
       case "Moon Phase":
         return buildGroupedItems(
-          cmp.id, cmp.repoFullPath, this.visibleFiles(cmp, cmp.files), cmp.groupingMode, this.sortOrder,
+          cmp.id, cmp.repoFullPath, this.visibleFiles(cmp, groupedFiles), cmp.groupingMode, this.sortOrder,
           ConfigService.getDescriptionFormat(), this.collapseEpochs.get(cmp.id),
         );
       case "File Structure":
@@ -960,7 +979,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   /** Files still worth showing under `cmp` — everything, unless hideReviewed drops the reviewed ones. */
   private visibleFiles(cmp: ResolvedComparison, files: ChangedFile[]): ChangedFile[] {
     if (!cmp.hideReviewed) { return files; }
-    return files.filter(f => !this.isReviewed(cmp.id, f.pathInRepo));
+    return files.filter(f => !this.isReviewed(cmp.id, f));
   }
 
   private renderFolderChildren(cmp: ResolvedComparison, node: FolderNode): BranchCompareTreeItem[] {
@@ -1012,7 +1031,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   private fileItem(cmp: ResolvedComparison, file: ChangedFile, refs: DiffRefs, nested: BranchCompareFileItem[] = []): BranchCompareFileItem {
     return new BranchCompareFileItem(
       file, refs.sourceRef, refs.baseRef, cmp.id, refs.diffMode, this.openChangesMode,
-      this.isReviewed(cmp.id, file.pathInRepo), ConfigService.getBranchCompareFileIcons(),
+      this.isReviewed(cmp.id, file), ConfigService.getBranchCompareFileIcons(),
       nested, this.collapseEpochs.get(cmp.id),
     );
   }

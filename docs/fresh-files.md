@@ -31,7 +31,7 @@ Author, commit and AI filters are temporary and reset when changing time windows
 - **Folder Structure** — the folder hierarchy
 - **Flat list** — no nesting. `freshFileExplorer.flatList.labelStyle` picks whether the label is the full path or just the filename.
 - **Author** — files grouped by who last modified them
-- **Commit Hash** — one group per commit
+- **Commit Hash** — one group per commit in the time window. A file renamed since is missing from the commits before the rename.
 - **Moon Phase** (`git blame moon`)
 
 Uneven distribution of commits during the full moon can indicate werewolves among your contributors.
@@ -52,7 +52,7 @@ Fresh Files and Branch Compare nest related files under one row, such as `file.s
 ```
 
 - A file nests only when its parent is in the tree too. If only the spec changed, it gets its own row.
-- Grouped by commit, author or moon phase, files nest within their group. If a later commit changed only the spec, the spec is under that commit, on its own row.
+- Grouped by commit, author or moon phase, files nest within their group. A commit that changed only the spec shows it on its own row.
 - Nested files start expanded, whatever `explorer.fileNesting.expand` says: a collapsed row would hide changes.
 - Sorted by date, a file with nested files takes the date of the newest one.
 - A file that matches several parents goes under one of them. The Explorer lists it under each.

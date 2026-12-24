@@ -18,7 +18,7 @@ export function filterRepos(repos: readonly RepoFiles[], terms: readonly string[
   if (terms.length === 0) {
     return [...repos]
   }
-  return repos.map(r => ({ ...r, files: r.files.filter(f => fileMatches(f, terms)) }))
+  return repos.map(r => ({ ...r, files: r.files.filter(f => fileMatches(f, terms)), ...(r.commitRows ? { commitRows: r.commitRows.filter(f => fileMatches(f, terms)) } : {}) }))
 }
 
 /** Cuts `text` into runs, marking the ones any term covers, for highlighting. */
