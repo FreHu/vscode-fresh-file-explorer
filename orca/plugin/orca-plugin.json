@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "fresh-file-explorer",
   "name": "Fresh File Explorer",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref or in the last hours or days, with diffs and each file's history.",
   "license": "MIT",
   "author": {
@@ -60,6 +60,22 @@
         "type": "string",
         "default": "3h, 6h, 12h, 1d, 3d, 1w, 2w, 1mo, 3mo",
         "placeholder": "3h, 6h, 12h, 1d, 3d, 1w, 2w, 1mo, 3mo"
+      },
+      {
+        "key": "nestFiles",
+        "title": "Nest related files",
+        "description": "Shows file.spec.ts under file.ts, in every grouping but Flat List. A file whose parent isn't in the same folder and group keeps its own row.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "nestingPatterns",
+        "title": "Nesting patterns",
+        "description": "One rule per line, as parent: child, child. Or paste VS Code's explorer.fileNesting.patterns; its braces, quotes, commas and comments are fine. A rule that can't be read is skipped, and the panel says which line.",
+        "multiline": true,
+        "type": "string",
+        "default": "*.ts: ${capture}.spec.ts, ${capture}.test.ts, ${capture}.*.spec.ts, ${capture}.*.test.ts\n*.tsx: ${capture}.spec.tsx, ${capture}.test.tsx\n*.js: ${capture}.spec.js, ${capture}.test.js, ${capture}.min.js, ${capture}.js.map\n*.svelte: ${capture}.svelte.spec.ts, ${capture}.svelte.test.ts\n*.go: ${capture}_test.go\n*.py: test_${capture}.py, ${capture}_test.py\ntsconfig.json: tsconfig.*.json\npackage.json: package-lock.json, yarn.lock, pnpm-lock.yaml, bun.lock",
+        "placeholder": "*.ts: ${capture}.spec.ts, ${capture}.test.ts"
       },
       {
         "key": "dateFormat",

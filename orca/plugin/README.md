@@ -26,7 +26,7 @@ Fresh lists the files changed in the last 3 hours, day, week, or any window you 
 
 ## In both lists
 
-- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Clicking file after file reuses the tab. Ctrl+F finds text in the diff.
+- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Grouped by commit, both show that commit's change. Clicking file after file reuses the tab. Ctrl+F finds text in the diff.
 - **File History**: the clock on a file's row (or Shift+Enter) opens every commit that touched it, with each commit's change and a chart of lines added and removed.
   - Its buttons open a commit's diff of the file, or compare any two commits.
   - A commit's hash adds the whole commit to Compare, listing every file it changed.
@@ -50,6 +50,8 @@ The top of the panel shows the focused workspace and its checked-out branch. Cli
 Under the plugin in Orca's Settings:
 
 - **Time windows**: the Fresh tab's choices, such as `3h, 1d, 1w, 1mo`.
+- **Nest related files**: `file.spec.ts` shows under `file.ts`, in every grouping but the flat list. On by default.
+- **Nesting patterns**: which files nest, one rule per line, such as `*.ts: ${capture}.spec.ts, ${capture}.test.ts`. Already have `explorer.fileNesting.patterns` in VS Code? Paste it here, braces, commas, comments and all. The panel names any line it can't read and skips it; the other rules still work.
 - **Date format**: relative (`2h`) or exact (`2026-12-14 14:47`).
 - **Show dates**, in the panel and File History.
 - **Show authors** and **Show the git command**, in File History.

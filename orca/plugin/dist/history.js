@@ -1,5 +1,30 @@
 "use strict";
 (() => {
+  // src/utils/templateHelpers.ts
+  var RAW = /* @__PURE__ */ Symbol("raw");
+  function raw(value) {
+    return { [RAW]: value };
+  }
+  function html(strings, ...values) {
+    let result = strings[0];
+    for (let i3 = 0; i3 < values.length; i3++) {
+      const val = values[i3];
+      result += val && typeof val === "object" && RAW in val ? String(val[RAW]) : escapeHtml(String(val));
+      result += strings[i3 + 1];
+    }
+    return result;
+  }
+  function escapeHtml(str) {
+    const map = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    };
+    return str.replace(/[&<>"']/g, (char) => map[char]);
+  }
+
   // node_modules/@twinkleplop/core/dist/verify-CF2G1Bza.js
   var i = 1;
   var a = 2;
@@ -14964,9 +14989,6 @@
     }
     return grammarFor(path)?.();
   }
-  function escapeHtml(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
   function cssName(type) {
     return type.replace(/[^a-z0-9_-]/gi, "");
   }
@@ -15009,9 +15031,6 @@
   }
 
   // orca/src/diff/hunkHighlight.ts
-  function escapeHtml2(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
   function highlightHunk(hunk, path) {
     const lines = hunk.split("\n");
     const isCode = (line) => line.length > 0 && " +-".includes(line[0]) && !line.startsWith("+++") && !line.startsWith("---");
@@ -15024,13 +15043,13 @@
     }
     const oldLit = highlightLines(oldSide.join("\n"), path);
     const newLit = highlightLines(newSide.join("\n"), path);
-    if (oldLit.join("\n") === escapeHtml2(oldSide.join("\n")) && newLit.join("\n") === escapeHtml2(newSide.join("\n"))) {
+    if (oldLit.join("\n") === escapeHtml(oldSide.join("\n")) && newLit.join("\n") === escapeHtml(newSide.join("\n"))) {
       return void 0;
     }
     let o3 = 0;
     let n3 = 0;
     return lines.map((line) => {
-      if (!isCode(line)) return escapeHtml2(line);
+      if (!isCode(line)) return escapeHtml(line);
       const sign = `<span class="diff-sign">${line[0] === " " ? " " : line[0]}</span>`;
       if (line[0] === "+") return sign + newLit[n3++];
       if (line[0] === "-") return sign + oldLit[o3++];
@@ -15123,31 +15142,6 @@
     setState: () => void 0
   };
   globalThis.acquireVsCodeApi = () => api;
-
-  // src/utils/templateHelpers.ts
-  var RAW = /* @__PURE__ */ Symbol("raw");
-  function raw(value) {
-    return { [RAW]: value };
-  }
-  function html(strings, ...values) {
-    let result = strings[0];
-    for (let i3 = 0; i3 < values.length; i3++) {
-      const val = values[i3];
-      result += val && typeof val === "object" && RAW in val ? String(val[RAW]) : escapeHtml3(String(val));
-      result += strings[i3 + 1];
-    }
-    return result;
-  }
-  function escapeHtml3(str) {
-    const map = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    };
-    return str.replace(/[&<>"']/g, (char) => map[char]);
-  }
 
   // src/webview/svgChartPrimitives.ts
   function buildYLabels(min, max, count, minStep = 0) {
