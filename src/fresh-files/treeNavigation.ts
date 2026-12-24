@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import * as path from "path";
 
 import { FreshFileItem, FreshFilesTreeItem } from "./freshFileTreeItems";
-import { findFileRow, TreeBuildContext } from "./treeStructureBuilder";
+import { findFileRow, findRow, TreeBuildContext } from "./treeStructureBuilder";
 import { WorkspaceFolderInfo } from "../types";
 import { asAbsolutePath, asNormalizedRepoPath, NormalizedRepoPath } from "../pathTypes";
 import { GroupingMode } from "./groupingMode";
@@ -31,7 +31,7 @@ export function findParentItem(element: FreshFilesTreeItem, ctx: ParentLookupCon
     return undefined;
   }
 
-  if (element.nestParent) { return element.nestParent; }
+  if (element.parentRow) { return element.parentRow; }
 
   // Repo root nodes are root-level items — they have no parent in our tree.
   if (element.id?.startsWith("repo:")) {
@@ -70,6 +70,26 @@ export interface RevealContext {
   dataLoaded: boolean;
   groupingModeFor(repo: NormalizedRepoPath): GroupingMode;
   tree: TreeBuildContext;
+  repoItemCache: ReadonlyMap<string, FreshFileItem>;
+  childrenOf(item: FreshFileItem): Promise<FreshFilesTreeItem[]>;
+}
+
+/** Finds a file's row, with its id and parents, as the repo's grouping renders it; undefined when it isn't rendered. */
+async function findRenderedRow(uri: vscode.Uri, repoFullPath: string, ctx: RevealContext): Promise<FreshFileItem | undefined> {
+  const mode = ctx.groupingModeFor(asNormalizedRepoPath(repoFullPath));
+  if (mode === "File Structure") { return findFileRow(uri, ctx.tree); }
+  const repoItem = ctx.repoItemCache.get(`repo:${vscode.Uri.file(repoFullPath).fsPath}`);
+  if (mode === "Flat List" || !repoItem) { return undefined; }
+  for (const group of await ctx.childrenOf(repoItem)) {
+    if (!(group instanceof FreshFileItem)) { continue; }
+    const row = findRow(uri, await ctx.childrenOf(group));
+    if (row) {
+      group.parentRow = repoItem;
+      (row.parentRow ?? row).parentRow = group;
+      return row;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -91,10 +111,8 @@ export async function revealFileInTree(uri: vscode.Uri, focus: boolean, ctx: Rev
   const metadata = ctx.tree.freshFiles.get(normalizedPath);
   if (!metadata || metadata.isDeleted) { return false; }
 
-  // The rendered row carries the id and parent that file nesting gave it.
   const repo = locateInRepo(uri.fsPath, ctx.tree.workspaceFolders);
-  const inFileStructure = repo && ctx.groupingModeFor(asNormalizedRepoPath(repo.repoFullPath)) === "File Structure";
-  const item = (inFileStructure ? findFileRow(uri, ctx.tree) : undefined)
+  const item = (repo && await findRenderedRow(uri, repo.repoFullPath, ctx))
     ?? FreshFileItem.forFile(uri, ctx.tree.openChangesMode, metadata);
   try {
     await ctx.treeView.reveal(item, { select: true, focus, expand: true });

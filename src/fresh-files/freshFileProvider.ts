@@ -824,7 +824,6 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
     };
   }
 
-
   /** All configured historical time windows (excludes the "pending" window). */
   private get historicalTimeWindows(): { type: "historical"; label: string; days: number }[] {
     return this.timeWindows.filter(
@@ -897,6 +896,8 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       dataLoaded: this.dataLoaded,
       groupingModeFor: (repo) => this.groupingModeFor(repo),
       tree: this.treeBuildContext,
+      repoItemCache: this._repoItemCache,
+      childrenOf: (item) => this.getChildren(item),
     });
   }
 

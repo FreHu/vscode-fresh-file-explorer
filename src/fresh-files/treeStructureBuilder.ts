@@ -18,7 +18,7 @@ import { FileIndex } from "./fileIndex";
 import type { RepoLoadErrors } from "./repoLoadErrors";
 import { FilterManager } from "./freshFileFilterManager";
 import { FilesExcludeFilter, findOwningFolder } from "./filesExcludeFilter";
-import { FreshFileItem, SubmoduleEntryItem } from "./freshFileTreeItems";
+import { FreshFileItem, FreshFilesTreeItem, SubmoduleEntryItem } from "./freshFileTreeItems";
 import { FreshFileItemSorter } from "./freshFileItemSorter";
 import { explorerFileNesting } from "./explorerFileNesting";
 import { ConfigService } from "../config/configService";
@@ -270,7 +270,12 @@ export function buildTree(
 
 /** Finds a file's row in the File Structure tree, nested or not; undefined when a filter hides it. */
 export function findFileRow(uri: vscode.Uri, ctx: TreeBuildContext): FreshFileItem | undefined {
-  return buildTree(path.dirname(uri.fsPath), ctx)
+  return findRow(uri, buildTree(path.dirname(uri.fsPath), ctx));
+}
+
+/** Finds a file's row among `rows` and the files nested under them. */
+export function findRow(uri: vscode.Uri, rows: readonly FreshFilesTreeItem[]): FreshFileItem | undefined {
+  return rows
     .filter((row): row is FreshFileItem => row instanceof FreshFileItem)
     .flatMap(row => [row, ...row.nested ?? []])
     .find(row => !row.isDirectory && asAbsolutePath(row.resourceUri.fsPath) === asAbsolutePath(uri.fsPath));

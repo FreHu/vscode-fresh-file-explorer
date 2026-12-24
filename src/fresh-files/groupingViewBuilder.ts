@@ -85,11 +85,10 @@ export class GroupingViewBuilder {
     openChangesMode: boolean,
     results: FreshFilesTreeItem[],
   ): FreshFilesTreeItem[] {
-    // Pending changes have no author.
     const authorGroups = GroupingViewBuilder.groupFilesBy(
       freshFiles,
       filterPredicate,
-      (metadata) => metadata.author || "(No author)",
+      (metadata) => metadata.isPending ? undefined : metadata.author || "(No author)",
     );
 
     const sortedAuthors = sortOrder === "date"
@@ -147,7 +146,7 @@ export class GroupingViewBuilder {
     return GroupingViewBuilder.buildGroupFiles(
       freshFiles,
       filterPredicate,
-      (metadata) => (metadata.author || "(No author)") === authorName,
+      (metadata) => !metadata.isPending && (metadata.author || "(No author)") === authorName,
       sortOrder,
       openChangesMode,
       skipAuthorInDescription ? { showAuthor: false } : undefined,
@@ -282,7 +281,7 @@ export class GroupingViewBuilder {
     return GroupingViewBuilder.buildGroupFiles(
       freshFiles,
       filterPredicate,
-      (metadata) => metadata.commitHash === commitHash,
+      (metadata) => !metadata.isPending && metadata.commitHash === commitHash,
       sortOrder,
       openChangesMode,
       { showCommitHash: false, showAuthor: false, showDate: false, showCommitMessage: false },
@@ -301,7 +300,7 @@ export class GroupingViewBuilder {
     const phaseGroups = GroupingViewBuilder.groupFilesBy(
       freshFiles,
       filterPredicate,
-      (metadata) => metadata.date ? getMoonPhase(metadata.date).name : undefined,
+      (metadata) => metadata.date && !metadata.isPending ? getMoonPhase(metadata.date).name : undefined,
     );
 
     for (const phaseName of MOON_PHASE_ORDER) {
@@ -365,7 +364,7 @@ export class GroupingViewBuilder {
     return GroupingViewBuilder.buildGroupFiles(
       freshFiles,
       filterPredicate,
-      (metadata) => metadata.date !== undefined && getMoonPhase(metadata.date).name === moonPhaseName,
+      (metadata) => !metadata.isPending && metadata.date !== undefined && getMoonPhase(metadata.date).name === moonPhaseName,
       sortOrder,
       openChangesMode,
     );

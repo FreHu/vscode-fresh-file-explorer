@@ -23,8 +23,8 @@ export class FreshFileItem extends vscode.TreeItem {
   groupRepoScope?: string;
   /** Files nested under this one, as rows (see fileNesting.ts). */
   nested?: FreshFileItem[];
-  /** The row this file is nested under. */
-  nestParent?: FreshFileItem;
+  /** The row above this one, where its path doesn't say: a file it's nested under, or its group. */
+  parentRow?: FreshFileItem;
 
 constructor(
     public override readonly resourceUri: vscode.Uri,
@@ -216,7 +216,7 @@ constructor(
       // its first nested file would stay a leaf.
       item.id = `${item.id}${NEST_ID_SUFFIX}`;
       item.nested = nested;
-      for (const child of nested) { child.nestParent = item; }
+      for (const child of nested) { child.parentRow = item; }
     }
     return item;
   }
