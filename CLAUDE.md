@@ -78,6 +78,15 @@ The tree honors VS Code's `files.exclude` (`freshFileExplorer.respectFilesExclud
 - Both are pure/unit-tested; `FilesExcludeFilter` also holds the compiled-glob cache, which the provider invalidates on config change. `when`-clause (sibling) excludes are unsupported.
 - `!`-prefixed keys are exceptions (VS Code 1.145+): they re-include a path and everything under it, whatever the key order. Only the matching half of upstream's `parseExcludeExpression` is ported. Folders here come from the files that survive the filter, so the tree-walk half isn't needed.
 
+## File nesting
+
+File Structure trees nest files as the Explorer does, from its `explorer.fileNesting` settings (`freshFileExplorer.respectFileNesting`, default on). [fileNesting.ts](src/fresh-files/fileNesting.ts) matches (pure, no `vscode`, so the Orca panel can use it); [explorerFileNesting.ts](src/fresh-files/explorerFileNesting.ts) is the one instance both views share.
+
+- A file goes under one parent only, unlike in the Explorer: row ids are paths, and a repeated id breaks the tree.
+- A row with nested files has its own id (`#nest`), because `collapsibleState` is sticky (see below). To reveal a file, take its row from `findFileRow`: a plain `FreshFileItem.forFile` has the wrong id.
+- An expandable file row needs `ThemeIcon.File`, or VS Code draws it as a folder.
+- Branch Compare sets `manageCheckboxStateManually`. VS Code's cascade would mark a file reviewed because its nested files are.
+
 ## Path Handling
 
 - Git uses forward slashes; Windows uses backslashes. We try to stick to normalized paths `/`.

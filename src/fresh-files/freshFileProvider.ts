@@ -757,6 +757,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
 
     // Get children of a directory
     if (element instanceof FreshFileItem) {
+      if (element.nested) { return element.nested; }
       const normalizedPath = normalizePath(element.resourceUri.fsPath) as NormalizedRepoPath;
       // If this repo is still in the initial load, show a single spinner.
       if (this.load.reposLoading.has(normalizedPath)) {
@@ -894,8 +895,8 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
     return revealFileInTree(uri, focus, {
       treeView: this.treeView,
       dataLoaded: this.dataLoaded,
-      freshFiles: this._freshFiles,
-      openChangesMode: this.openChangesMode,
+      groupingModeFor: (repo) => this.groupingModeFor(repo),
+      tree: this.treeBuildContext,
     });
   }
 

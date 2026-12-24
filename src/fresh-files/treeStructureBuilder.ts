@@ -20,6 +20,7 @@ import { FilterManager } from "./freshFileFilterManager";
 import { FilesExcludeFilter, findOwningFolder } from "./filesExcludeFilter";
 import { FreshFileItem, SubmoduleEntryItem } from "./freshFileTreeItems";
 import { FreshFileItemSorter } from "./freshFileItemSorter";
+import { explorerFileNesting } from "./explorerFileNesting";
 import { ConfigService } from "../config/configService";
 import { NormalizedRepoPath } from "../pathTypes";
 import { BranchName } from "../types";
@@ -31,6 +32,7 @@ import {
   formatGroupDescription,
 } from "../utils/formatUtils";
 import { repoKindOf } from "../git/repoKind";
+import { newestDate } from "../utils/treeEntrySort";
 import { fileBelongsToRepo } from "./freshFileMapUtils";
 
 /**
@@ -186,6 +188,7 @@ export function buildTree(
   const autoExpandDepth = ConfigService.getAutoExpandDepth();
 
   const items: (FreshFileItem | SubmoduleEntryItem)[] = [];
+  const files: AbsolutePath[] = [];
 
   for (const childPath of directChildren) {
     if (nodeFolder && ctx.filesExcludeFilter.isExcludedUnder(childPath, nodeFolder)) { continue; }
@@ -209,7 +212,7 @@ export function buildTree(
         continue;
       }
 
-      items.push(FreshFileItem.forFreshFile(uri, ctx.openChangesMode, metadata, descriptionFormat));
+      files.push(childPath);
     } else {
       // Directory — stats already respect filters and scopes
       const stats = dirStats.get(childPath);
@@ -228,17 +231,19 @@ export function buildTree(
     }
   }
 
-  FreshFileItemSorter.sort(
-    items,
+  const fileDate = (item: FreshFileItem) => ctx.freshFiles.get(asAbsolutePath(item.resourceUri.fsPath))?.date;
+  const itemDate = (item: FreshFileItem | SubmoduleEntryItem): Date | undefined => {
+    if (item instanceof SubmoduleEntryItem) {
+      return ctx.freshFiles.get(asAbsolutePath(item.submoduleFsPath))?.date;
+    }
+    return item.isDirectory
+      ? dirStats.get(asAbsolutePath(item.resourceUri.fsPath))?.mostRecent
+      : newestDate([item, ...item.nested ?? []].map(fileDate));
+  };
+  const sort = (rows: (FreshFileItem | SubmoduleEntryItem)[]) => FreshFileItemSorter.sort(
+    rows,
     ctx.sortOrder,
-    (item) => {
-      if (item instanceof SubmoduleEntryItem) {
-        return ctx.freshFiles.get(asAbsolutePath(item.submoduleFsPath))?.date;
-      }
-      return item.isDirectory
-        ? dirStats.get(asAbsolutePath(item.resourceUri.fsPath))?.mostRecent
-        : ctx.freshFiles.get(asAbsolutePath(item.resourceUri.fsPath))?.date;
-    },
+    itemDate,
     (item) => {
       if (item instanceof SubmoduleEntryItem) {
         return ctx.freshFiles.get(asAbsolutePath(item.submoduleFsPath))?.author || "";
@@ -249,7 +254,26 @@ export function buildTree(
     },
   );
 
+  const fileRow = (filePath: AbsolutePath, nested?: FreshFileItem[]) => FreshFileItem.forFreshFile(
+    vscode.Uri.file(path.join(parentPath, path.posix.basename(filePath))),
+    ctx.openChangesMode, ctx.freshFiles.get(filePath)!, descriptionFormat, nested,
+  );
+  for (const { file, nested } of explorerFileNesting.nest(files, f => path.posix.basename(f), normalizedParent, ctx.workspaceFolders)) {
+    const nestedRows = nested.map(f => fileRow(f));
+    sort(nestedRows);
+    items.push(fileRow(file, nestedRows));
+  }
+
+  sort(items);
   return items;
+}
+
+/** Finds a file's row in the File Structure tree, nested or not; undefined when a filter hides it. */
+export function findFileRow(uri: vscode.Uri, ctx: TreeBuildContext): FreshFileItem | undefined {
+  return buildTree(path.dirname(uri.fsPath), ctx)
+    .filter((row): row is FreshFileItem => row instanceof FreshFileItem)
+    .flatMap(row => [row, ...row.nested ?? []])
+    .find(row => !row.isDirectory && asAbsolutePath(row.resourceUri.fsPath) === asAbsolutePath(uri.fsPath));
 }
 
 /** Build the "Flat List" children of a repo node. */

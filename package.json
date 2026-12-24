@@ -2464,6 +2464,11 @@
           "default": true,
           "description": "Hide files matching each workspace folder's `files.exclude` setting, mirroring the VS Code Explorer. Per-folder settings are honored, so a folder added as its own workspace root can exclude its subprojects. Sibling (`when`-clause) excludes are not supported. Turn off to show every changed file regardless of `files.exclude`."
         },
+        "freshFileExplorer.respectFileNesting": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Nest related files (such as `file.spec.ts` under `file.ts`) in Fresh Files and Branch Compare when grouped by File Structure. Follows the Explorer's `#explorer.fileNesting.enabled#` and `#explorer.fileNesting.patterns#`, so nothing nests until you turn nesting on there. Nests start expanded, whatever `#explorer.fileNesting.expand#` says."
+        },
         "freshFileExplorer.hideGeneratedFiles": {
           "type": "boolean",
           "default": false,

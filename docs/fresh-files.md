@@ -40,6 +40,24 @@ Uneven distribution of commits during the full moon can indicate werewolves amon
 
 Relevant settings: `freshFileExplorer.defaultGroupingMode`, `freshFileExplorer.defaultSortOrder`.
 
+## File nesting
+
+Fresh Files and Branch Compare nest related files under one row, such as `file.spec.ts` under `file.ts`, when grouped by File Structure. They follow the Explorer's own settings, so turn nesting on there:
+
+```json
+"explorer.fileNesting.enabled": true,
+"explorer.fileNesting.patterns": {
+  "*.ts": "${capture}.spec.ts, ${capture}.test.ts"
+}
+```
+
+- A file nests only when its parent is in the tree too. If only the spec changed, it gets its own row.
+- Nested files start expanded, whatever `explorer.fileNesting.expand` says: a collapsed row would hide changes.
+- Sorted by date, a file with nested files takes the date of the newest one.
+- A file that matches several parents goes under one of them. The Explorer lists it under each.
+
+To keep nesting in the Explorer only, turn off `freshFileExplorer.respectFileNesting`.
+
 ## Open Commit
 
 **Open Commit** (right-click a file or a commit row) opens every file the commit changed in one multi-diff editor. The first entry is the full commit message, with trailers, links, issue references and inline code highlighted, followed by the hash, author, date and branches.

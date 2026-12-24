@@ -8,6 +8,7 @@ import { coreSettings } from "../config/coreSettings";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
 import { normalizePath } from "../pathTypes";
 import { CommitData } from "../types";
+import { newestDate } from "../utils/treeEntrySort";
 
 /**
  * Status code for a single file in a branch comparison.
@@ -433,12 +434,7 @@ export async function stampPendingMtimes(files: ChangedFile[]): Promise<void> {
 
 /** Latest change date among `files`; undefined when none has one. */
 export function newestChangeDate(files: ChangedFile[]): Date | undefined {
-  let newest: Date | undefined;
-  for (const f of files) {
-    const date = changeDate(f);
-    if (date && (!newest || date > newest)) { newest = date; }
-  }
-  return newest;
+  return newestDate(files.map(changeDate));
 }
 
 /** Flat list of every file in a folder subtree (depth-first, sorted by path). */

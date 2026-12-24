@@ -3,7 +3,7 @@ import { FreshFileItem, FreshFilesTreeItem } from "../fresh-files/freshFileTreeI
 import { log } from "../extension/logger";
 
 /**
- * Helper function to expand tree items - collects all directories first, then expands in batch
+ * Helper function to expand tree items - collects all directories and files with nested files first, then expands in batch
  */
 export async function expandItemRecursively(
   treeView: vscode.TreeView<FreshFilesTreeItem>,
@@ -24,7 +24,7 @@ export async function expandItemRecursively(
         const children = await provider.getChildren(current);
         if (children) {
           for (const child of children) {
-            if (child instanceof FreshFileItem && child.isDirectory) {
+            if (child instanceof FreshFileItem && (child.isDirectory || child.nested)) {
               nextLevel.push(child);
             }
           }

@@ -36,3 +36,12 @@ export function sortTreeEntries<T>(items: T[], sortOrder: SortOrder, get: TreeEn
     }
   });
 }
+
+/** Finds the latest of `dates`, skipping missing ones. */
+export function newestDate(dates: readonly (Date | undefined)[]): Date | undefined {
+  let newest: Date | undefined;
+  for (const date of dates) {
+    if (date && (!newest || date > newest)) { newest = date; }
+  }
+  return newest;
+}

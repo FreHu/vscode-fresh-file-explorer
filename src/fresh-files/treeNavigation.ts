@@ -2,8 +2,9 @@ import * as vscode from "vscode";
 import * as path from "path";
 
 import { FreshFileItem, FreshFilesTreeItem } from "./freshFileTreeItems";
-import { WorkspaceFolderInfo, FileMetadata } from "../types";
-import { AbsolutePath, asAbsolutePath, asNormalizedRepoPath, NormalizedRepoPath } from "../pathTypes";
+import { findFileRow, TreeBuildContext } from "./treeStructureBuilder";
+import { WorkspaceFolderInfo } from "../types";
+import { asAbsolutePath, asNormalizedRepoPath, NormalizedRepoPath } from "../pathTypes";
 import { GroupingMode } from "./groupingMode";
 import { findWorkspaceFolderForPath, findRepoForFile } from "../utils/pathUtils";
 import { normalizePath } from "../utils";
@@ -18,27 +19,26 @@ export interface ParentLookupContext {
   countFilesInDirectory(dirPath: string): number;
 }
 
+/** Finds the most specific repo that contains `fsPath`, and the path inside it. */
+function locateInRepo(fsPath: string, workspaceFolders: WorkspaceFolderInfo[]) {
+  const folder = findWorkspaceFolderForPath(asAbsolutePath(fsPath), workspaceFolders);
+  return folder && findRepoForFile(folder, normalizePath(path.relative(folder.path, fsPath)));
+}
+
 /** `TreeDataProvider.getParent` logic — resolves a file/directory item's parent node. */
 export function findParentItem(element: FreshFilesTreeItem, ctx: ParentLookupContext): FreshFilesTreeItem | undefined {
   if (!(element instanceof FreshFileItem)) {
     return undefined;
   }
 
+  if (element.nestParent) { return element.nestParent; }
+
   // Repo root nodes are root-level items — they have no parent in our tree.
   if (element.id?.startsWith("repo:")) {
     return undefined;
   }
 
-  const folder = findWorkspaceFolderForPath(asAbsolutePath(element.resourceUri.fsPath), ctx.workspaceFolders);
-  if (!folder) {
-    return undefined;
-  }
-
-  // Compute the path relative to the workspace folder (normalized, forward slashes).
-  const relativeToFolder = normalizePath(path.relative(folder.path, element.resourceUri.fsPath));
-
-  // Find the most-specific repo that contains this item.
-  const repoLocation = findRepoForFile(folder, relativeToFolder);
+  const repoLocation = locateInRepo(element.resourceUri.fsPath, ctx.workspaceFolders);
   if (!repoLocation) {
     return undefined;
   }
@@ -68,8 +68,8 @@ export function findParentItem(element: FreshFilesTreeItem, ctx: ParentLookupCon
 export interface RevealContext {
   treeView: vscode.TreeView<FreshFilesTreeItem> | undefined;
   dataLoaded: boolean;
-  freshFiles: ReadonlyMap<AbsolutePath, FileMetadata>;
-  openChangesMode: boolean;
+  groupingModeFor(repo: NormalizedRepoPath): GroupingMode;
+  tree: TreeBuildContext;
 }
 
 /**
@@ -88,10 +88,14 @@ export async function revealFileInTree(uri: vscode.Uri, focus: boolean, ctx: Rev
   if (uri.scheme !== "file") { return false; }
 
   const normalizedPath = asAbsolutePath(normalizePath(uri.fsPath));
-  const metadata = ctx.freshFiles.get(normalizedPath);
+  const metadata = ctx.tree.freshFiles.get(normalizedPath);
   if (!metadata || metadata.isDeleted) { return false; }
 
-  const item = FreshFileItem.forFile(uri, ctx.openChangesMode, metadata);
+  // The rendered row carries the id and parent that file nesting gave it.
+  const repo = locateInRepo(uri.fsPath, ctx.tree.workspaceFolders);
+  const inFileStructure = repo && ctx.groupingModeFor(asNormalizedRepoPath(repo.repoFullPath)) === "File Structure";
+  const item = (inFileStructure ? findFileRow(uri, ctx.tree) : undefined)
+    ?? FreshFileItem.forFile(uri, ctx.tree.openChangesMode, metadata);
   try {
     await ctx.treeView.reveal(item, { select: true, focus, expand: true });
     return true;

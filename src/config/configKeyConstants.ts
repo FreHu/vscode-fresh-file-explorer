@@ -80,6 +80,8 @@ export const ConfigKeys = {
 
   // Hide files matching each workspace folder's `files.exclude` setting
   RESPECT_FILES_EXCLUDE: "freshFileExplorer.respectFilesExclude",
+  // Nest files as `explorer.fileNesting` does in the Explorer
+  RESPECT_FILE_NESTING: "freshFileExplorer.respectFileNesting",
 
   // Hide files .gitattributes marks linguist-generated / gitlab-generated
   HIDE_GENERATED_FILES: "freshFileExplorer.hideGeneratedFiles",

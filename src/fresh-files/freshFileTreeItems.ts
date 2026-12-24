@@ -9,6 +9,9 @@ import { OutlineHeading } from "./outline/headingTree";
 import { normalizePath } from "../utils";
 import type { AgentMediaFileItem, AgentMediaGroupItem, AgentMediaMoreItem } from "../agent-sessions/agentMediaTreeItems";
 
+/** Marks the id of a file row that has files nested under it. */
+export const NEST_ID_SUFFIX = "#nest";
+
 /**
  * Tree item representing a file or directory in the Fresh File Explorer
  */
@@ -18,6 +21,10 @@ export class FreshFileItem extends vscode.TreeItem {
    * path of the repo this group is nested under.
    */
   groupRepoScope?: string;
+  /** Files nested under this one, as rows (see fileNesting.ts). */
+  nested?: FreshFileItem[];
+  /** The row this file is nested under. */
+  nestParent?: FreshFileItem;
 
 constructor(
     public override readonly resourceUri: vscode.Uri,
@@ -76,6 +83,11 @@ constructor(
           };
         }
       }
+    }
+
+    // VS Code draws an expandable row as a folder unless its icon says it's a file.
+    if (!isDirectory && !isDeleted && collapsibleState !== vscode.TreeItemCollapsibleState.None) {
+      this.iconPath = vscode.ThemeIcon.File;
     }
 
     // Add file count badge for directories
@@ -163,15 +175,12 @@ constructor(
     );
   }
 
-  /**
-   * Create a FreshFileItem representing a file with git metadata
-   */
   /** Builds a file row; `metadata` is undefined for a file with no recent change. */
   static forFile(
     uri: vscode.Uri,
     openChangesMode: boolean,
     metadata: FileMetadata | undefined,
-    /** Files are leaves, except a pinned outline file that lists its headings. */
+    /** Files are leaves, except one with files nested under it or a pinned outline file that lists its headings. */
     collapsibleState: vscode.TreeItemCollapsibleState = vscode.TreeItemCollapsibleState.None,
   ): FreshFileItem {
     return new FreshFileItem(
@@ -194,10 +203,21 @@ constructor(
     openChangesMode: boolean,
     metadata: FileMetadata,
     format: DescriptionFormat,
+    nested: FreshFileItem[] = [],
   ): FreshFileItem {
-    const item = FreshFileItem.forFile(uri, openChangesMode, metadata);
+    const item = FreshFileItem.forFile(
+      uri, openChangesMode, metadata,
+      nested.length > 0 ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None,
+    );
     item.description = formatFileDescription(metadata, format);
     item.tooltip = formatFileTooltip(metadata, format);
+    if (nested.length > 0) {
+      // VS Code keeps an id's first collapsibleState: without its own id, a file that gains
+      // its first nested file would stay a leaf.
+      item.id = `${item.id}${NEST_ID_SUFFIX}`;
+      item.nested = nested;
+      for (const child of nested) { child.nestParent = item; }
+    }
     return item;
   }
 }

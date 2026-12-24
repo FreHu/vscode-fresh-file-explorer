@@ -81,6 +81,7 @@ import { FRESH_FILES_MEDIA_PREFIX, FreshFilesAgentMedia } from "./fresh-files/fr
 import * as path from "path";
 import { BranchCompareGroupItem } from "./branch-compare/branchCompareGroupingBuilder";
 import { BranchCompareSettingsPanel } from "./branch-compare/branchCompareSettingsPanel";
+import { explorerFileNesting } from "./fresh-files/explorerFileNesting";
 import { BranchCompareFileItem, BranchCompareFolderItem, RepoSectionItem } from "./branch-compare/branchCompareTreeItems";
 import { DiffSearchCommitItem, DiffSearchFileItem, DiffSearchMatchItem, DiffSearchRepoItem } from "./diff-search/diffSearchTreeItems";
 import { collectFilesIn } from "./branch-compare/branchCompareData";
@@ -199,6 +200,9 @@ export async function activate(context: vscode.ExtensionContext) {
     showCollapseAll: true,
     // Compare Selected, and the commands written for a selection (restore deleted files).
     canSelectMany: true,
+    // VS Code's own cascade would mark a file reviewed when its nested files are, and the other
+    // way round. Folder checkboxes come from the files under them on each render instead.
+    manageCheckboxStateManually: true,
   });
   context.subscriptions.push(branchCompareTreeView);
 
@@ -313,6 +317,12 @@ export async function activate(context: vscode.ExtensionContext) {
         branchCompareProvider.applyFileFilterChange();
       }
 
+      if (e.affectsConfiguration("explorer.fileNesting") && ConfigService.getRespectFileNesting()) {
+        explorerFileNesting.invalidate();
+        freshFileProvider.refreshTreeOnly();
+        branchCompareProvider.rerender();
+      }
+
       if (e.affectsConfiguration("git.ignoredRepositories")) {
         log("git.ignoredRepositories changed, re-discovering repositories");
         freshFileProvider.hardRefresh();
@@ -321,12 +331,14 @@ export async function activate(context: vscode.ExtensionContext) {
       if (e.affectsConfiguration("freshFileExplorer")) {
         freshFileProvider.onConfigurationChanged(e);
 
-        // Display-only Branch Compare settings (sort order, description format, file icons) — re-render on change.
+        // Display-only Branch Compare settings (sort order, description format, file icons, nesting) — re-render on change.
         if (
           e.affectsConfiguration("freshFileExplorer.defaultSortOrder") ||
           e.affectsConfiguration("freshFileExplorer.description") ||
-          e.affectsConfiguration(ConfigKeys.BRANCH_COMPARE_FILE_ICONS)
+          e.affectsConfiguration(ConfigKeys.BRANCH_COMPARE_FILE_ICONS) ||
+          e.affectsConfiguration(ConfigKeys.RESPECT_FILE_NESTING)
         ) {
+          explorerFileNesting.invalidate();
           branchCompareProvider.rerender();
         }
 

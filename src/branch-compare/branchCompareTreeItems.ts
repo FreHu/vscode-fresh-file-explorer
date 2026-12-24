@@ -212,10 +212,21 @@ export class BranchCompareFileItem extends vscode.TreeItem {
     reviewed = false,
     /** `changeType` swaps the theme's file icon for one per change kind. */
     iconStyle: FileIconStyle = DEFAULT_FILE_ICON_STYLE,
+    /** Files nested under this one, as rows (see fileNesting.ts). */
+    public readonly nested: BranchCompareFileItem[] = [],
+    /** Section's collapse epoch (see `collapseSection`): above 0 renders nested files collapsed under a fresh id. */
+    collapseEpoch = 0,
   ) {
     const uri = vscode.Uri.file(file.absolutePath);
-    super(uri, vscode.TreeItemCollapsibleState.None);
-    this.id = `branchCompare:file:${comparisonId}:${file.absolutePath}`;
+    super(uri, nested.length === 0
+      ? vscode.TreeItemCollapsibleState.None
+      : collapseEpoch === 0
+        ? vscode.TreeItemCollapsibleState.Expanded
+        : vscode.TreeItemCollapsibleState.Collapsed);
+    // Its own id with nested files: VS Code keeps an id's first collapsibleState, so a file
+    // that gains its first nested file would stay a leaf.
+    const nestSuffix = nested.length > 0 ? `#nest${collapseEpochSuffix(collapseEpoch)}` : "";
+    this.id = `branchCompare:file:${comparisonId}:${file.absolutePath}${nestSuffix}`;
     this.resourceUri = uri;
     this.checkboxState = reviewed
       ? vscode.TreeItemCheckboxState.Checked
@@ -254,6 +265,9 @@ export class BranchCompareFileItem extends vscode.TreeItem {
     if (iconStyle === "changeType") {
       const { icon, color } = changeTypeIcon(file.status);
       this.iconPath = new vscode.ThemeIcon(icon, new vscode.ThemeColor(color));
+    } else if (nested.length > 0 && file.status !== "D") {
+      // VS Code draws an expandable row as a folder unless its icon says it's a file.
+      this.iconPath = vscode.ThemeIcon.File;
     }
   }
 }

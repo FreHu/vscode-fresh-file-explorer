@@ -4,10 +4,12 @@
 
 ### New
 
+- **File nesting.** With `explorer.fileNesting.enabled` on, Branch Compare and Fresh Files nest related files as the Explorer does (`file.spec.ts` under `file.ts`) when grouped by File Structure, using your `explorer.fileNesting.patterns`. Ticking a file as reviewed leaves its nested files unticked, and the other way round. Turn it off with `freshFileExplorer.respectFileNesting`. ([docs](docs/fresh-files.md#file-nesting))
 - **Commit tooltips in Fresh Files and Branch Compare render the message as markdown**: code, lists, emphasis, code blocks and links you can click. A closing block of trailers (`Co-authored-by:`, `Fixes #42`) keeps one line each. HTML in a message shows as text, and images as their description, so hovering a commit never loads a remote file.
 
 ### Fixes
 
+- Pinned files that list their headings show their file icon. It was missing, or a folder icon, depending on the icon theme.
 - **The baseline heatmap colors your uncommitted lines** as the newest change since the baseline. They were left uncolored. Their hover says "Not committed yet" instead of linking to a commit that doesn't exist, in the age heatmap too.
 - **Per-theme color overrides (`"[Theme Name]": {…}` in `workbench.colorCustomizations`) reach the blame heatmap's gutter bar and line background**, not only the file heatmap and the overview ruler. The heatmap docs now name VS Code's current theme names: since VS Code 1.113, `[Default Dark Modern]` no longer matches; use `[Dark Modern]`.
 - **The blame heatmap follows unsaved edits.** It blamed and diffed the saved file, so typing or deleting lines shifted the colors, the added-line palette and the deletion badges until you saved. It now reads the editor's text.

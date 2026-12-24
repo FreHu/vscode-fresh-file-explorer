@@ -13,7 +13,6 @@ import {
   buildFolderTree,
   collectFilesIn,
   newestChangeDate,
-  changeDate,
   ChangedFile,
   countCommits,
   FolderNode,
@@ -40,6 +39,7 @@ import { defaultComparisonLabel, displayRef, emptyComparisonMessage } from "./co
 import { isSingleCommitComparison } from "../git/refSyntax";
 import { describeSourceRef, getCommitTime } from "../git/gitCommitQueries";
 import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
+import { explorerFileNesting } from "../fresh-files/explorerFileNesting";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
 import * as path from "path";
@@ -363,6 +363,9 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     }
     if (element instanceof BranchCompareGroupItem) {
       return this.renderGroupChildren(element);
+    }
+    if (element instanceof BranchCompareFileItem) {
+      return element.nested;
     }
     return [];
   }
@@ -961,7 +964,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   }
 
   private renderFolderChildren(cmp: ResolvedComparison, node: FolderNode): BranchCompareTreeItem[] {
-    const items: (BranchCompareFolderItem | BranchCompareFileItem)[] = this.fileItems(cmp, node.files);
+    const items: (BranchCompareFolderItem | BranchCompareFileItem)[] = this.nestedFileItems(cmp, node);
     const folderDates = new Map<BranchCompareFolderItem, Date | undefined>();
     for (const child of node.children.values()) {
       const allFilesInChild = collectFilesIn(child);
@@ -977,10 +980,19 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     sortTreeEntries(items, this.sortOrder, {
       name: item => item instanceof BranchCompareFolderItem ? item.label!.toString() : path.posix.basename(item.file.pathInRepo),
       isDirectory: item => item.isDirectory,
-      date: item => item instanceof BranchCompareFolderItem ? folderDates.get(item) : changeDate(item.file),
+      date: item => item instanceof BranchCompareFolderItem ? folderDates.get(item) : newestChangeDate([item.file, ...item.nested.map(n => n.file)]),
       author: item => item instanceof BranchCompareFolderItem ? "" : item.file.commit?.author ?? "",
     });
     return items;
+  }
+
+  /** Visible file rows of one folder, with related files nested. A file whose parent is hidden gets its own row. */
+  private nestedFileItems(cmp: ResolvedComparison, node: FolderNode): BranchCompareFileItem[] {
+    const dirPath = normalizePath(path.posix.join(normalizePath(cmp.repoFullPath), node.pathInRepo));
+    const files = this.visibleFiles(cmp, node.files);
+    return explorerFileNesting
+      .nest(files, f => path.posix.basename(f.pathInRepo), dirPath, this.freshFileProvider.workspaceFolders)
+      .map(({ file, nested }) => this.fileItem(cmp, file, comparisonDiffRefs(cmp), this.fileItems(cmp, nested)));
   }
 
   private renderFlatChildren(cmp: ResolvedComparison): BranchCompareTreeItem[] {
@@ -995,12 +1007,15 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
 
   /** Visible, sorted file rows for `files` under `cmp`, diffing `refs` (the whole comparison unless a group narrows it). */
   private fileItems(cmp: ResolvedComparison, files: ChangedFile[], refs: DiffRefs = comparisonDiffRefs(cmp)): BranchCompareFileItem[] {
-    const iconStyle = ConfigService.getBranchCompareFileIcons();
-    return sortFilesForGrouping(this.visibleFiles(cmp, files), this.sortOrder)
-      .map(f => new BranchCompareFileItem(
-        f, refs.sourceRef, refs.baseRef, cmp.id, refs.diffMode, this.openChangesMode,
-        this.isReviewed(cmp.id, f.pathInRepo), iconStyle,
-      ));
+    return sortFilesForGrouping(this.visibleFiles(cmp, files), this.sortOrder).map(f => this.fileItem(cmp, f, refs));
+  }
+
+  private fileItem(cmp: ResolvedComparison, file: ChangedFile, refs: DiffRefs, nested: BranchCompareFileItem[] = []): BranchCompareFileItem {
+    return new BranchCompareFileItem(
+      file, refs.sourceRef, refs.baseRef, cmp.id, refs.diffMode, this.openChangesMode,
+      this.isReviewed(cmp.id, file.pathInRepo), ConfigService.getBranchCompareFileIcons(),
+      nested, this.collapseEpochs.get(cmp.id),
+    );
   }
 
   /** Active sort order — same shared store as Fresh Files, read on demand so we keep no local copy to sync. */
@@ -1015,7 +1030,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   }
 
   /**
-   * Collapse every folder / group under one section, leaving the section open.
+   * Collapse every folder / group / file with nested files under one section, leaving the section open.
    * Bumps the comparison's collapse epoch so those nodes re-render collapsed
    * under new ids (see `collapseEpochSuffix`). No data refetch.
    */

@@ -443,6 +443,20 @@ export class ConfigService {
     return ConfigService.cfg().get<boolean>(ConfigKeys.RESPECT_FILES_EXCLUDE, true);
   }
 
+  /** Whether File Structure trees nest files as the Explorer does, where `explorer.fileNesting.enabled` is on. Default on. */
+  static getRespectFileNesting(): boolean {
+    return ConfigService.cfg().get<boolean>(ConfigKeys.RESPECT_FILE_NESTING, true);
+  }
+
+  /** VS Code's own `explorer.fileNesting` settings, resolved at the given folder's scope. */
+  static getExplorerFileNesting(folderUri: vscode.Uri | undefined): { enabled: boolean; patterns: Record<string, unknown> } {
+    const config = vscode.workspace.getConfiguration("explorer.fileNesting", folderUri);
+    return {
+      enabled: config.get<boolean>("enabled", false),
+      patterns: config.get<Record<string, unknown>>("patterns", {}),
+    };
+  }
+
   /** Hide files .gitattributes marks generated (they're labelled either way). Default off. */
   static getHideGeneratedFiles(): boolean {
     return ConfigService.cfg().get<boolean>(ConfigKeys.HIDE_GENERATED_FILES, false);
