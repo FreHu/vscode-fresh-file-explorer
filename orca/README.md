@@ -50,6 +50,8 @@ The top of the panel shows the focused workspace and its checked-out branch. Cli
 Under the plugin in Orca's Settings:
 
 - **Time windows**: the Fresh tab's choices, such as `3h, 1d, 1w, 1mo`.
+- **Nest related files**: `file.spec.ts` shows under `file.ts` when you group by folder. On by default.
+- **Nesting patterns**: which files nest, one rule per line, such as `*.ts: ${capture}.spec.ts, ${capture}.test.ts`. Already have `explorer.fileNesting.patterns` in VS Code? Paste it here, braces, commas, comments and all. The panel names any line it can't read and skips it; the other rules still work.
 - **Date format**: relative (`2h`) or exact (`2026-12-14 14:47`).
 - **Show dates**, in the panel and File History.
 - **Show authors** and **Show the git command**, in File History.

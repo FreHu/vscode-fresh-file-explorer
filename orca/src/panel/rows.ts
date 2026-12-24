@@ -1,6 +1,7 @@
 // The panel's tree as plain data: which rows exist, which are visible given the collapsed folders,
 // and where the arrow keys move. The Svelte components only draw what this returns.
 import type { FileRow, RepoFiles } from 'orca'
+import type { FileNesting } from '../../../src/fresh-files/fileNesting'
 import type { GroupingMode } from '../../../src/fresh-files/groupingMode'
 import { getMoonPhase, MOON_PHASE_ORDER } from '../../../src/fresh-files/moonPhase'
 import { computeHeatmapBucket } from '../../../src/heatmap/heatmapUtils'
@@ -12,12 +13,14 @@ export type TreeNode =
   | { kind: 'repo'; key: string; label: string; error?: string; count: number; children: TreeNode[] }
   | { kind: 'folder'; key: string; label: string; count: number; children: TreeNode[] }
   | { kind: 'group'; key: string; label: string; icon: GroupIcon; description?: string; count: number; commit?: FileRow; children: TreeNode[] }
-  | { kind: 'file'; key: string; row: FileRow; showFolder: boolean }
+  /** A file's children are the files nested under it; most have none. */
+  | { kind: 'file'; key: string; row: FileRow; showFolder: boolean; children: TreeNode[] }
 
 export type VisibleRow =
   | { kind: 'repo' | 'folder'; key: string; depth: number; label: string; count: number; expanded: boolean; error?: string }
   | { kind: 'group'; key: string; depth: number; label: string; icon: GroupIcon; description?: string; count: number; commit?: FileRow; expanded: boolean }
-  | { kind: 'file'; key: string; depth: number; row: FileRow; showFolder: boolean }
+  /** `expanded` is there only on a file with others nested under it. */
+  | { kind: 'file'; key: string; depth: number; row: FileRow; showFolder: boolean; expanded?: boolean }
 
 interface Folder {
   folders: Map<string, Folder>
@@ -61,8 +64,21 @@ function folderTree(rows: readonly FileRow[]): Folder {
   return root
 }
 
+function fileNode(row: FileRow, showFolder: boolean, children: TreeNode[] = []): TreeNode {
+  return { kind: 'file', key: `f:${row.key}`, row, showFolder, children }
+}
+
+/** Lists one folder's files, newest first, with related files nested; a file goes by the newest one in its nest. */
+function nestedFiles(rows: readonly FileRow[], dirPath: string, nesting: FileNesting | undefined): TreeNode[] {
+  const nests = nesting?.nest(rows, r => r.path.slice(r.path.lastIndexOf('/') + 1), dirPath, []) ?? rows.map(file => ({ file, nested: [] }))
+  return nests
+    .map(({ file, nested }) => ({ file, nested: [...nested].sort(byRecency), newest: [file, ...nested].sort(byRecency)[0] }))
+    .sort((a, b) => byRecency(a.newest, b.newest))
+    .map(({ file, nested }) => fileNode(file, false, nested.map(n => fileNode(n, false))))
+}
+
 /** Lists a folder's subfolders, newest first, then its files; a chain of lone subfolders becomes one `a/b` node. */
-function folderNodes(folder: Folder, repo: string, prefix: string): TreeNode[] {
+function folderNodes(folder: Folder, repo: string, prefix: string, nesting: FileNesting | undefined): TreeNode[] {
   const folders = [...folder.folders]
     .sort(([, a], [, b]) => b.newest - a.newest)
     .map(([name, sub]): TreeNode => {
@@ -74,15 +90,14 @@ function folderNodes(folder: Folder, repo: string, prefix: string): TreeNode[] {
         node = child
       }
       const folderPath = prefix ? `${prefix}/${label}` : label
-      return { kind: 'folder', key: `d:${repo}\u0000${folderPath}`, label, count: node.count, children: folderNodes(node, repo, folderPath) }
+      return { kind: 'folder', key: `d:${repo}\u0000${folderPath}`, label, count: node.count, children: folderNodes(node, repo, folderPath, nesting) }
     })
-  const files = [...folder.files].sort(byRecency).map((row): TreeNode => ({ kind: 'file', key: `f:${row.key}`, row, showFolder: false }))
-  return [...folders, ...files]
+  return [...folders, ...nestedFiles(folder.files, prefix ? `${repo}/${prefix}` : repo, nesting)]
 }
 
 /** Lists files newest first, each showing its folder, for the modes that drop the folder tree. */
 function flatFiles(rows: readonly FileRow[]): TreeNode[] {
-  return [...rows].sort(byRecency).map((row): TreeNode => ({ kind: 'file', key: `f:${row.key}`, row, showFolder: true }))
+  return [...rows].sort(byRecency).map(row => fileNode(row, true))
 }
 
 const PENDING_GROUP = 'Pending changes'
@@ -112,11 +127,11 @@ function groupOf(row: FileRow, mode: GroupingMode): { key: string; label: string
 /**
  * Groups a repo's files as the mode asks: by folder, flat, or under one node per author, commit or
  * moon phase. Pending changes come first; moon phases follow the lunar cycle; other groups put the
- * most recently changed first.
+ * most recently changed first. Only the folder tree nests files.
  */
-function repoNodes(r: RepoFiles, mode: GroupingMode): TreeNode[] {
+function repoNodes(r: RepoFiles, mode: GroupingMode, nesting: FileNesting | undefined): TreeNode[] {
   if (mode === 'File Structure') {
-    return folderNodes(folderTree(r.files), r.repo, '')
+    return folderNodes(folderTree(r.files), r.repo, '', nesting)
   }
   if (mode === 'Flat List') {
     return flatFiles(r.files)
@@ -146,9 +161,9 @@ function repoNodes(r: RepoFiles, mode: GroupingMode): TreeNode[] {
 }
 
 /** Builds one node per repo, or the repo's groups alone when the workspace is one repo. Repos with nothing to show are left out. */
-export function buildTree(repos: readonly RepoFiles[], mode: GroupingMode = 'File Structure'): TreeNode[] {
+export function buildTree(repos: readonly RepoFiles[], mode: GroupingMode = 'File Structure', nesting?: FileNesting): TreeNode[] {
   if (repos.length === 1 && !repos[0].error) {
-    return repoNodes(repos[0], mode)
+    return repoNodes(repos[0], mode, nesting)
   }
   return repos
     .filter(r => r.files.length > 0 || r.error)
@@ -158,19 +173,17 @@ export function buildTree(repos: readonly RepoFiles[], mode: GroupingMode = 'Fil
       label: r.repo || '(root)',
       error: r.error,
       count: r.files.length,
-      children: repoNodes(r, mode),
+      children: repoNodes(r, mode, nesting),
     }))
 }
 
 /** Flattens the tree into the rows on screen: everything not below a collapsed node. */
 export function visibleRows(nodes: readonly TreeNode[], collapsed: ReadonlySet<string>, depth = 0, out: VisibleRow[] = []): VisibleRow[] {
   for (const node of nodes) {
-    if (node.kind === 'file') {
-      out.push({ kind: 'file', key: node.key, depth, row: node.row, showFolder: node.showFolder })
-      continue
-    }
     const expanded = !collapsed.has(node.key)
-    if (node.kind === 'group') {
+    if (node.kind === 'file') {
+      out.push({ kind: 'file', key: node.key, depth, row: node.row, showFolder: node.showFolder, ...(node.children.length ? { expanded } : {}) })
+    } else if (node.kind === 'group') {
       out.push({ kind: 'group', key: node.key, depth, label: node.label, icon: node.icon, description: node.description, count: node.count, expanded, ...(node.commit ? { commit: node.commit } : {}) })
     } else {
       out.push({ kind: node.kind, key: node.key, depth, label: node.label, count: node.count, expanded, error: node.kind === 'repo' ? node.error : undefined })
@@ -211,12 +224,12 @@ export function treeKeyAction(
     case 'ArrowDown':
       return { select: rows[Math.min(rows.length - 1, index + 1)].key }
     case 'ArrowRight':
-      if (row.kind === 'file') {
+      if (row.expanded === undefined) {
         return undefined
       }
       return row.expanded ? (rows[index + 1] && rows[index + 1].depth > row.depth ? { select: rows[index + 1].key } : undefined) : { toggle: row.key }
     case 'ArrowLeft': {
-      if (row.kind !== 'file' && row.expanded) {
+      if (row.expanded) {
         return { toggle: row.key }
       }
       for (let i = index - 1; i >= 0; i--) {

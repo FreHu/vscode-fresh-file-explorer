@@ -80,7 +80,7 @@ The tree honors VS Code's `files.exclude` (`freshFileExplorer.respectFilesExclud
 
 ## File nesting
 
-File Structure trees nest files as the Explorer does, from its `explorer.fileNesting` settings (`freshFileExplorer.respectFileNesting`, default on). [fileNesting.ts](src/fresh-files/fileNesting.ts) matches (pure, no `vscode`, so the Orca panel can use it); [explorerFileNesting.ts](src/fresh-files/explorerFileNesting.ts) is the one instance both views share.
+File Structure trees nest files as the Explorer does, from its `explorer.fileNesting` settings (`freshFileExplorer.respectFileNesting`, default on). [fileNesting.ts](src/fresh-files/fileNesting.ts) matches (pure, no `vscode`: the Orca panel uses it too, with patterns from its own `nestFiles` and `nestingPatterns` settings); [explorerFileNesting.ts](src/fresh-files/explorerFileNesting.ts) is the one instance both views share.
 
 - A file goes under one parent only, unlike in the Explorer: row ids are paths, and a repeated id breaks the tree.
 - A row with nested files has its own id (`#nest`), because `collapsibleState` is sticky (see below). To reveal a file, take its row from `findFileRow`: a plain `FreshFileItem.forFile` has the wrong id.

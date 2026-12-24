@@ -57,7 +57,12 @@ for (const name of ["workspace.current", "compare.load", "fresh.load", "watch.en
 }
 answers["watch.ensure"] ??= { watching: true };
 
-const settings = Object.fromEntries(Object.entries(pairs(values.setting)).map(([k, v]) => [k, v === "true" ? true : v === "false" ? false : v]));
+// Orca hands the panel every declared setting, at its default until changed.
+const manifest = JSON.parse(readFileSync(join(here, "build", "orca-plugin.json"), "utf8"));
+const settings = {
+  ...Object.fromEntries(manifest.contributes.settings.map(s => [s.key, s.default])),
+  ...Object.fromEntries(Object.entries(pairs(values.setting)).map(([k, v]) => [k, v === "true" ? true : v === "false" ? false : v])),
+};
 const storage = pairs(values.storage);
 
 const browser = await chromium.launch({ channel: "msedge", headless: true });

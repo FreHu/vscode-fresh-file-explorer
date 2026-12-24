@@ -16,6 +16,7 @@
 
 #### Orca plugin
 
+- **File nesting** in both tabs when grouped by folder: `file.spec.ts` shows under `file.ts`. Its chevron folds it; clicking the row still opens the diff. On by default, with patterns for common test files and lockfiles. Change them in the plugin's settings, or paste your `explorer.fileNesting.patterns` from VS Code; the panel names any line it can't read.
 - **Commit tooltips render the message as markdown**, as in the extension. You can select text in them. Links show as text with the URL on hover: the panel can't open a URL without asking for another permission.
 
 ## [1.21.0]

@@ -1,6 +1,8 @@
 // Reads the plugin's display settings (plugin-source.json `contributes.settings`) into the shape the
 // extension's pages take, so the panel and File History follow the same four settings.
 import type { CommitDisplayOptions } from '../../src/webview/messages'
+import { FileNesting } from '../../src/fresh-files/fileNesting'
+import { readNestingPatterns } from './nestingPatterns'
 import { buildTimeWindows, DEFAULT_TIME_WINDOWS, type TimeWindow } from '../../src/fresh-files/timeWindowUtils'
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -15,6 +17,20 @@ export function timeWindows(settings: Record<string, JsonValue>): TimeWindow[] {
   // In VS Code a bare number is a JSON number of days; here it arrives as text.
   const windows = buildTimeWindows(raw.map(v => (/^\d+(\.\d+)?$/.test(v) ? Number(v) : v)))
   return windows.length > 1 ? windows : buildTimeWindows(DEFAULT_TIME_WINDOWS)
+}
+
+/**
+ * Builds the file nesting the settings ask for: no `nesting` when it's off or has no usable rule.
+ * `problems` names the rules that were skipped.
+ */
+export function fileNesting(settings: Record<string, JsonValue>, ignoreCase: boolean): { nesting?: FileNesting; problems: string[] } {
+  if (settings.nestFiles !== true || typeof settings.nestingPatterns !== 'string') {
+    return { problems: [] }
+  }
+  const { patterns, problems } = readNestingPatterns(settings.nestingPatterns)
+  return Object.keys(patterns).length > 0
+    ? { nesting: new FileNesting(() => true, () => ({ enabled: true, patterns }), ignoreCase), problems }
+    : { problems }
 }
 
 /** Turns the plugin's settings into display options; anything missing or mistyped takes the default. */

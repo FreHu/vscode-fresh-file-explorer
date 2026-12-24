@@ -2,6 +2,7 @@
 // key in a comparison's tree carries the comparison's id, so the same file in two comparisons is
 // two rows, and a row says which comparison it belongs to.
 import type { RepoFiles } from 'orca'
+import type { FileNesting } from '../../../src/fresh-files/fileNesting'
 import type { GroupingMode } from '../../../src/fresh-files/groupingMode'
 import { buildTree, type TreeNode } from './rows'
 
@@ -31,9 +32,7 @@ export function splitScope(key: string): { id?: string; key: string } {
 }
 
 function scopeTree(nodes: readonly TreeNode[], id: string): TreeNode[] {
-  return nodes.map(node => (node.kind === 'file'
-    ? { ...node, key: scopedKey(id, node.key) }
-    : { ...node, key: scopedKey(id, node.key), children: scopeTree(node.children, id) }))
+  return nodes.map(node => ({ ...node, key: scopedKey(id, node.key), children: scopeTree(node.children, id) }))
 }
 
 /**
@@ -83,6 +82,6 @@ export function readComparisons(saved: string | null, legacy: { source: string; 
 }
 
 /** Builds one comparison's tree, every key carrying the comparison's id; empty until it has loaded. */
-export function comparisonTree(id: string, load: ComparisonLoad | undefined, mode: GroupingMode): TreeNode[] {
-  return load?.state === 'done' ? scopeTree(buildTree(load.repos, mode), id) : []
+export function comparisonTree(id: string, load: ComparisonLoad | undefined, mode: GroupingMode, nesting?: FileNesting): TreeNode[] {
+  return load?.state === 'done' ? scopeTree(buildTree(load.repos, mode, nesting), id) : []
 }

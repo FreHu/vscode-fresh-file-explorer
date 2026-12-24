@@ -157,14 +157,21 @@
       role="treeitem"
       tabindex="-1"
       aria-selected={row.key === selected}
-      aria-expanded={row.kind === 'file' ? undefined : row.expanded}
+      aria-expanded={row.expanded}
       data-key={row.key}
       style:padding-left="{row.depth * 12 + 4 + indent}px"
       onclick={() => onrowclick(row)}
       oncontextmenu={event => { event.preventDefault(); onselect(row.key); onmenu(row.key, event.clientX, event.clientY) }}
     >
       {#if row.kind === 'file'}
-        <span class="twistie"></span>
+        {#if row.expanded === undefined}
+          <span class="twistie"></span>
+        {:else}
+          <button class="twistie" tabindex="-1" aria-label={row.expanded ? 'Fold nested files' : 'Show nested files'}
+            onclick={event => { event.stopPropagation(); onselect(row.key); ontoggle(row.key) }}>
+            <i class="codicon {row.expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
+          </button>
+        {/if}
         <span class="icon file-icon">{@html iconSvg(fileIconFor(row.row.path))}</span>
         {const level = $derived(heat?.(row.row.date))}
         <span class={["label", !level && row.row.pending && `pending ${statusClass(row.row.status)}`, { 'deleted-file': row.row.status === 'D' }]}
@@ -258,6 +265,13 @@
     flex-shrink: 0;
     text-align: center;
     opacity: 0.8;
+  }
+  button.twistie {
+    border: none;
+    background: none;
+    color: inherit;
+    padding: 0;
+    cursor: pointer;
   }
   .file-icon {
     display: inline-flex;

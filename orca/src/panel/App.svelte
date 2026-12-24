@@ -3,7 +3,7 @@
   import type { OrcaFrameApi } from 'orca/frame'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
-  import { displayOptions, timeWindows } from '../displaySettings'
+  import { displayOptions, fileNesting, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import ComparisonRow from './ComparisonRow.svelte'
@@ -98,8 +98,14 @@
   /** Asks before an action that can't be undone; `run` does it. */
   let confirming = $state<{ title: string; detail: string; verb: string; run: () => Promise<void> } | null>(null)
   let display = $state<CommitDisplayOptions>(displayOptions({}))
+  /** Nests related files in the folder tree, and names the setting's rules that were skipped. */
+  let nestingSetting = $state.raw(fileNesting({}, false))
+  const nesting = $derived(nestingSetting.nesting)
+  /** Windows and macOS file names match whatever their case, as in VS Code's nesting. */
+  const ignoreCase = /Win|Mac/.test(navigator.platform)
   const readSettings = () => orca.settings.get().then(all => {
     display = displayOptions(all)
+    nestingSetting = fileNesting(all, ignoreCase)
     const before = currentWindow.label
     windows = timeWindows(all)
     if (currentWindow.label !== before && freshLoad.state !== 'idle') {
@@ -119,10 +125,10 @@
   const sections = $derived(comparisons.map(c => {
     const load = compareLoads[c.id]
     const shown = load?.state === 'done' ? { state: 'done' as const, repos: filterRepos(load.repos, terms) } : load
-    const tree = foldedNow.has(`c:${c.id}`) ? [] : comparisonTree(c.id, shown, grouping.compare)
+    const tree = foldedNow.has(`c:${c.id}`) ? [] : comparisonTree(c.id, shown, grouping.compare, nesting)
     return { comparison: c, load, tree, rows: visibleRows(tree, foldedNow) }
   }))
-  const tree = $derived(tab === 'fresh' ? buildTree(shownRepos, grouping.fresh) : sections.flatMap(s => s.tree))
+  const tree = $derived(tab === 'fresh' ? buildTree(shownRepos, grouping.fresh, nesting) : sections.flatMap(s => s.tree))
   const fileCount = (repos: readonly RepoFiles[]) => repos.reduce((n, r) => n + r.files.length, 0)
   const totalFiles = $derived(current.state === 'done' ? fileCount(current.repos) : 0)
   const shownFiles = $derived(fileCount(shownRepos))
@@ -662,6 +668,11 @@
   </header>
 
   {#if notice}<div class="notice">{notice}</div>{/if}
+  {#if nestingSetting.problems.length}
+    <div class="notice" title={nestingSetting.problems.join('\n')}>
+      Skipped in the Nesting patterns setting: {nestingSetting.problems[0]}{nestingSetting.problems.length > 1 ? ` (and ${nestingSetting.problems.length - 1} more)` : ''}
+    </div>
+  {/if}
   {#each failedRepos as repo (repo.repo)}
     <div class="notice">{repo.repo || '(root)'}: {repo.error}</div>
   {/each}

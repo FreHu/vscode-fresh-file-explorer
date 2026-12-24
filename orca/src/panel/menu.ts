@@ -103,30 +103,26 @@ export function folderOfKey(scoped: string): { repo: string; path: string } | un
 /** Lists the files below a node (a group's, for Discard All Changes), however deep; none when it isn't there. */
 export function filesUnder(nodes: readonly TreeNode[], key: string): FileRow[] {
   const collect = (node: TreeNode): FileRow[] =>
-    node.kind === 'file' ? [node.row] : node.children.flatMap(collect)
+    [...(node.kind === 'file' ? [node.row] : []), ...node.children.flatMap(collect)]
   for (const node of nodes) {
     if (node.key === key) return collect(node)
-    if (node.kind !== 'file') {
-      const found = filesUnder(node.children, key)
-      if (found.length) return found
-    }
+    const found = filesUnder(node.children, key)
+    if (found.length) return found
   }
   return []
 }
 
-/** Lists the keys of a node and of every folder, repo or group below it, for Expand Subtree and Collapse All. */
+/** Lists the keys of a node and of everything below it that folds, for Expand Subtree and Collapse All. */
 export function subtreeKeys(nodes: readonly TreeNode[], key: string): string[] {
   const collect = (node: TreeNode): string[] =>
-    node.kind === 'file' ? [] : [node.key, ...node.children.flatMap(collect)]
+    node.kind === 'file' && node.children.length === 0 ? [] : [node.key, ...node.children.flatMap(collect)]
   for (const node of nodes) {
     if (node.key === key) {
       return collect(node)
     }
-    if (node.kind !== 'file') {
-      const found = subtreeKeys(node.children, key)
-      if (found.length) {
-        return found
-      }
+    const found = subtreeKeys(node.children, key)
+    if (found.length) {
+      return found
     }
   }
   return []
