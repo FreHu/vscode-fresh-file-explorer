@@ -43,6 +43,11 @@ export function wrapsDiffLines(settings: Record<string, JsonValue>): boolean {
   return settings.wrapDiffLines !== false
 }
 
+/** Says whether the diff editor shows the two versions side by side; only once turned on. */
+export function showsDiffSideBySide(settings: Record<string, JsonValue>): boolean {
+  return settings.sideBySideDiffs === true
+}
+
 /** Turns the plugin's settings into display options; anything missing or mistyped takes the default. */
 export function displayOptions(settings: Record<string, JsonValue>): CommitDisplayOptions {
   const flag = (key: string, fallback: boolean) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : fallback)

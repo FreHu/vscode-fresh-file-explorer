@@ -26,7 +26,7 @@ Fresh lists the files changed in the last 3 hours, day, week, or any window you 
 
 ## In both lists
 
-- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Grouped by commit, both show that commit's change. Clicking file after file reuses the tab. Ctrl+F finds text in the diff, Alt+Z turns line wrapping on or off.
+- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Grouped by commit, both show that commit's change. Clicking file after file reuses the tab. Ctrl+F finds text in the diff, Alt+Z turns line wrapping on or off. Within an edited line, the words that changed are marked. A button in the header shows the old and new version side by side, in a tab at least 600 pixels wide.
 - **File History**: the clock on a file's row (or Shift+Enter) opens every commit that touched it, with each commit's change and a chart of lines added and removed.
   - Its buttons open a commit's diff of the file, or compare any two commits.
   - A commit's hash adds the whole commit to Compare, listing every file it changed.
@@ -64,6 +64,7 @@ Under the plugin in Orca's Settings:
 - **Nesting patterns**: which files nest, one rule per line, such as `*.ts: ${capture}.spec.ts, ${capture}.test.ts`. Already have `explorer.fileNesting.patterns` in VS Code? Paste it here, braces, commas, comments and all. The panel names any line it can't read and skips it; the other rules still work.
 - **Date format**: relative (`2h`) or exact (`2026-12-14 14:47`).
 - **Wrap long lines in diffs**: on by default. The diff's wrap button and Alt+Z change it too.
+- **Side-by-side diffs**: off by default. The diff's side-by-side button changes it too.
 - **Show line changes**: `+12 −3` beside each file. In Fresh, the lines of its newest change; in Compare, of the whole comparison. On by default.
 - **Show dates**, in the panel and File History.
 - **Show authors** and **Show the git command**, in File History.

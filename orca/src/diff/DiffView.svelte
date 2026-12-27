@@ -5,8 +5,11 @@
   import { diffStats, parseUnifiedDiff, wholeFileRows, type DiffRow } from './parse'
   import { sideLabel, type DiffRequest } from './request'
   import { findMatches, firstMatchFrom, rowTexts } from './find'
+  import { escapeHtml } from '../../../src/utils/templateHelpers'
   import { requestPaged } from '../pagedRequest'
-  import { wrapsDiffLines } from '../displaySettings'
+  import { showsDiffSideBySide, wrapsDiffLines } from '../displaySettings'
+  import { paint, textRange } from './paint'
+  import { editedWords, sideRows, type SideRow } from './sides'
 
   const orca = (window as unknown as { orca: OrcaFrameApi }).orca
 
@@ -14,7 +17,7 @@
     | { state: 'loading' }
     | { state: 'failed'; message: string }
     | { state: 'binary'; request: DiffRequest }
-    | { state: 'done'; request: DiffRequest; rows: DiffRow[]; oldLines: string[]; newLines: string[]; texts: string[] }
+    | { state: 'done'; request: DiffRequest; rows: DiffRow[]; oldLines: string[]; newLines: string[]; texts: string[]; sides: SideRow[]; /** False for a new or removed file. */ twoVersions: boolean }
 
   let shown = $state<Shown>({ state: 'loading' })
   /** Names the repo whose shared tab this is, from the request file it opened on. */
@@ -46,10 +49,27 @@
           ? wholeFileRows(lineCount(answer.oldText), 'deleted')
           : parseUnifiedDiff(answer.diff)
       const texts = rowTexts(rows, answer.oldText?.split('\n') ?? [], answer.newText?.split('\n') ?? [])
-      shown = { state: 'done', request, rows, oldLines, newLines, texts }
+      const twoVersions = answer.oldText !== null && answer.newText !== null
+      shown = { state: 'done', request, rows, oldLines, newLines, texts, sides: sideRows(rows, texts), twoVersions }
     } catch (error) {
       shown = { state: 'failed', message: message(error) }
     }
+  }
+
+  const SIGNS = { added: '+', deleted: '−', context: '', hunk: '', gap: '' }
+
+  /** Gives a row's code as HTML, coloured by its own version of the file; a hunk's is its header. */
+  function codeHtml({ rows, oldLines, newLines }: Pick<Extract<Shown, { state: 'done' }>, 'rows' | 'oldLines' | 'newLines'>, at: number): string {
+    const row = rows[at]
+    if (row.kind === 'hunk') return escapeHtml(row.header)
+    return (row.kind === 'deleted' ? oldLines[row.oldLine - 1] : newLines[row.newLine - 1]) ?? ''
+  }
+
+  /** Counts the digits of the longest line number, for the width of the number columns. */
+  function digits(rows: readonly DiffRow[]): number {
+    const last = rows.at(-1)
+    if (!last || last.kind === 'hunk') return 1
+    return String(Math.max(last.kind === 'added' ? 0 : last.oldLine, last.kind === 'deleted' ? 0 : last.newLine)).length
   }
 
   /** Counts a file's lines, a trailing newline ending the last one rather than starting another. */
@@ -65,23 +85,82 @@
     notice = result.opened ? null : `Didn't open: ${result.reason ?? 'unknown reason'}`
   }
 
+  // ── Layout ──
+  /** Below this width, in pixels, a side would hold too little code to read. */
+  const SIDE_BY_SIDE_MIN = 600
   let wrap = $state(true)
-  const readSettings = () => orca.settings.get().then(all => setWrap(wrapsDiffLines(all)), () => undefined)
+  let wantSides = $state(false)
+  let width = $state(0)
+  const canSplit = $derived(shown.state === 'done' && shown.twoVersions && width >= SIDE_BY_SIDE_MIN)
+  const sideBySide = $derived(wantSides && canSplit)
+  /** The side a selection started on, the only one it takes text from. */
+  let selecting = $state<'old' | 'new'>('new')
+  const readSettings = () => orca.settings.get().then(all => {
+    setLayout(wrapsDiffLines(all), showsDiffSideBySide(all))
+  }, () => undefined)
 
-  /** Wraps long lines or lets them run on, keeping the row at the top of the view where it was. */
-  function setWrap(on: boolean): void {
-    if (on === wrap) return
-    const row = rowsEl?.children[topRow()]
-    wrap = on
+  /** Changes the layout, keeping the row at the top of the view where it was. */
+  function setLayout(wrapped: boolean, sides: boolean): void {
+    if (wrapped === wrap && sides === wantSides) return
+    const row = topRow()
+    wrap = wrapped
+    wantSides = sides
     flushSync()
-    row?.scrollIntoView({ block: 'start', inline: 'start' })
+    codeOf(row)?.scrollIntoView({ block: 'start', inline: 'start' })
   }
 
-  /** Flips wrapping in the plugin's settings, so every open diff follows and the choice is kept. */
-  function toggleWrap(): void {
-    setWrap(!wrap)
-    orca.settings.set('wrapDiffLines', wrap).catch(error => (notice = `Didn't save the setting: ${message(error)}`))
+  /** Keeps a layout choice in the plugin's settings, so every open diff follows. */
+  function save(key: 'wrapDiffLines' | 'sideBySideDiffs', value: boolean): void {
+    orca.settings.set(key, value).catch(error => (notice = `Didn't save the setting: ${message(error)}`))
   }
+
+  function toggleWrap(): void {
+    if (sideBySide) return
+    setLayout(!wrap, wantSides)
+    save('wrapDiffLines', wrap)
+  }
+
+  function toggleSides(): void {
+    setLayout(wrap, !wantSides)
+    save('sideBySideDiffs', wantSides)
+  }
+
+  /** Finds the element showing a row's code; side by side, an unchanged row's is the new side's. */
+  function codeOf(row: number): Element | undefined {
+    return [...(rowsEl?.querySelectorAll(`[data-row="${row}"]`) ?? [])].at(-1)
+  }
+
+  /** Maps every row to the elements showing its code: two for an unchanged row side by side. */
+  function codeByRow(): Map<number, Element[]> {
+    const map = new Map<number, Element[]>()
+    for (const el of rowsEl?.querySelectorAll<HTMLElement>('[data-row]') ?? []) {
+      const row = Number(el.dataset.row)
+      map.set(row, [...(map.get(row) ?? []), el])
+    }
+    return map
+  }
+
+  /** Limits a selection to the side it starts on: dragged across a table, it would take both. */
+  function onRowsPointerDown(event: PointerEvent): void {
+    const side = (event.target as Element).closest<HTMLElement>('[data-side]')?.dataset.side
+    if (side === 'old' || side === 'new') selecting = side
+  }
+
+  // Marks the words that changed within each edited line.
+  $effect(() => {
+    if (shown.state !== 'done') return
+    void sideBySide
+    const code = codeByRow()
+    const { rows } = shown
+    const added: Range[] = []
+    const deleted: Range[] = []
+    for (const [row, spans] of editedWords(shown.sides, shown.texts)) {
+      const ranges = (code.get(row) ?? []).flatMap(el => spans.map(s => textRange(el, s.start, s.end)))
+      ;(rows[row].kind === 'added' ? added : deleted).push(...ranges.filter(r => r !== undefined))
+    }
+    const marks = [paint('ffe-word-added', added, 0), paint('ffe-word-deleted', deleted, 0)]
+    return () => marks.forEach(clear => clear())
+  })
 
   // ── Find (Ctrl+F) ──
   let findOpen = $state(false)
@@ -114,13 +193,13 @@
     current = current < 0 ? (by === 1 ? 0 : matches.length - 1) : (current + by + matches.length) % matches.length
   }
 
-  /** Finds the row nearest the top of the view, so the first match shown is where you were reading. */
+  /** Finds the row nearest the top of the view: where you were reading. */
   function topRow(): number {
     const main = rowsEl?.parentElement
     if (!main || !rowsEl) return 0
     const top = main.getBoundingClientRect().top
-    const row = [...rowsEl.children].findIndex(el => el.getBoundingClientRect().bottom > top)
-    return Math.max(0, row)
+    const line = [...rowsEl.children].find(el => el.getBoundingClientRect().bottom > top + 1)
+    return Number(line?.querySelector<HTMLElement>('[data-row]')?.dataset.row ?? 0)
   }
 
   // A new query starts at the first match from where you were reading.
@@ -130,41 +209,14 @@
     current = findOpen ? firstMatchFrom(matches, topRow()) : -1
   })
 
-  /** Makes a range over [start, end) of an element's text, across the token spans that colour it. */
-  function textRange(el: Element, start: number, end: number): Range | undefined {
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-    const range = document.createRange()
-    let at = 0
-    let started = false
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const length = node.textContent?.length ?? 0
-      if (!started && start < at + length) {
-        range.setStart(node, start - at)
-        started = true
-      }
-      if (started && end <= at + length) {
-        range.setEnd(node, end - at)
-        return range
-      }
-      at += length
-    }
-    return undefined
-  }
-
   // Paints the matches over the coloured lines without touching their markup, and keeps the current one in view.
   $effect(() => {
-    const registry = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights
-    if (!registry || typeof Highlight === 'undefined') return
-    const codeOf = (row: number) => rowsEl?.children[row]?.querySelector('.code')
-    const ranges = matches.map(m => { const el = codeOf(m.row); return el ? textRange(el, m.start, m.end) : undefined })
-    registry.set('ffe-find', new Highlight(...ranges.filter((r): r is Range => r !== undefined)))
-    const now = ranges[current]
-    registry.set('ffe-find-current', now ? new Highlight(now) : new Highlight())
-    if (current >= 0) rowsEl?.children[matches[current].row]?.scrollIntoView({ block: 'nearest' })
-    return () => {
-      registry.delete('ffe-find')
-      registry.delete('ffe-find-current')
-    }
+    void sideBySide
+    const code = matches.length > 0 ? codeByRow() : new Map<number, Element[]>()
+    const ranges = matches.map(m => (code.get(m.row) ?? []).map(el => textRange(el, m.start, m.end)).filter(r => r !== undefined))
+    const marks = [paint('ffe-find', ranges.flat(), 1), paint('ffe-find-current', ranges[current] ?? [], 2)]
+    if (current >= 0) code.get(matches[current].row)?.at(-1)?.scrollIntoView({ block: 'nearest' })
+    return () => marks.forEach(clear => clear())
   })
 
   function onFindKey(event: KeyboardEvent): void {
@@ -252,7 +304,10 @@
       {/if}
       <span class="spacer"></span>
       {#if shown.state === 'done'}
-        <button class={["icon", { on: wrap }]} title="Wrap long lines (Alt+Z)" aria-label="Wrap long lines" aria-pressed={wrap} onclick={toggleWrap}><i class="codicon codicon-word-wrap"></i></button>
+        <button class={["icon", { on: sideBySide }]} disabled={!canSplit} aria-label="Side by side" aria-pressed={sideBySide} onclick={toggleSides}
+          title={!shown.twoVersions ? 'Side by side: the file has only one version here' : canSplit ? 'Side by side' : 'Side by side needs a wider tab'}><i class="codicon codicon-diff-sidebyside"></i></button>
+        <button class={["icon", { on: wrap || sideBySide }]} disabled={sideBySide} aria-label="Wrap long lines" aria-pressed={wrap || sideBySide} onclick={toggleWrap}
+          title={sideBySide ? 'Side by side always wraps long lines' : 'Wrap long lines (Alt+Z)'}><i class="codicon codicon-word-wrap"></i></button>
       {/if}
       <button title="Open the file" onclick={() => void act('file.open')}><i class="codicon codicon-go-to-file"></i> Open</button>
       <button title="Every commit that touched the file" onclick={() => void act('history.open')}><i class="codicon codicon-history"></i> History</button>
@@ -260,7 +315,7 @@
     {#if notice}<div class="notice">{notice}</div>{/if}
   {/if}
 
-  <main>
+  <main bind:clientWidth={width}>
     {#if shown.state === 'loading'}
       <div class="empty">Reading git…</div>
     {:else if shown.state === 'failed'}
@@ -270,19 +325,34 @@
     {:else if shown.rows.length === 0}
       <div class="empty">No changes.</div>
     {:else}
-      <div class={["rows", { wrap }]} bind:this={rowsEl}>
-        {#each shown.rows as row, i (i)}
-          {#if row.kind === 'hunk'}
-            <div class="row hunk"><span class="num"></span><span class="num"></span><span class="sign"></span><span class="code">{row.header}</span></div>
-          {:else}
+      {const done = $derived(shown)}
+      {#snippet line(at: number | undefined, side: 'old' | 'new')}
+        {const row = $derived(at === undefined ? undefined : done.rows[at])}
+        {const kind = $derived(row?.kind ?? 'gap')}
+        <span class="num {kind}" data-side={side}>{row === undefined || row.kind === 'hunk' ? '' : side === 'old' && row.kind !== 'added' ? row.oldLine : row.kind !== 'deleted' ? row.newLine : ''}</span>
+        <span class="sign {kind}" data-side={side}>{SIGNS[kind]}</span>
+        <span class="code {kind}" data-side={side} data-row={at}>{@html at === undefined ? '' : codeHtml(done, at)}</span>
+      {/snippet}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class={["rows", sideBySide ? `sides from-${selecting}` : { wrap }]} style:--digits={digits(done.rows)} bind:this={rowsEl} onpointerdown={onRowsPointerDown}>
+        {#if sideBySide}
+          {#each done.sides as pair, i (i)}
+            {#if pair.hunk !== undefined}
+              <div class="row hunk">{@render line(pair.hunk, 'old')}{@render line(undefined, 'new')}</div>
+            {:else}
+              <div class="row">{@render line(pair.old, 'old')}{@render line(pair.new, 'new')}</div>
+            {/if}
+          {/each}
+        {:else}
+          {#each done.rows as row, i (i)}
             <div class="row {row.kind}">
-              <span class="num">{row.kind === 'added' ? '' : row.oldLine}</span>
-              <span class="num">{row.kind === 'deleted' ? '' : row.newLine}</span>
-              <span class="sign">{row.kind === 'added' ? '+' : row.kind === 'deleted' ? '−' : ''}</span>
-              <span class="code">{@html (row.kind === 'deleted' ? shown.oldLines[row.oldLine - 1] : shown.newLines[row.newLine - 1]) ?? ''}</span>
+              <span class="num">{row.kind === 'added' || row.kind === 'hunk' ? '' : row.oldLine}</span>
+              <span class="num">{row.kind === 'deleted' || row.kind === 'hunk' ? '' : row.newLine}</span>
+              <span class="sign">{SIGNS[row.kind]}</span>
+              <span class="code" data-row={i}>{@html codeHtml(done, i)}</span>
             </div>
-          {/if}
-        {/each}
+          {/each}
+        {/if}
       </div>
     {/if}
   </main>
@@ -412,7 +482,11 @@
     background: none;
     color: var(--vscode-descriptionForeground);
   }
-  header button.icon:hover,
+  header button.icon:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  header button.icon:hover:not(:disabled),
   header button.icon.on {
     background: var(--vscode-toolbar-hoverBackground);
   }
@@ -443,6 +517,23 @@
   .rows.wrap {
     width: 100%;
   }
+  .rows.sides {
+    table-layout: fixed;
+    width: 100%;
+  }
+  /* Fixed columns, so the sides stay equal: only the two code cells share what's left. */
+  .sides .num { width: calc(var(--digits) * 1ch); }
+  .sides .code + .num { border-left: 1px solid var(--vscode-panel-border); }
+  .sides .code { padding-right: 8px; }
+  .sides .gap { background: var(--ffe-diff-gap); }
+  .sides .hunk .gap { background: none; }
+  .sides .added { background: var(--ffe-diff-added); }
+  .sides .deleted { background: var(--ffe-diff-deleted); }
+  .sides .sign.added { color: var(--vscode-gitDecoration-addedResourceForeground); }
+  .sides .sign.deleted { color: var(--vscode-gitDecoration-deletedResourceForeground); }
+  .sides.from-old [data-side="new"],
+  .sides.from-new [data-side="old"] { user-select: none; }
+  .rows.sides .code,
   .rows.wrap .code {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

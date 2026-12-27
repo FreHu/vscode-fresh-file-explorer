@@ -107,6 +107,13 @@
         "default": true
       },
       {
+        "key": "sideBySideDiffs",
+        "title": "Side-by-side diffs",
+        "description": "The old version on the left, the new one on the right. A narrow tab still shows one column. The diff's side-by-side button changes this too.",
+        "type": "boolean",
+        "default": false
+      },
+      {
         "key": "showDate",
         "title": "Show dates",
         "type": "boolean",
