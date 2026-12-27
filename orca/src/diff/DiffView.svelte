@@ -8,8 +8,8 @@
   import { escapeHtml } from '../../../src/utils/templateHelpers'
   import { requestPaged } from '../pagedRequest'
   import { showsDiffSideBySide, wrapsDiffLines } from '../displaySettings'
-  import { paint, textRange } from './paint'
-  import { editedWords, sideRows, type SideRow } from './sides'
+  import { paint, textRange } from '../../../src/webview/paint'
+  import { editedWords, sideRows, type SideRow } from '../../../src/utils/diffSides'
 
   const orca = (window as unknown as { orca: OrcaFrameApi }).orca
 

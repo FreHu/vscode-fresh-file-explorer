@@ -5,12 +5,13 @@
 ### New
 
 - **Line counts on committed files.** Branch Compare shows `+12 -3` on every file, for the diff the row opens; grouped by commit, that commit's change. Fresh Files shows a file's newest change, where it counted pending files only. That is now on by default; turn it off with `freshFileExplorer.description.showLineChanges`. A commit's lines are counted once its files show, so long histories still load at the same speed.
+- **File and Line History mark the words that changed** within an edited line. Added and removed lines are tinted in your theme's diff editor colors, with the code in the normal text color.
 
 #### Orca plugin
 
 - **Fresh and Compare show the lines each file gained and lost**, pending or committed. Turn it off with Show line changes.
 - **Diffs wrap long lines.** The button in the diff's header or Alt+Z turns it off, and the choice is kept. Tabs are 4 columns wide, not 8.
-- **Diffs mark the words that changed** within an edited line.
+- **Diffs and File History mark the words that changed** within an edited line.
 - **Side-by-side diffs.** A button in the diff's header puts the old version on the left and the new one on the right, and the choice is kept. A tab too narrow for it shows one column.
 - **A file's icon has the colour of its change**, committed or not. The heatmap colours only the names, so both show at once.
 

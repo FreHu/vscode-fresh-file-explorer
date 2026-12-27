@@ -10,6 +10,8 @@ import {
   type LogLSearchQuery, type LogLSearchResult, type LogLSearchScope, type MatchRange, type HunkLineMatch,
 } from "./logLSearch";
 import { plural } from "../utils/plural";
+import { hunkWords } from "../utils/diffSides";
+import { highlightSet, textRange } from "./paint";
 import { renderMessageSlice, splitCommitMessage } from "./commitMessageMarkup";
 
 declare global {
@@ -81,14 +83,14 @@ nextBtn.addEventListener("click", () => navigate(1));
 expandAllBtn.addEventListener("click", () => {
   timelineEl.querySelectorAll(".commit-row").forEach(r => {
     r.classList.add("expanded");
-    updateChevron(r);
+    updateExpanded(r);
   });
 });
 
 collapseAllBtn.addEventListener("click", () => {
   timelineEl.querySelectorAll(".commit-row").forEach(r => {
     r.classList.remove("expanded");
-    updateChevron(r);
+    updateExpanded(r);
   });
 });
 
@@ -114,13 +116,13 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
     e.preventDefault();
     timelineEl.querySelectorAll(".commit-row").forEach(r => {
       r.classList.remove("expanded");
-      updateChevron(r);
+      updateExpanded(r);
     });
   } else if (e.ctrlKey && e.key === "*") {
     e.preventDefault();
     timelineEl.querySelectorAll(".commit-row").forEach(r => {
       r.classList.add("expanded");
-      updateChevron(r);
+      updateExpanded(r);
     });
   }
 });
@@ -159,6 +161,7 @@ function renderTimeline(): void {
   nextBtn.disabled = false;
 
   timelineEl.innerHTML = "";
+  rowEls.forEach(clearWords);
   rowEls = [];
   highlightedRows = new Set();
   commits.forEach((commit, idx) => {
@@ -220,7 +223,7 @@ function renderTimeline(): void {
       if ((e.target as Element).closest('[data-action="openCommit"]')) { return; }
       if ((e.target as Element).closest('[data-action="openFileDiff"]')) { return; }
       row.classList.toggle("expanded");
-      updateChevron(row);
+      updateExpanded(row);
     });
 
     timelineEl.appendChild(row);
@@ -278,7 +281,7 @@ function navigateTo(idx: number, expand: boolean): void {
     r.classList.toggle("focused", i === idx);
     if (i === idx && expand) {
       r.classList.add("expanded");
-      updateChevron(r);
+      updateExpanded(r);
       const stickyHeader = document.querySelector(".sticky-header");
       const headerHeight = stickyHeader ? stickyHeader.getBoundingClientRect().height : 0;
       const rowTop = r.getBoundingClientRect().top + window.scrollY;
@@ -288,7 +291,9 @@ function navigateTo(idx: number, expand: boolean): void {
   });
 }
 
-function updateChevron(row: Element): void {
+/** Brings an opened or closed row's chevron and word marks up to date. */
+function updateExpanded(row: Element): void {
+  if (row.classList.contains("expanded")) { markWords(row as HTMLElement); }
   const ch = row.querySelector(".chevron");
   if (!ch) { return; }
   const expanded = row.classList.contains("expanded");
@@ -319,23 +324,59 @@ function hunkLineClass(line: string): string {
   return "diff-ctx";
 }
 
+/** Escapes a hunk line, with its sign in a span of its own to colour. */
+function plainLine(line: string): string {
+  return /^[+-]/.test(line) ? html`<span class="diff-sign">${line[0]}</span>${line.slice(1)}` : html`${line}`;
+}
+
+/** Holds the ranges marking changed words, of the rows opened so far. */
+const wordMarks = { added: highlightSet("ffe-word-added", 0), deleted: highlightSet("ffe-word-deleted", 0) };
+/** Remembers each opened row's ranges, to take them back when its lines are drawn anew. */
+const rowMarks = new Map<Element, Range[]>();
+
+/** Takes a row's word marks back. */
+function clearWords(row: Element): void {
+  for (const range of rowMarks.get(row) ?? []) {
+    wordMarks.added?.delete(range);
+    wordMarks.deleted?.delete(range);
+  }
+  rowMarks.delete(row);
+}
+
+/** Marks the words that changed within a row's edited lines, once: only rows that were opened pay for it. */
+function markWords(row: HTMLElement): void {
+  const hunk = commits[Number(row.dataset.idx)]?.hunk;
+  if (!hunk || rowMarks.has(row)) { return; }
+  const lines = row.querySelectorAll("pre.diff > .diff-line");
+  const ranges: Range[] = [];
+  for (const [at, spans] of hunkWords(hunk)) {
+    const line = lines[at];
+    const marks = line.classList.contains("diff-add") ? wordMarks.added : wordMarks.deleted;
+    for (const { start, end } of spans) {
+      const range = textRange(line, start, end);
+      if (range) {
+        marks?.add(range);
+        ranges.push(range);
+      }
+    }
+  }
+  rowMarks.set(row, ranges);
+}
+
 /**
- * Draws a commit's hunk. A host that can colour code (Orca, through `ffeHighlightHunk`) gets
- * syntax colours on full-width rows; search matches keep the plain lines, where their marks go.
+ * Draws a commit's hunk, one tinted row per line. A host that can colour code (Orca, through
+ * `ffeHighlightHunk`) gets syntax colours; search matches keep the plain lines, where their marks go.
  */
 function renderHunk(hunk: string | null, hunkLines: readonly HunkLineMatch[] = [], hash?: string): string {
   if (!hunk) { return '<span style="opacity:0.4">(no diff — file added or rename only)</span>'; }
   const lines = hunk.split("\n");
   const coloured = hunkLines.length === 0 && hash ? window.ffeHighlightHunk?.(hunk, hash) : undefined;
-  if (coloured) {
-    return lines.map((line, idx) => `<div class="diff-line ${hunkLineClass(line)}">${coloured[idx] || " "}</div>`).join("");
-  }
   const rangesByLine = new Map(hunkLines.map(l => [l.line, l.ranges]));
   return lines.map((line, idx) => {
     const ranges = rangesByLine.get(idx);
-    const body = ranges ? highlightSegments(line, ranges) : html`${line}`;
-    return `<span class="${hunkLineClass(line)}">${body}</span>`;
-  }).join("\n");
+    const body = ranges ? highlightSegments(line, ranges) : coloured ? coloured[idx] : plainLine(line);
+    return `<div class="diff-line ${hunkLineClass(line)}">${body || " "}</div>`;
+  }).join("");
 }
 
 
@@ -437,7 +478,9 @@ function renderRowContent(idx: number, highlight: RowHighlight | null): void {
   if (msgEl) { msgEl.innerHTML = subjectHtml(commit.message, ranges); }
   if (bodyEl) { bodyEl.innerHTML = bodyHtml(commit.message, ranges); }
   if (preEl) {
+    clearWords(row);
     preEl.innerHTML = renderHunk(commit.hunk, highlight ? highlight.hunkLines : [], commit.hash);
+    if (row.classList.contains("expanded")) { markWords(row); }
   }
 }
 

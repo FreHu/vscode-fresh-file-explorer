@@ -319,18 +319,19 @@ export function getGitLogLPanelHtml(cspSource: string, scriptUri: string, codico
       font-size: var(--vscode-editor-font-size, 12px);
       line-height: 1.4;
       white-space: pre;
+      /* As wide as the longest line, so a tint doesn't stop where the scrolling starts. */
+      width: max-content;
+      min-width: 100%;
     }
     .diff-hunk-header { color: var(--vscode-gitDecoration-modifiedResourceForeground, #d4a017); }
-    .diff-add { color: var(--vscode-gitDecoration-addedResourceForeground, #2ea043); }
-    .diff-del { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
-    .diff-ctx { color: var(--vscode-foreground); opacity: 0.7; }
-    /* Syntax-coloured rows, from a host that colours code: the code keeps its colours, the row's tint says added or removed. */
+    /* The row's tint says added or removed, in the theme's diff editor colours; the code keeps its own. */
     .diff-line { padding: 0 4px; }
-    .diff-line.diff-add { color: var(--vscode-foreground); background: rgba(46, 160, 67, 0.15); }
-    .diff-line.diff-del { color: var(--vscode-foreground); background: rgba(248, 81, 73, 0.15); }
-    .diff-line.diff-ctx { opacity: 1; }
-    .diff-line.diff-add .diff-sign { color: var(--vscode-gitDecoration-addedResourceForeground, #2ea043); }
-    .diff-line.diff-del .diff-sign { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+    .diff-add { background: var(--vscode-diffEditor-insertedLineBackground, rgba(46, 160, 67, 0.15)); }
+    .diff-del { background: var(--vscode-diffEditor-removedLineBackground, rgba(248, 81, 73, 0.15)); }
+    .diff-add .diff-sign { color: var(--vscode-gitDecoration-addedResourceForeground, #2ea043); }
+    .diff-del .diff-sign { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+    ::highlight(ffe-word-added) { background-color: var(--vscode-diffEditor-insertedTextBackground, var(--ffe-diff-word-added, rgba(46, 160, 67, 0.45))); }
+    ::highlight(ffe-word-deleted) { background-color: var(--vscode-diffEditor-removedTextBackground, var(--ffe-diff-word-deleted, rgba(248, 81, 73, 0.45))); }
     .empty-state {
       padding: 32px 0;
       text-align: center;
