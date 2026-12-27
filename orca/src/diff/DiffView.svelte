@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { OrcaFrameApi } from 'orca/frame'
+  import { flushSync } from 'svelte'
   import { highlightLines } from './highlight'
   import { diffStats, parseUnifiedDiff, wholeFileRows, type DiffRow } from './parse'
   import { sideLabel, type DiffRequest } from './request'
   import { findMatches, firstMatchFrom, rowTexts } from './find'
   import { requestPaged } from '../pagedRequest'
+  import { wrapsDiffLines } from '../displaySettings'
 
   const orca = (window as unknown as { orca: OrcaFrameApi }).orca
 
@@ -61,6 +63,24 @@
     const { repo, path } = shown.request
     const result = await orca.plugin.request(what, { repo, path })
     notice = result.opened ? null : `Didn't open: ${result.reason ?? 'unknown reason'}`
+  }
+
+  let wrap = $state(true)
+  const readSettings = () => orca.settings.get().then(all => setWrap(wrapsDiffLines(all)), () => undefined)
+
+  /** Wraps long lines or lets them run on, keeping the row at the top of the view where it was. */
+  function setWrap(on: boolean): void {
+    if (on === wrap) return
+    const row = rowsEl?.children[topRow()]
+    wrap = on
+    flushSync()
+    row?.scrollIntoView({ block: 'start', inline: 'start' })
+  }
+
+  /** Flips wrapping in the plugin's settings, so every open diff follows and the choice is kept. */
+  function toggleWrap(): void {
+    setWrap(!wrap)
+    orca.settings.set('wrapDiffLines', wrap).catch(error => (notice = `Didn't save the setting: ${message(error)}`))
   }
 
   // ── Find (Ctrl+F) ──
@@ -161,6 +181,9 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
       event.preventDefault()
       openFind()
+    } else if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyZ') {
+      event.preventDefault()
+      toggleWrap()
     } else if (event.key === 'F3' && findOpen) {
       event.preventDefault()
       step(event.shiftKey ? -1 : 1)
@@ -179,6 +202,8 @@
     }
     void orca.host.call('editor.readTypography').then(apply, () => undefined)
     const typography = orca.on('editor.typography.changed', apply)
+    void readSettings()
+    const settings = orca.settings.onDidChange(() => void readSettings())
     const documents = orca.document!.onDidChange(doc => {
       void show(doc.content.kind === 'text' ? doc.content.text : '')
     })
@@ -190,6 +215,7 @@
     })
     return () => {
       typography.dispose()
+      settings.dispose()
       documents.dispose()
       shared.dispose()
     }
@@ -225,6 +251,9 @@
         <span class="stat deleted">−{stats.deleted}</span>
       {/if}
       <span class="spacer"></span>
+      {#if shown.state === 'done'}
+        <button class={["icon", { on: wrap }]} title="Wrap long lines (Alt+Z)" aria-label="Wrap long lines" aria-pressed={wrap} onclick={toggleWrap}><i class="codicon codicon-word-wrap"></i></button>
+      {/if}
       <button title="Open the file" onclick={() => void act('file.open')}><i class="codicon codicon-go-to-file"></i> Open</button>
       <button title="Every commit that touched the file" onclick={() => void act('history.open')}><i class="codicon codicon-history"></i> History</button>
     </header>
@@ -241,7 +270,7 @@
     {:else if shown.rows.length === 0}
       <div class="empty">No changes.</div>
     {:else}
-      <div class="rows" bind:this={rowsEl}>
+      <div class={["rows", { wrap }]} bind:this={rowsEl}>
         {#each shown.rows as row, i (i)}
           {#if row.kind === 'hunk'}
             <div class="row hunk"><span class="num"></span><span class="num"></span><span class="sign"></span><span class="code">{row.header}</span></div>
@@ -379,6 +408,17 @@
   header button:hover {
     background: var(--vscode-button-secondaryHoverBackground);
   }
+  header button.icon {
+    background: none;
+    color: var(--vscode-descriptionForeground);
+  }
+  header button.icon:hover,
+  header button.icon.on {
+    background: var(--vscode-toolbar-hoverBackground);
+  }
+  header button.icon.on {
+    color: var(--vscode-foreground);
+  }
   .notice {
     padding: 4px 12px;
     font-size: 12px;
@@ -398,6 +438,14 @@
     font-family: var(--ffe-code-font, var(--vscode-editor-font-family));
     font-size: var(--ffe-code-size, 13px);
     line-height: var(--ffe-code-line, 1.5);
+    tab-size: 4;
+  }
+  .rows.wrap {
+    width: 100%;
+  }
+  .rows.wrap .code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .row {
     display: table-row;

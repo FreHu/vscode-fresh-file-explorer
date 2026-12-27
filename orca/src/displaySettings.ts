@@ -38,6 +38,11 @@ export function showsLineChanges(settings: Record<string, JsonValue>): boolean {
   return settings.showLineChanges !== false
 }
 
+/** Says whether the diff editor wraps long lines; it does unless turned off. */
+export function wrapsDiffLines(settings: Record<string, JsonValue>): boolean {
+  return settings.wrapDiffLines !== false
+}
+
 /** Turns the plugin's settings into display options; anything missing or mistyped takes the default. */
 export function displayOptions(settings: Record<string, JsonValue>): CommitDisplayOptions {
   const flag = (key: string, fallback: boolean) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : fallback)

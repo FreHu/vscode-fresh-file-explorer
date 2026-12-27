@@ -9,6 +9,7 @@
 #### Orca plugin
 
 - **Fresh and Compare show the lines each file gained and lost**, pending or committed. Turn it off with Show line changes.
+- **Diffs wrap long lines.** The button in the diff's header or Alt+Z turns it off, and the choice is kept. Tabs are 4 columns wide, not 8.
 
 ### Fixes
 

@@ -100,6 +100,13 @@
         "default": true
       },
       {
+        "key": "wrapDiffLines",
+        "title": "Wrap long lines in diffs",
+        "description": "The diff's wrap button and Alt+Z change this too.",
+        "type": "boolean",
+        "default": true
+      },
+      {
         "key": "showDate",
         "title": "Show dates",
         "type": "boolean",
