@@ -21,6 +21,10 @@
 - In Branch Compare, a file with uncommitted changes shows the lines of the whole comparison, as its diff does, not only the uncommitted ones.
 - **The blame heatmap works in SHA-256 repositories**, where it colored nothing. Line and File History there use each commit's full hash, not its first 40 digits, and full hashes in commit messages are highlighted.
 
+#### Orca plugin
+
+- **A row's menu and the workspace list close when you click elsewhere in Orca**, not only inside the panel.
+
 ## [1.22.1]
 
 Only the Orca plugin changed. The VS Code extension is the same as in 1.22.0.

@@ -70,7 +70,8 @@
   }
 </script>
 
-<svelte:window onmousedown={event => { if (open && root && !root.contains(event.target as Node)) open = false }} />
+<!-- A click elsewhere in Orca reaches the panel only as a lost focus. -->
+<svelte:window onblur={() => (open = false)} onmousedown={event => { if (open && root && !root.contains(event.target as Node)) open = false }} />
 
 <div class="picker" bind:this={root}>
   <button class="current" title="Switch to another workspace" aria-haspopup="listbox" aria-expanded={open} onclick={() => void toggle()}>

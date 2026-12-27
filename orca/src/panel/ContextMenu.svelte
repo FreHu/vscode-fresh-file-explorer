@@ -44,6 +44,9 @@
   }
 </script>
 
+<!-- A click elsewhere in Orca reaches the panel only as a lost focus. -->
+<svelte:window onblur={onclose} />
+
 <!-- A click outside closes the menu; a right-click outside opens the next one instead. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
