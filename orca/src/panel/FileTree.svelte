@@ -33,7 +33,7 @@
     selected: string | undefined
     label: string
     display: CommitDisplayOptions
-    /** Gives a file's age colour (1 freshest … 7) while the heatmap is on; undefined leaves git's colours. */
+    /** Gives a file's age colour (1 freshest … 7) while the heatmap is on; undefined leaves names plain. */
     heat: ((date: number | undefined) => number | undefined) | undefined
     /** Highlights these search words in names and folders. */
     terms: readonly string[]
@@ -118,7 +118,7 @@
 
   const TREE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
 
-  /** Names the status letter's colour class: pending changes, added, deleted, renamed, untracked. */
+  /** Names the colour class of a change, for the file's icon and its status letter. */
   function statusClass(status: string): string {
     switch (status) {
       case 'A': return 'added'
@@ -219,10 +219,10 @@
             <i class="codicon {row.expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
           </button>
         {/if}
-        <span class="icon file-icon">{@html iconSvg(fileIconFor(row.row.path))}</span>
+        <span class="file-icon {statusClass(row.row.status)}">{@html iconSvg(fileIconFor(row.row.path))}</span>
         {const level = $derived(heat?.(row.row.date))}
         {const lines = $derived(linesOf(row.row))}
-        <span class={["label", !level && row.row.pending && `pending ${statusClass(row.row.status)}`, { 'deleted-file': row.row.status === 'D' }]}
+        <span class={["label", { 'deleted-file': row.row.status === 'D' }]}
           style:color={level ? `var(--ffe-age${level})` : undefined}
           title={fileTooltip(row.row, lines)}>
           {@render marked(row.row.path.slice(row.row.path.lastIndexOf('/') + 1))}
@@ -327,6 +327,7 @@
   }
   .file-icon {
     display: inline-flex;
+    flex-shrink: 0;
   }
   .icon {
     flex-shrink: 0;
@@ -345,13 +346,7 @@
   .label.repo {
     font-weight: 600;
   }
-  .label.pending.modified { color: var(--vscode-gitDecoration-modifiedResourceForeground); }
-  .label.pending.added { color: var(--vscode-gitDecoration-addedResourceForeground); }
-  .label.pending.untracked { color: var(--vscode-gitDecoration-untrackedResourceForeground); }
-  .label.pending.renamed { color: var(--vscode-gitDecoration-renamedResourceForeground); }
-  .label.pending.deleted,
   .label.deleted-file {
-    color: var(--vscode-gitDecoration-deletedResourceForeground);
     text-decoration: line-through;
   }
   .folder {
@@ -385,11 +380,11 @@
     font-size: 12px;
     font-weight: 600;
   }
-  .status.modified { color: var(--vscode-gitDecoration-modifiedResourceForeground); }
-  .status.added { color: var(--vscode-gitDecoration-addedResourceForeground); }
-  .status.deleted { color: var(--vscode-gitDecoration-deletedResourceForeground); }
-  .status.renamed { color: var(--vscode-gitDecoration-renamedResourceForeground); }
-  .status.untracked { color: var(--vscode-gitDecoration-untrackedResourceForeground); }
+  .modified { color: var(--vscode-gitDecoration-modifiedResourceForeground); }
+  .added { color: var(--vscode-gitDecoration-addedResourceForeground); }
+  .deleted { color: var(--vscode-gitDecoration-deletedResourceForeground); }
+  .renamed { color: var(--vscode-gitDecoration-renamedResourceForeground); }
+  .untracked { color: var(--vscode-gitDecoration-untrackedResourceForeground); }
   .status.committed {
     opacity: 0.55;
   }

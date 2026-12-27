@@ -64,8 +64,8 @@ function windowPage({ left }) {
     ? `<div class="tab">Diff.ffediff</div><iframe id="diff" src="${diff}"></iframe>`
     : left === "history"
     ? `<div class="tab">payment.ts.ffehistory</div><iframe id="history" src="${history}"></iframe>`
-    : `<div class="hero"><h1>Fresh File Explorer</h1><p>What changed lately, across every repo in your workspace folder.</p>
-       <ul><li>Any ref against any ref, side by side</li><li>Recent files by time window</li><li>Live as agents edit</li><li>File history with every change</li></ul></div>`;
+    : `<div class="hero"><h1>Fresh File Explorer</h1><p>See what you and your agents changed, across every repo.</p>
+       <ul><li>Everything since a branch, tag or commit, or in the last few days</li><li>Updates live as agents edit</li><li>In a bot's workspace, shows the projects you pick for it</li><li>Diffs and full history, one click away</li></ul></div>`;
   return `<!DOCTYPE html><html><head><style>
     body { margin: 0; background: #0a0a0a; color: #e5e5e5; font-family: "Segoe UI", system-ui, sans-serif; display: flex; height: ${HEIGHT}px; width: ${WIDTH}px; overflow: hidden; }
     .editor { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -107,9 +107,9 @@ const SHOTS = [
   },
   {
     file: "screenshot-3.png",
-    left: "history",
+    left: "diff",
     storage: { tab: "fresh", window: data.freshWindow, "grouping.fresh": "Author", heatmap: "false" },
-    settings: { dateFormat: "exact" },
+    settings: { sideBySideDiffs: true },
   },
 ];
 
@@ -136,7 +136,7 @@ for (const shot of SHOTS) {
     await section.getByRole("button", { name: "Fold" }).click();
   }
   if (shot.left === "diff") {
-    await page.frameLocator("#diff").locator(".row.added").first().waitFor({ timeout: 10_000 });
+    await page.frameLocator("#diff").locator(".added").first().waitFor({ timeout: 10_000 });
   }
   if (shot.left === "history") {
     const history = page.frameLocator("#history");

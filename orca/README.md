@@ -33,7 +33,7 @@ Fresh lists the files changed in the last 3 hours, day, week, or any window you 
   - Each tag marks the newest commit it first contains, so if you tag releases, you see which one shipped each change.
 - **Open the file**: the other button on the row, or Ctrl+Enter.
 - **Search** (Ctrl+F) keeps the files whose path holds every word you type, with folders opened and matches highlighted. Down moves to the first match, Enter opens its diff, Escape clears.
-- **Group** by folder, flat, author, commit or moon phase. The heatmap toggle colours file names by age.
+- **Group** by folder, flat, author, commit or moon phase. A file's icon has the colour of its change (added, modified, deleted, renamed, untracked); the heatmap toggle colours names by age.
 - **Right-click** a file or folder (or press the menu key) for these:
   - Copy its path, name or link on GitHub, GitLab, Bitbucket or Azure DevOps.
   - Reveal it in your file manager.
