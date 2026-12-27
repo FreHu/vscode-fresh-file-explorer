@@ -45,6 +45,16 @@ Fresh lists the files changed in the last 3 hours, day, week, or any window you 
 
 The top of the panel shows the focused workspace and its checked-out branch. Click the workspace's name to switch Orca to another workspace; the panel follows.
 
+### In a bot's workspace
+
+A bot works across your projects from a folder of its own, so its workspace shows the changes in **the projects you choose for it**. Give a work bot your work projects and a personal bot the rest.
+
+Click **choose projects** at the top right of the panel and tick them. Until you do, the plugin reads none of them. **All projects** includes the ones you add later. Projects you hid from Orca's sidebar stay out.
+
+- Diffs and File History open beside the bot's chat.
+- Open File takes you to the project's own workspace: Orca opens a file only in the workspace that holds it.
+- A worktree the bot creates in a chosen project joins the list by itself.
+
 ## Settings
 
 Under the plugin in Orca's Settings:
@@ -62,7 +72,7 @@ Diffs draw in Orca's editor font and size.
 
 The plugin runs git on your repositories, so it runs as a worker with your account's access to this computer. Orca asks you to approve that when you install it.
 
-- **Read your workspaces**: to find the focused workspace's folder and the repositories in it, and to list workspaces for the switcher.
+- **Read your workspaces**: to find the focused workspace's folder and the repositories in it (in a bot's workspace, those of the projects you chose), and to list workspaces for the switcher.
 - **Open and change your workspaces**: to open files in editor tabs, and to switch to the workspace you pick. The plugin never renames workspaces or hides projects.
 - **The plugin's own settings.**
 
@@ -72,8 +82,9 @@ Orca opens a plugin's tab only on a file in the workspace. So for a diff or File
 
 - In a repository's own `.git` folder, normally.
 - In a linked worktree, whose git folder lies outside the workspace, in a `.fresh-file-explorer` folder that git is told to ignore.
+- From a bot's workspace, in a `.fresh-file-explorer` folder in the bot's own folder.
 
-The plugin deletes these files after two days.
+The plugin deletes these files after two days. A bot's chosen projects are kept in `.fresh-file-explorer.json` in the bot's folder.
 
 ## What it can't do yet
 

@@ -8,7 +8,7 @@ import { coreSettings } from '../../src/config/coreSettings'
 import { execGitWithArgs, gitProbeSucceeds } from '../../src/git/gitOperations'
 import { WORKTREE, type DiffRequest } from './diff/request'
 
-import { DataCollector, RepoInfo } from '../../src/fresh-files/dataCollector'
+import { DataCollector, type RepoInfo as CoreRepoInfo } from '../../src/fresh-files/dataCollector'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { FileMetadata, DatedFileMetadata } from '../../src/types'
 import type { ChangedFile } from '../../src/branch-compare/branchCompareData'
@@ -19,7 +19,11 @@ import { formatGitCommand } from '../../src/utils/formatUtils'
 import { getAvailableBranches } from '../../src/git/gitCommitQueries'
 
 export { HEAD_SOURCE }
-export type { RepoInfo }
+
+export interface RepoInfo extends CoreRepoInfo {
+  /** Says which workspace holds the repo, and what to call it, when it isn't the focused one: a bot's view lists its projects' repos. */
+  home?: { name: string; workspaceId: string; root: AbsolutePath }
+}
 
 /** Finds the git repos in a workspace folder (nested checkouts, submodules, or the folder itself). */
 export async function discoverRepos(root: AbsolutePath, name: string): Promise<RepoInfo[]> {
@@ -28,7 +32,7 @@ export async function discoverRepos(root: AbsolutePath, name: string): Promise<R
 
 /**
  * Finds the git repos in a workspace folder and, when there are none, says why: no repository in
- * the folder or below it (an Orca bot's home, a plain folder), a checkout git refuses, or git
+ * the folder or below it (a plain folder), a checkout git refuses, or git
  * itself failing. Without the reason, every tab would read an empty folder as "no changes".
  */
 export async function findWorkspaceRepos(root: AbsolutePath, name: string): Promise<{ repos: RepoInfo[]; error?: string }> {
@@ -52,9 +56,9 @@ export async function findWorkspaceRepos(root: AbsolutePath, name: string): Prom
   }
 }
 
-/** Names a repo by its path relative to the workspace folder, '' for the folder itself. */
+/** Names a repo by its path relative to the workspace folder, '' for the folder itself; in a bot's view, by its own name. */
 export function repoKey(repo: RepoInfo): string {
-  return normalizePath(repo.repoRelPath)
+  return repo.home?.name ?? normalizePath(repo.repoRelPath)
 }
 
 function rowKey(repo: string, filePath: string): string {

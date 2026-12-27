@@ -10,7 +10,7 @@ declare module 'orca' {
   interface FileRow {
     /** Unique across repos: `<repo>\u0000<path>`, and `\u0000<commit>` after it on a `commitRows` row. */
     key: string
-    /** The repo's path relative to the workspace root, '' for the root itself. */
+    /** The repo's path relative to the workspace root, '' for the root itself; in a bot's workspace, its name. */
     repo: string
     /** Path inside the repo, forward slashes. */
     path: string
@@ -93,6 +93,16 @@ declare module 'orca' {
     'diff.load': { request: DiffRequest; oldText: string | null; newText: string | null; diff: string; binary: boolean; display: CommitDisplayOptions }
   }
 
+  /** Which projects a bot's view shows: `all`, later ones too, or those with these ids. */
+  type BotProjects = 'all' | string[]
+
+  interface ProjectChoice {
+    id: string
+    name: string
+    /** Folder of the project's first workspace. */
+    path: string
+  }
+
   interface PluginRequests {
     /** Runs one right-click action; `paths` and `remoteUrl` answer with text to copy. */
     'file.act': { input: FileAct; output: { ok: boolean; reason?: string; absolute?: string; relative?: string; url?: string; failed?: string[] } }
@@ -102,10 +112,16 @@ declare module 'orca' {
        * `branch` is the root repo's (or the only repo's) checked-out branch; unset when detached or
        * there's no one repo. `base` is the branch it most likely forked from (`origin/main`, `main`),
        * set only when it's on another branch. An error names the workspace when there is one, such
-       * as a folder with no git repository, so the header can still offer the picker.
+       * as a folder with no git repository, so the header can still offer the picker. `bot` marks a
+       * bot's workspace and names the projects chosen for it, whose repos it shows; none until
+       * someone chooses.
        */
-      output: { name: string; branch?: string; base?: string; root: string; repos: string[] } | { error: string; name?: string }
+      output: { name: string; branch?: string; base?: string; root: string; repos: string[]; bot?: { projects: 'all' | string[] } } | { error: string; name?: string }
     }
+    /** Lists the projects the focused bot's view can show, and its choice. `bot` is its workspace's id, for `bot.choose`. */
+    'bot.projects': { output: { bot: string; chosen: BotProjects; projects: ProjectChoice[] } }
+    /** Saves which projects a bot's view shows. */
+    'bot.choose': { input: { bot: string; chosen: BotProjects }; output: { saved: true } }
     /** Lists Orca's workspaces for the header's picker. */
     'workspace.list': { output: { workspaces: WorkspaceChoice[] } }
     /** Shows another workspace in Orca, as clicking it in the sidebar does; the panel follows. */
@@ -121,7 +137,7 @@ declare module 'orca' {
     'fresh.load': { input: { days: number }; output: PagedText }
     /** One later part of a paged answer (see paging.ts). */
     'answer.part': { input: { id: string; index: number }; output: { text: string } }
-    /** Opens a file of the focused workspace in an Orca editor tab. */
+    /** Opens a file in an Orca editor tab; from a bot's workspace, in the project's own, which Orca then shows. */
     'file.open': { input: { repo: string; path: string }; output: { opened: boolean; reason?: string } }
     /** Opens the File History editor for one file of the focused workspace. */
     'history.open': { input: { repo: string; path: string }; output: { opened: boolean; reason?: string } }

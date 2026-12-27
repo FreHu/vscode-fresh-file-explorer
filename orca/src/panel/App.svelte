@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FileRow, RepoFiles, RepoRefs } from 'orca'
+  import type { BotProjects, FileRow, RepoFiles, RepoRefs } from 'orca'
   import type { OrcaFrameApi } from 'orca/frame'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
@@ -9,6 +9,7 @@
   import ComparisonRow from './ComparisonRow.svelte'
   import RefField from './RefField.svelte'
   import WorkspacePicker from './WorkspacePicker.svelte'
+  import ProjectPicker from './ProjectPicker.svelte'
   import { filesUnder, folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
   import { plural } from '../../../src/utils/plural'
   import { buildTree, heatLevel, spanDays, visibleRows, type VisibleRow } from './rows'
@@ -75,6 +76,11 @@
   let workspaceName = $state<string | null>(null)
   /** Names the branch the workspace has checked out, beside its name; unset when it has no one branch. */
   let workspaceBranch = $state<string | undefined>()
+  /** Names the projects shown in a bot's workspace, or `all`; unset in any other. */
+  let botProjects = $state<'all' | string[] | undefined>()
+  let choosingProjects = $state(false)
+  /** Says why a bot's workspace has nothing to read: no project chosen, or no repo in those. */
+  let botEmpty = $state<string | null>(null)
   let freshLoad = $state<Load>({ state: 'idle' })
   /** Holds each comparison's files by its id. */
   let compareLoads = $state<Record<string, Load>>({})
@@ -218,12 +224,34 @@
     })(),
   }
 
+  /** Holds the bot whose projects the open list shows, so its choice isn't saved to one focused since. */
+  let choosingFor = ''
+  async function loadProjects() {
+    const answer = await orca.plugin.request('bot.projects')
+    choosingFor = answer.bot
+    return answer
+  }
+
+  async function chooseProjects(chosen: BotProjects): Promise<void> {
+    try {
+      await orca.plugin.request('bot.choose', { bot: choosingFor, chosen })
+      notice = null
+    } catch (error) {
+      notice = `The choice of projects wasn't saved: ${message(error)}`
+      return
+    }
+    forgetRefs()
+    await loadWorkspace()
+  }
+
   async function loadWorkspace(): Promise<void> {
     const answer = await orca.plugin.request('workspace.current').catch(error => ({ error: message(error) }))
     if ('error' in answer) {
       // A workspace with no repo still names itself, so the picker stays to switch away from it.
       workspaceName = 'name' in answer ? answer.name ?? null : null
       workspaceBranch = undefined
+      botProjects = undefined
+      botEmpty = null
       const failed: Load = { state: 'failed', message: answer.error }
       freshLoad = failed
       compareLoads = Object.fromEntries(comparisons.map(c => [c.id, failed]))
@@ -231,12 +259,17 @@
     }
     workspaceName = answer.name
     workspaceBranch = answer.branch
+    botProjects = answer.bot?.projects
+    botEmpty = !botProjects || answer.repos.length ? null
+      : botProjects.length ? 'No git repository in the chosen projects.'
+      : "Choose the projects this bot works on to see their changes here."
     if (answer.root !== workspaceRoot) {
       // Another workspace: its own comparisons, read fresh; the old ones' files and loaders go.
       comparisons = comparisonsOf(answer.root, answer.base)
       workspaceRoot = answer.root
       compareLoads = {}
       comparisonLoaders.clear()
+      choosingProjects = false
       selected = undefined
     }
     stale.compare = true
@@ -551,6 +584,10 @@
   $effect(() => {
     // Each new subscriber first gets the current context, so this also does the first load.
     const workspace = orca.on('workspace.changed', () => { forgetRefs(); void loadWorkspace() })
+    // A bot starts agents in new workspaces: their repos join its view, and a removed one's leave.
+    const reread = () => { if (botProjects) { forgetRefs(); void loadWorkspace() } }
+    const created = orca.on('workspace.created', reread)
+    const removed = orca.on('workspace.removed', reread)
     void readSettings()
     const settings = orca.settings.onDidChange(() => void readSettings())
     const commitWaiting = orca.plugin.on('commit.waiting', () => void takeWaitingCommit())
@@ -572,6 +609,8 @@
     }, WATCH_CHECK_MS)
     return () => {
       workspace.dispose()
+      created.dispose()
+      removed.dispose()
       settings.dispose()
       changes.dispose()
       commitWaiting.dispose()
@@ -591,7 +630,9 @@
           onpick={id => void orca.plugin.request('workspace.open', { id }).then(answer => {
             notice = answer.opened ? null : `That workspace didn't open: ${answer.reason ?? 'unknown reason'}`
           })} />
-        {#if workspaceBranch}
+        {#if botProjects}
+          <ProjectPicker chosen={botProjects} bind:open={choosingProjects} load={loadProjects} onchoose={chosen => void chooseProjects(chosen)} />
+        {:else if workspaceBranch}
           <span class="branch" title="Checked out: {workspaceBranch}"><i class="codicon codicon-git-branch"></i><span class="text">{workspaceBranch}</span></span>
         {/if}
       </div>
@@ -710,7 +751,12 @@
   {/snippet}
 
   <main>
-    {#if tab === 'fresh'}
+    {#if botEmpty}
+      <div class="empty choose">
+        {botEmpty}
+        <button class="text-button" onclick={() => (choosingProjects = true)}><i class="codicon codicon-checklist"></i> Choose projects</button>
+      </div>
+    {:else if tab === 'fresh'}
       {@render loadState(freshLoad, rows.length, 'Nothing changed in this window.')}
       {#if freshLoad.state === 'done' && rows.length}{@render fileTree(rows, 'Fresh files', 0)}{/if}
     {:else}
@@ -1010,6 +1056,12 @@
   .empty {
     padding: 8px 12px;
     color: var(--vscode-descriptionForeground);
+  }
+  .choose {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
   .notice {
     margin: 6px 8px 0;

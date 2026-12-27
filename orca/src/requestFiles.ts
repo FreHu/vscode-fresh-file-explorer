@@ -1,7 +1,8 @@
 // Orca opens a plugin editor only on a file, so File History and the diff editor each open a small
 // JSON request file the worker writes. They go in the repo's git dir, where git and Orca's file tree
 // don't look; a linked worktree's git dir lies outside the workspace, so there they go in a folder
-// the repo's `info/exclude` hides from git. Files are kept, so a tab Orca restores after a restart
+// the repo's `info/exclude` hides from git. A bot's view shows repos outside its own folder: their
+// requests go in the bot's folder, since Orca opens only files inside the workspace. Files are kept, so a tab Orca restores after a restart
 // still opens, and swept once they're two days old.
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
@@ -17,12 +18,15 @@ export const DIFF_SUFFIX = '.ffediff'
 /** Keeps request files this long, so restored tabs open; sweeping on each write keeps the folder small. */
 export const KEEP_MS = 2 * 24 * 3_600_000
 
-/** Finds the folder a repo's request files go in, and whether it's inside the git dir. */
-function requestFolder(workspaceRoot: string, repo: RepoInfo): { base: string; insideGitDir: boolean } {
+/** Finds the folder a repo's request files go in, and whether git must be told to ignore it. */
+function requestFolder(workspaceRoot: string, repo: RepoInfo): { base: string; exclude: boolean } {
+  if (repo.home && repo.home.root !== workspaceRoot) {
+    return { base: `${workspaceRoot}/${HIDDEN_FOLDER}`, exclude: false }
+  }
   const gitDir = normalizePath(repo.gitDir ?? `${repo.repoFullPath}/.git`)
   const insideGitDir = gitDir.toLowerCase().startsWith(`${workspaceRoot.toLowerCase()}/`)
     && fs.statSync(gitDir, { throwIfNoEntry: false })?.isDirectory() === true
-  return { base: insideGitDir ? `${gitDir}/${FOLDER}` : `${normalizePath(repo.repoFullPath)}/${HIDDEN_FOLDER}`, insideGitDir }
+  return { base: insideGitDir ? `${gitDir}/${FOLDER}` : `${normalizePath(repo.repoFullPath)}/${HIDDEN_FOLDER}`, exclude: !insideGitDir }
 }
 
 /** Adds `pattern` to the repo's `info/exclude` (local, never committed) unless it's there. */
@@ -53,8 +57,8 @@ export async function sweep(base: string, now = Date.now()): Promise<void> {
  * tabs. Without it the file is overwritten, and an open tab on it shows the new request.
  */
 export async function writeRequest(workspaceRoot: string, repo: RepoInfo, name: string, body: object, folderKey?: string): Promise<string> {
-  const { base, insideGitDir } = requestFolder(workspaceRoot, repo)
-  if (!insideGitDir) {
+  const { base, exclude } = requestFolder(workspaceRoot, repo)
+  if (exclude) {
     await excludeFromGit(normalizePath(repo.commonDir ?? repo.gitDir ?? `${repo.repoFullPath}/.git`), `/${HIDDEN_FOLDER}/`)
   }
   await sweep(base)
@@ -62,5 +66,7 @@ export async function writeRequest(workspaceRoot: string, repo: RepoInfo, name: 
   await fsp.mkdir(dir, { recursive: true })
   const file = `${dir}/${name}`
   await fsp.writeFile(file, `${JSON.stringify(body)}\n`)
+  // Rewriting a file leaves its folder's time alone, and the sweep goes by the folder's.
+  await fsp.utimes(dir, new Date(), new Date())
   return path.posix.relative(workspaceRoot, file)
 }

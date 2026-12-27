@@ -5,6 +5,7 @@
 		"**/node_modules/**",
 		"orca/.orca/**",
 		"orca/build/**",
+		"orca/build-next/**",
 		"orca/build-tests/**",
 		"orca/plugin/**",
 		"src/test/fixtures/**",

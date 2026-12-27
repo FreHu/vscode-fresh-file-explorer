@@ -9,7 +9,8 @@ import { log, setLogSink } from '../../src/utils/log'
 import { AnswerPages } from './paging'
 import { packRepoFiles } from './wire'
 import { getCommitMessages, getCurrentBranch, getDefaultBranch } from '../../src/git/gitCommitQueries'
-import { isSameBranch, workspaceChoices, workspaceTitle } from './workspaceList'
+import { botWorkspaces, findBotRepos, isBotHome, projectChoices, readBotProjects, writeBotProjects } from './botRepos'
+import { isSameBranch, workspaceChoices, workspaceTitle, type OrcaWorkspaceRow } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
@@ -23,6 +24,8 @@ interface Workspace {
   /** Workspace folder, forward slashes. */
   root: AbsolutePath
   repos: RepoInfo[]
+  /** Set for a bot's home, whose repos are those of the projects chosen for it: their names, or `all`. */
+  bot?: { projects: 'all' | string[] }
 }
 
 /** Remembers the last discovery per workspace, so a compare or fresh load doesn't rescan folders. */
@@ -55,16 +58,45 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
     return { error: 'This workspace is on another machine. The plugin reads repositories on this computer only.', name }
   }
   const root = asAbsolutePath(row.path)
-  const { repos, error } = await findWorkspaceRepos(root, row.name)
+  const { repos, error, bot }: Pick<Workspace, 'repos' | 'bot'> & { error?: string } = isBotHome(row)
+    ? await chosenProjects(workspaces, await hiddenProjects(orca), root)
+    : await findWorkspaceRepos(root, row.name)
   if (error) {
     watch?.dispose()
     watch = undefined
     return { error, name }
   }
-  const workspace: Workspace = { id: context.workspaceId, name, root, repos }
+  const workspace: Workspace = { id: context.workspaceId, name, root, repos, ...(bot ? { bot } : {}) }
   discovered.set(workspace.id, workspace)
   await ensureWatch(orca, workspace, true)
   return workspace
+}
+
+/** Finds the repos of the projects chosen for a bot. None is no error: the panel then asks for a choice. */
+async function chosenProjects(rows: readonly OrcaWorkspaceRow[], hidden: ReadonlySet<string>, home: string): Promise<Required<Pick<Workspace, 'repos' | 'bot'>>> {
+  const chosen = await readBotProjects(home)
+  const names = chosen === 'all' ? chosen : projectChoices(rows, hidden).filter(p => chosen.includes(p.id)).map(p => p.name)
+  return { repos: await findBotRepos(botWorkspaces(rows, hidden, chosen)), bot: { projects: names } }
+}
+
+/** Finds a bot's workspace in Orca's list by its id, and refuses any other: the choice is written in its folder. */
+function botRow(rows: readonly OrcaWorkspaceRow[], id: string | undefined): OrcaWorkspaceRow {
+  const row = rows.find(r => r.id === id)
+  if (!row || !isBotHome(row) || (row.hostId !== null && row.hostId !== 'local')) {
+    throw Object.assign(new Error("This isn't a bot's workspace on this computer."), { code: 'invalid_params' })
+  }
+  return row
+}
+
+/** Lists the projects hidden from Orca's sidebar; an Orca too old to say hides none. */
+async function hiddenProjects(orca: OrcaWorkerApi): Promise<Set<string>> {
+  const { projects } = await orca.host.call('project.list').catch(() => ({ projects: [] as { id: string; hidden?: boolean }[] }))
+  return new Set(projects.filter(p => p.hidden).map(p => p.id))
+}
+
+/** Gives the workspace a repo's files open in, and the repo's path inside it. */
+function homeOf(ws: Workspace, repo: RepoInfo): { workspaceId: string; root: AbsolutePath; relPath: string } {
+  return { workspaceId: repo.home?.workspaceId ?? ws.id, root: repo.home?.root ?? ws.root, relPath: normalizePath(repo.repoRelPath) }
 }
 
 /** Finds the repo that speaks for the workspace: its root repo, or its only one. A folder of several checkouts has none. */
@@ -136,16 +168,32 @@ export default function activate(orca: OrcaWorkerApi): void {
       return ws
     }
     const branch = await workspaceBranch(ws)
-    return plainJson({ name: ws.name, branch, base: await workspaceBase(ws, branch), root: ws.root, repos: ws.repos.map(repoKey) })
+    return plainJson({ name: ws.name, branch, base: await workspaceBase(ws, branch), root: ws.root, repos: ws.repos.map(repoKey), bot: ws.bot })
+  })
+
+  orca.panels.handle('bot.projects', async () => {
+    const [{ workspaces }, hidden, context] = await Promise.all([
+      orca.host.call('workspace.list'),
+      hiddenProjects(orca),
+      orca.host.call('workspace.readContext'),
+    ])
+    const row = botRow(workspaces, context?.workspaceId)
+    return plainJson({ bot: row.id, chosen: await readBotProjects(row.path), projects: projectChoices(workspaces, hidden) })
+  })
+
+  orca.panels.handle('bot.choose', async ({ bot, chosen }) => {
+    const { workspaces } = await orca.host.call('workspace.list')
+    await writeBotProjects(botRow(workspaces, bot).path, chosen)
+    discovered.delete(bot)
+    return { saved: true as const }
   })
 
   orca.panels.handle('workspace.list', async () => {
-    const [{ workspaces }, { projects }, context] = await Promise.all([
+    const [{ workspaces }, hidden, context] = await Promise.all([
       orca.host.call('workspace.list'),
-      orca.host.call('project.list').catch(() => ({ projects: [] as { id: string; hidden?: boolean }[] })),
+      hiddenProjects(orca),
       orca.host.call('workspace.readContext'),
     ])
-    const hidden = new Set(projects.filter(p => p.hidden).map(p => p.id))
     return plainJson({ workspaces: workspaceChoices(workspaces, hidden, context?.workspaceId) })
   })
 
@@ -188,7 +236,9 @@ export default function activate(orca: OrcaWorkerApi): void {
       // tab that its file in .git changed, so the tab hears the new request from this post instead.
       const scope = normalizePath(info.repoFullPath)
       const shared = { ...request, scope }
-      const requestFile = await writeRequest(ws.root, info, `Diff${DIFF_SUFFIX}`, shared)
+      // A bot's requests share one folder, so the repo's name tells its tabs apart.
+      const title = info.home ? `Diff ${info.home.name.replaceAll('/', ' ')}` : 'Diff'
+      const requestFile = await writeRequest(ws.root, info, `${title}${DIFF_SUFFIX}`, shared)
       await orca.host.call('editor.open', { workspaceId: ws.id, path: requestFile })
       orca.panels.post('diff.shared', { scope, request: shared })
       return { opened: true }
@@ -212,14 +262,15 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
       const ws = await requireWorkspace(orca)
       const info = findRepo(ws, act.repo)
+      const { root, relPath } = homeOf(ws, info)
       switch (act.action) {
         case 'paths':
-          return { ok: true, ...filePaths(ws.root, act.repo, act.path) }
+          return { ok: true, ...filePaths(root, relPath, act.path) }
         case 'remoteUrl':
           return { ok: true, url: await remoteUrl(info, act.path, act.isDirectory) }
         case 'reveal':
         case 'openDefault':
-          await launch(osCommand(process.platform, act.action === 'reveal' ? 'reveal' : 'open', filePaths(ws.root, act.repo, act.path).absolute))
+          await launch(osCommand(process.platform, act.action === 'reveal' ? 'reveal' : 'open', filePaths(root, relPath, act.path).absolute))
           return { ok: true }
         case 'discard':
           await discard(info, act)
@@ -291,9 +342,14 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('file.open', async ({ repo, path: filePath }) => {
     const ws = await requireWorkspace(orca)
-    const inWorkspace = repo ? `${repo}/${filePath}` : filePath
+    const { workspaceId, relPath } = homeOf(ws, findRepo(ws, repo))
+    const inWorkspace = relPath ? `${relPath}/${filePath}` : filePath
     try {
-      await orca.host.call('editor.open', { workspaceId: ws.id, path: inWorkspace })
+      await orca.host.call('editor.open', { workspaceId, path: inWorkspace })
+      if (workspaceId !== ws.id) {
+        // The tab is in the project's own workspace: Orca opens no file outside the one it's in.
+        await orca.host.call('workspace.open', { workspaceId })
+      }
       return { opened: true }
     } catch (error) {
       orca.log(`[warn] editor.open ${inWorkspace}: ${errorText(error)}`)

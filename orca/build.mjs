@@ -17,7 +17,11 @@ import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = join(here, "..");
-const build = join(here, "build");
+const watching = process.argv.includes("--watch");
+const installed = join(here, "build");
+// Orca rereads a dev-loaded folder as soon as it changes, and lists the plugin as invalid when a file
+// is missing. So a build is made beside it and copied over whole; a failed one leaves it as it was.
+const build = watching ? installed : join(here, "build-next");
 const dist = join(build, "dist");
 const codicons = join(repoRoot, "node_modules", "@vscode", "codicons");
 
@@ -104,6 +108,15 @@ async function writeCodiconFont() {
   await writeFile(join(dist, "codicon.css"), pointed);
 }
 
+/** Brings the loaded folder up to date with the finished build: new files over the old, then what's gone removed. */
+async function install() {
+  await cp(build, installed, { recursive: true });
+  for (const entry of readdirSync(installed, { recursive: true })) {
+    if (!existsSync(join(build, entry))) await rm(join(installed, entry), { recursive: true, force: true });
+  }
+  await rm(build, { recursive: true, force: true });
+}
+
 /** Finds the package folder a bundled input comes from: the deepest `node_modules/<name>` in its path. */
 function packageDirOf(input) {
   const parts = input.split(/[\\/]/);
@@ -148,7 +161,7 @@ async function writeNotices(metafiles) {
 
 await rm(build, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
-if (process.argv.includes("--watch")) {
+if (watching) {
   await Promise.all([writeHistoryPage(), copyFiles()]);
   for (const options of [worker, historyScript, panelScript, diffScript]) {
     await (await esbuild.context(options)).watch();
@@ -160,5 +173,6 @@ if (process.argv.includes("--watch")) {
   const warnings = [w, h, p, d].reduce((n, r) => n + r.warnings.length, 0);
   if (warnings > 0) throw new Error(`the Orca build has ${warnings} warning(s), printed above: fix them`);
   if (!existsSync(join(build, "orca-plugin.json"))) throw new Error("build has no manifest");
-  console.log(`Built ${relative(repoRoot, build)}`);
+  await install();
+  console.log(`Built ${relative(repoRoot, installed)}`);
 }

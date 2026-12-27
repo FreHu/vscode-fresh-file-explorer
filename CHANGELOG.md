@@ -1,5 +1,12 @@
 # Change Log
 
+## [Unreleased]
+
+#### Orca plugin
+
+- **A bot's workspace shows the changes in the projects you choose for it**, so a work bot and a personal bot each show their own. It said "Not a Git repository", since a bot's own folder holds none. Diffs and File History open beside the bot's chat; Open File goes to the project's workspace.
+- A File History tab you reopen is kept two days from the last time you opened it, not the first.
+
 ## [1.22.0]
 
 ### New

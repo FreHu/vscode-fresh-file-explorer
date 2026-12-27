@@ -3,4 +3,5 @@
 .orca/*
 !.orca/types/
 build/
+build-next/
 build-tests/
