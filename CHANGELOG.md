@@ -1,6 +1,8 @@
 # Change Log
 
-## [Unreleased]
+## [1.22.1]
+
+Only the Orca plugin changed. The VS Code extension is the same as in 1.22.0.
 
 #### Orca plugin
 
