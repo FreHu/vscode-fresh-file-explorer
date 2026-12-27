@@ -113,6 +113,7 @@ import {
   handleBranchCompareOpenDirDifftool,
 } from "./branch-compare/branchCompareCommands";
 import { AutoFollowController } from "./branch-compare/autoFollowController";
+import { freshLineCounts } from "./fresh-files/lazyLineCounts";
 
 export async function activate(context: vscode.ExtensionContext) {
   initializeLogger(context);
@@ -130,6 +131,7 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push({ dispose: () => telescopeRegistration?.dispose() });
 
   const freshFileProvider = new FreshFileProvider();
+  freshLineCounts.connect(() => freshFileProvider.getDiscoveredRepos().map(r => r.normalizedRepoPath), () => freshFileProvider.refreshTreeOnly());
   freshFileProvider.initialize();
 
   const pinnedItemsProvider = new PinnedItemsProvider(freshFileProvider);

@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { holdRedraws } from "../fresh-files/lazyLineCounts";
 import { FreshFileItem, FreshFilesTreeItem } from "../fresh-files/freshFileTreeItems";
 import { FreshFileProvider } from "../fresh-files/freshFileProvider";
 import { asNormalizedRepoPath, NormalizedRepoPath } from "../pathTypes";
@@ -162,7 +163,7 @@ export async function handleScopeToFolder(
   const depth = ConfigService.getAutoExpandDepth();
   if (depth > 0) {
     try {
-      await treeView.reveal(item, { expand: depth, focus: false, select: false });
+      await holdRedraws(async () => treeView.reveal(item, { expand: depth, focus: false, select: false }));
     } catch (error) {
       log(`scopeToFolder: could not reveal folder: ${error}`, "warn");
     }

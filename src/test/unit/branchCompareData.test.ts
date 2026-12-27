@@ -165,13 +165,13 @@ suite("branchCompareData", () => {
       assert.strictEqual(out[0].renameSource, "old.ts");
     });
 
-    test("working-tree numstat is attached to pending entries only", () => {
+    test("the comparison's line counts go on committed and pending entries", () => {
       const committed = [{ status: "M" as ChangeStatus, pathInRepo: "committed.ts" }];
       const wt = [
         { status: "M" as ChangeStatus, pathInRepo: "pending.ts" },
         { status: "U" as ChangeStatus, pathInRepo: "untracked.ts" }, // absent from numstat
       ];
-      const numstat = new Map([["pending.ts", { added: 12, deleted: 4 }]]);
+      const numstat = new Map([["pending.ts", { added: 12, deleted: 4 }], ["committed.ts", { added: 3, deleted: 0 }]]);
       const out = buildChangedFiles(repo, committed, wt, undefined, numstat);
 
       const byPath = new Map(out.map(f => [f.pathInRepo, f]));
@@ -179,8 +179,7 @@ suite("branchCompareData", () => {
       assert.strictEqual(byPath.get("pending.ts")!.linesDeleted, 4);
       // Untracked has no numstat entry → no counts.
       assert.strictEqual(byPath.get("untracked.ts")!.linesAdded, undefined);
-      // Committed entries never get working-tree counts.
-      assert.strictEqual(byPath.get("committed.ts")!.linesAdded, undefined);
+      assert.strictEqual(byPath.get("committed.ts")!.linesAdded, 3);
     });
 
     test("output is sorted by path for deterministic rendering", () => {

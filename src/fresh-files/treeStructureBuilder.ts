@@ -10,6 +10,7 @@
 // root yet shown under another. See filesExcludeFilter.ts / CLAUDE.md.
 
 import * as vscode from "vscode";
+import { freshLinesKnown } from "./lazyLineCounts";
 import * as path from "path";
 
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
@@ -183,7 +184,7 @@ export function buildTree(
     ctx.freshFiles,
     (m) => ctx.filterManager.passesFilters(m),
     (p) => ctx.passesRepoScope(p) && !(excludeOn && ctx.filesExcludeFilter.isExcludedByOwner(p, ctx.workspaceFolders)),
-    descriptionFormat.showLineChanges,
+    freshLinesKnown(),
   );
   const autoExpandDepth = ConfigService.getAutoExpandDepth();
 
@@ -222,7 +223,7 @@ export function buildTree(
       const shouldExpand = relativeDepth < autoExpandDepth;
       const item = FreshFileItem.forDirectory(uri, ctx.openChangesMode, stats.count, shouldExpand);
 
-      const lineChanges = descriptionFormat.showLineChanges && (stats.linesAdded > 0 || stats.linesDeleted > 0)
+      const lineChanges = stats.uncounted === 0 && (stats.linesAdded > 0 || stats.linesDeleted > 0)
         ? { added: stats.linesAdded, deleted: stats.linesDeleted }
         : undefined;
       item.description = formatGroupDescription(stats.count, lineChanges?.added, lineChanges?.deleted);

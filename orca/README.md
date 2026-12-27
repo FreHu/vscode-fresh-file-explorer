@@ -63,6 +63,7 @@ Under the plugin in Orca's Settings:
 - **Nest related files**: `file.spec.ts` shows under `file.ts`, in every grouping but the flat list. On by default.
 - **Nesting patterns**: which files nest, one rule per line, such as `*.ts: ${capture}.spec.ts, ${capture}.test.ts`. Already have `explorer.fileNesting.patterns` in VS Code? Paste it here, braces, commas, comments and all. The panel names any line it can't read and skips it; the other rules still work.
 - **Date format**: relative (`2h`) or exact (`2026-12-14 14:47`).
+- **Show line changes**: `+12 −3` beside each file. In Fresh, the lines of its newest change; in Compare, of the whole comparison. On by default.
 - **Show dates**, in the panel and File History.
 - **Show authors** and **Show the git command**, in File History.
 

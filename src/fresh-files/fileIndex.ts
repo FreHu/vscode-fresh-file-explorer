@@ -6,6 +6,8 @@ export interface DirStats {
   mostRecent: Date | undefined;
   linesAdded: number;
   linesDeleted: number;
+  /** Files whose lines aren't counted yet: until there are none, the sums are too low to show. */
+  uncounted: number;
 }
 
 /**
@@ -76,13 +78,13 @@ export class FileIndex {
    * @param files         The canonical file map (same instance passed to the last `rebuild()`).
    * @param passesFilters Returns true if a file should be counted (author/commit filters).
    * @param passesScope   Returns true if a file is within the active folder scope.
-   * @param showLineChanges Whether to accumulate linesAdded/linesDeleted.
+   * @param linesKnown     Fills in a file's line counts and says whether they're known; undefined when they aren't shown.
    */
   ensureDirStats(
     files: Map<AbsolutePath, FileMetadata>,
     passesFilters: (metadata: FileMetadata) => boolean,
     passesScope: (normalizedPath: AbsolutePath) => boolean,
-    showLineChanges: boolean,
+    linesKnown: ((filePath: AbsolutePath, metadata: FileMetadata) => boolean) | undefined,
   ): Map<AbsolutePath, DirStats> {
     if (this.dirStatsCache) { return this.dirStatsCache; }
 
@@ -93,19 +95,22 @@ export class FileIndex {
       const normalizedFile = filePath;
       if (!passesScope(normalizedFile)) { continue; }
 
+      const counted = linesKnown?.(filePath, metadata) ?? false;
       // Propagate this file's contribution up every ancestor directory.
       for (let dir = parentDir(normalizedFile); dir !== undefined; dir = parentDir(dir)) {
         let stats = cache.get(dir);
         if (!stats) {
-          stats = { count: 0, mostRecent: undefined, linesAdded: 0, linesDeleted: 0 };
+          stats = { count: 0, mostRecent: undefined, linesAdded: 0, linesDeleted: 0, uncounted: 0 };
           cache.set(dir, stats);
         }
         stats.count++;
         const date = metadata.date;
         if (date && (!stats.mostRecent || date > stats.mostRecent)) { stats.mostRecent = date; }
-        if (showLineChanges) {
+        if (counted) {
           stats.linesAdded += metadata.linesAdded ?? 0;
           stats.linesDeleted += metadata.linesDeleted ?? 0;
+        } else {
+          stats.uncounted++;
         }
       }
     }

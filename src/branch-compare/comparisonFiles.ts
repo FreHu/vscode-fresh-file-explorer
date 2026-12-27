@@ -1,4 +1,5 @@
 // Loaded by the Orca worker as well as the extension: no `vscode` import here.
+import { diffLineCounts, untrackedLineCounts } from "../git/lineCounts";
 import { AbsolutePath } from "../pathTypes";
 import { log } from "../utils/log";
 import { ClampedRef, clampAncestorRef, getMergeBase } from "../git/gitCommitQueries";
@@ -10,7 +11,6 @@ import {
   newestCommits,
   fetchCommittedDiff,
   fetchMergeConeStats,
-  fetchWorkingTreeNumstat,
   fetchWorkingTreeStatus,
   stampPendingMtimes,
 } from "./branchCompareData";
@@ -53,16 +53,16 @@ export async function fetchComparisonFiles(
   opts: { withCommitInfo: boolean },
 ): Promise<{ files: ChangedFile[]; commitFiles: ChangedFile[] | undefined; mergeCone: { total: number; firstParent: number } | undefined }> {
   const includeWorkingTree = source === HEAD_SOURCE;
-  const [committed, workingTree, workingTreeNumstat, touches, mergeCone] = await Promise.all([
+  const lines = (revs: string) => diffLineCounts(repoFullPath, revs).catch(err => {
+    log(`branchCompare: counting lines failed (${repoFullPath}) — ${err}`, "warn");
+    return undefined;
+  });
+  const [committed, workingTree, lineCounts, uncommittedLines, touches, mergeCone] = await Promise.all([
     fetchCommittedDiff(repoFullPath, base, source),
     includeWorkingTree ? fetchWorkingTreeStatus(repoFullPath) : Promise.resolve([]),
-    // Cheap working-tree line counts for pending entries (HEAD diff only).
-    includeWorkingTree
-      ? fetchWorkingTreeNumstat(repoFullPath).catch(err => {
-          log(`branchCompare: working-tree numstat failed (${repoFullPath}) — ${err}`, "warn");
-          return undefined;
-        })
-      : Promise.resolve(undefined),
+    // Against the working tree when it's shown: a pending file's row opens that diff too.
+    lines(includeWorkingTree ? base : `${base}..${source}`),
+    includeWorkingTree && opts.withCommitInfo ? lines("HEAD") : Promise.resolve(undefined),
     opts.withCommitInfo
       ? fetchTouchesInRange(repoFullPath, base, source).catch(err => {
           log(`branchCompare: commit-info fetch failed (${repoFullPath}) — ${err}`, "warn");
@@ -71,7 +71,12 @@ export async function fetchComparisonFiles(
       : Promise.resolve(undefined),
     fetchMergeConeStats(repoFullPath, base, source),
   ]);
-  const files = buildChangedFiles(repoFullPath, committed, workingTree, touches && newestCommits(touches), workingTreeNumstat);
+  const files = buildChangedFiles(repoFullPath, committed, workingTree, touches && newestCommits(touches), lineCounts);
   await stampPendingMtimes(files);
-  return { files, commitFiles: touches && buildCommitFiles(repoFullPath, touches, files), mergeCone };
+  for (const file of files.filter(f => f.status === "U")) {
+    const counts = await untrackedLineCounts(file.absolutePath);
+    file.linesAdded = counts?.added;
+    file.linesDeleted = counts?.deleted;
+  }
+  return { files, commitFiles: touches && buildCommitFiles(repoFullPath, touches, files, uncommittedLines), mergeCone };
 }

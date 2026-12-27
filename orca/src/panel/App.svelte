@@ -3,7 +3,7 @@
   import type { OrcaFrameApi } from 'orca/frame'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
-  import { displayOptions, fileNesting, timeWindows } from '../displaySettings'
+  import { displayOptions, fileNesting, showsLineChanges, timeWindows } from '../displaySettings'
   import FileTree from './FileTree.svelte'
   import ContextMenu from './ContextMenu.svelte'
   import ComparisonRow from './ComparisonRow.svelte'
@@ -16,7 +16,7 @@
   import { diffRequestFor } from '../diff/request'
   import { coerceGroupingMode, GROUPING_MODE_OPTIONS, type GroupingMode } from '../../../src/fresh-files/groupingMode'
   import { singleFlight } from './singleFlight'
-  import { messageKey } from './tooltips'
+  import { linesKey, messageKey } from './tooltips'
   import { requestPaged } from '../pagedRequest'
   import { unpackRepoFiles, type WireRepoFiles } from '../wire'
   import { filterRepos, searchTerms } from './search'
@@ -104,6 +104,7 @@
   /** Asks before an action that can't be undone; `run` does it. */
   let confirming = $state<{ title: string; detail: string; verb: string; run: () => Promise<void> } | null>(null)
   let display = $state<CommitDisplayOptions>(displayOptions({}))
+  let showLines = $state(true)
   /** Nests related files, and names the setting's rules that were skipped. */
   let nestingSetting = $state.raw(fileNesting({}, false))
   const nesting = $derived(nestingSetting.nesting)
@@ -111,10 +112,12 @@
   const ignoreCase = /Win|Mac/.test(navigator.platform)
   const readSettings = () => orca.settings.get().then(all => {
     display = displayOptions(all)
+    const linesTurnedOn = !showLines && showsLineChanges(all)
+    showLines = showsLineChanges(all)
     nestingSetting = fileNesting(all, ignoreCase)
     const before = currentWindow.label
     windows = timeWindows(all)
-    if (currentWindow.label !== before && freshLoad.state !== 'idle') {
+    if ((currentWindow.label !== before || linesTurnedOn) && freshLoad.state !== 'idle') {
       void loaders.fresh(false)
     }
   }, () => undefined)
@@ -173,6 +176,25 @@
       }, () => undefined)
     }
   })
+
+  /** Holds the lines of commits' changes shown so far, by `linesKey`. A commit never changes, so they stay. */
+  let commitLines = $state.raw<Record<string, [number, number]>>({})
+  /** Remembers the changes already asked for, so one git can't count isn't asked again. */
+  const askedLines = new Set<string>()
+  function loadLines(need: FileRow[]): void {
+    const byRepo = new Map<string, { commit: string; path: string }[]>()
+    for (const row of need) {
+      const key = linesKey(row)
+      if (!row.commit || askedLines.has(key)) continue
+      askedLines.add(key)
+      byRepo.set(row.repo, [...(byRepo.get(row.repo) ?? []), { commit: row.commit, path: row.path }])
+    }
+    for (const [repo, files] of byRepo) {
+      orca.plugin.request('commit.lines', { repo, files }).then(({ lines }) => {
+        commitLines = { ...commitLines, ...Object.fromEntries(files.flatMap((f, i) => { const l = lines[i]; return l ? [[linesKey({ repo, ...f }), l]] : [] })) }
+      }, () => { for (const f of files) askedLines.delete(linesKey({ repo, ...f })) })
+    }
+  }
 
   /** Rebuilds the full rows of a Fresh or Compare answer, which travels packed (wire.ts). */
   const unpacked = (answer: { repos: WireRepoFiles[] }): { repos: RepoFiles[] } => ({ repos: answer.repos.map(unpackRepoFiles) })
@@ -728,6 +750,8 @@
       {label}
       {indent}
       messages={commitMessages}
+      commitLines={showLines ? commitLines : null}
+      onneedlines={tab === 'fresh' || grouping.compare === 'Commit Hash' ? loadLines : undefined}
       layout={rows}
       onselect={key => (selected = key)}
       ontoggle={toggle}

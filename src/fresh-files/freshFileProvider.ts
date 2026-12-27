@@ -4,6 +4,7 @@ import { ConfigService } from "../config/configService";
 import { ConfigKeys } from "../config/configKeyConstants";
 import { HistoricalFileCache, type CacheRepoStats } from "./historicalFileCache";
 import { FileIndex } from "./fileIndex";
+import { freshLinesKnown, holdRedraws } from "./lazyLineCounts";
 import { RefreshCancelledError } from "./refreshEpochGuard";
 import { RepoScopeStore } from "./repoScopeStore";
 import { aggregateAuthors, aggregateCommits } from "./freshFilesAggregator";
@@ -868,7 +869,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
     if (!this.treeView) { return; }
     const repoItem = this._repoItemCache.get(`repo:${fsPath}`);
     if (repoItem) {
-      await this.treeView.reveal(repoItem, { select: true, focus: true });
+      await holdRedraws(async () => this.treeView?.reveal(repoItem, { select: true, focus: true }));
     }
   }
 
@@ -1179,7 +1180,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       this._filteredFiles,
       (m) => this.filterManager.passesFilters(m),
       (p) => this.passesRepoScope(p) && !(excludeOn && this.filesExcludeFilter.isExcludedByOwner(p, this.workspaceFolders)),
-      ConfigService.getDescriptionFormat().showLineChanges,
+      freshLinesKnown(),
     );
   }
 
@@ -1190,5 +1191,4 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
   getMostRecentDateInDirectory(dirPath: string): Date | undefined {
     return this._dirStats().get(asAbsolutePath(dirPath))?.mostRecent;
   }
-
 }

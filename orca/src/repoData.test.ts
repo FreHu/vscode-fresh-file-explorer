@@ -5,8 +5,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildFixtureRepo, buildSubmoduleWorkspace } from '../../scripts/demo/fixtureRepo.mjs'
+import { coreSettings, setCoreSettings } from '../../src/config/coreSettings'
 import { asAbsolutePath } from '../../src/pathTypes'
-import { discoverRepos, findWorkspaceRepos, HEAD_SOURCE, loadCompare, loadFresh, loadHistory, loadRefs, repoKey, type RepoInfo } from './repoData'
+import { discoverRepos, findWorkspaceRepos, HEAD_SOURCE, loadCommitLines, loadCompare, loadFresh, loadHistory, loadRefs, repoKey, type RepoInfo } from './repoData'
+
+import type { GroupingMode } from '../../src/fresh-files/groupingMode'
+import { buildTree, visibleRows } from './panel/rows'
+import { packRepoFiles, unpackRepoFiles } from './wire'
 
 let dir = ''
 let repo: RepoInfo
@@ -34,6 +39,52 @@ test('compare lists what git diff lists from the merge base, plus pending files 
   assert.equal(answer.commits?.total, 3)
 })
 
+test('rows carry the lines git counts: the comparison\'s, and per commit on request', async () => {
+  const shop = join(dir, 'shop')
+  const answer = await loadCompare(repo, 'HEAD~1', 'HEAD~8')
+  const counted = Object.fromEntries(git(shop, ['diff', '--numstat', '--no-renames', 'HEAD~8', 'HEAD~1']).map(line => line.split('\t')).map(([a, d, p]) => [p, [Number(a), Number(d)]]))
+  assert.deepEqual(Object.fromEntries(answer.files.map(f => [f.path, f.lines])), counted)
+  const rows = answer.commitRows!
+  assert.ok(rows.every(r => r.lines === undefined))
+  const lines = await loadCommitLines(repo, rows.map(r => ({ commit: r.commit!, path: r.path })))
+  rows.forEach((r, i) => {
+    const [a, d] = git(shop, ['diff-tree', '-r', '--root', '--no-commit-id', '--numstat', r.commit!, '--', r.path])[0].split('\t')
+    assert.deepEqual(lines[i], [Number(a), Number(d)], `${r.commit} ${r.path}`)
+  })
+})
+
+test('pending rows carry their uncommitted lines in Fresh, deletions too', async () => {
+  const shop = join(dir, 'shop')
+  setCoreSettings({ ...coreSettings(), showLineChanges: () => true })
+  rmSync(join(shop, 'docs', 'architecture.md'))
+  try {
+    const counted = git(shop, ['diff', '--numstat', '--no-renames', 'HEAD']).map(line => line.split('\t'))
+    const rows = new Map((await loadFresh(repo, 0)).files.map(f => [f.path, f.lines]))
+    assert.ok(counted.some(([, , p]) => p === 'docs/architecture.md'))
+    for (const [a, d, p] of counted) assert.deepEqual(rows.get(p), [Number(a), Number(d)], p)
+  } finally {
+    git(shop, ['checkout', '-q', '--', 'docs/architecture.md'])
+  }
+})
+
+test('grouped by commit, a pending row in Compare counts its uncommitted lines, as the diff it opens', async () => {
+  const shop = join(dir, 'shop')
+  // Through the packed form, as the panel gets it.
+  const answer = unpackRepoFiles(packRepoFiles(await loadCompare(repo, HEAD_SOURCE, 'HEAD~8')))
+  const linesOf = (mode: GroupingMode) => new Map(visibleRows(buildTree([answer], mode), new Set())
+    .flatMap(r => (r.kind === 'file' && r.row.pending ? [[r.row.path, r.row.lines] as const] : [])))
+  const counted = (base: string) => git(shop, ['diff', '--numstat', '--no-renames', base]).map(line => line.split('\t'))
+  const byFolder = linesOf('File Structure')
+  const byCommit = linesOf('Commit Hash')
+  const uncommitted = counted('HEAD')
+  assert.ok(uncommitted.length > 0)
+  for (const [a, d, p] of uncommitted) assert.deepEqual(byCommit.get(p), [Number(a), Number(d)], p)
+  for (const [a, d, p] of counted('HEAD~8')) if (byFolder.has(p)) assert.deepEqual(byFolder.get(p), [Number(a), Number(d)], p)
+  // payment.ts has commits in the range too, so the two differ.
+  assert.notDeepEqual(byCommit.get('src/checkout/payment.ts'), byFolder.get('src/checkout/payment.ts'))
+  assert.deepEqual(byCommit.get('src/cart/giftCards.ts'), byFolder.get('src/cart/giftCards.ts'), 'an untracked file counts whole in both')
+})
+
 test('compare from another ref leaves pending changes out', async () => {
   const answer = await loadCompare(repo, 'HEAD~1', 'HEAD~2')
   assert.deepEqual(answer.files.map(f => f.path).sort(), git(join(dir, 'shop'), ['diff', '--name-only', 'HEAD~2', 'HEAD~1']).sort())
@@ -46,9 +97,9 @@ function filesOfCommits(cwd: string, range: string[]): Record<string, string[]> 
     .map(hash => [hash, git(cwd, ['diff-tree', '-r', '--root', '--no-commit-id', '--name-only', hash]).sort()]))
 }
 
-function rowsByCommit(rows: { commit?: string; path: string }[] = []): Record<string, string[]> {
+function rowsByCommit(rows: { commit?: string; path: string; pending: boolean }[] = []): Record<string, string[]> {
   const out: Record<string, string[]> = {}
-  for (const r of rows) (out[r.commit!] ??= []).push(r.path)
+  for (const r of rows) if (!r.pending) (out[r.commit!] ??= []).push(r.path)
   for (const paths of Object.values(out)) paths.sort()
   return out
 }
@@ -60,11 +111,16 @@ test('commit rows list every file of every commit, in Compare and Fresh, uncommi
   const rows = compare.commitRows!
   assert.equal(new Set(rows.map(r => r.key)).size, rows.length, 'every row has its own key')
   // payment.ts has an uncommitted change and several commits.
-  const payment = rows.filter(r => r.path === 'src/checkout/payment.ts')
+  const payment = rows.filter(r => r.path === 'src/checkout/payment.ts' && !r.pending)
   assert.ok(payment.length > 1)
   assert.ok(payment.every(r => r.superseded), 'the uncommitted change is the newest')
 
   const fresh = await loadFresh(repo, 15)
+  for (const answer of [compare, fresh]) {
+    const pending = (list: typeof rows) => list.filter(r => r.pending).map(r => r.key).sort()
+    assert.ok(pending(answer.files).length > 0)
+    assert.deepEqual(pending(answer.commitRows!), pending(answer.files), 'the pending changes are among the rows')
+  }
   assert.deepEqual(rowsByCommit(fresh.commitRows), filesOfCommits(shop, [`--since=${new Date(Date.now() - 15 * 86_400_000).toISOString()}`]))
 })
 

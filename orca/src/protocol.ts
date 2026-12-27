@@ -8,7 +8,7 @@ export {}
 declare module 'orca' {
   /** One changed file, JSON-safe for `plugin.request`. */
   interface FileRow {
-    /** Unique across repos: `<repo>\u0000<path>`, and `\u0000<commit>` after it on a `commitRows` row. */
+    /** Unique across repos: `<repo>\u0000<path>`, and `\u0000<commit>` after it on a commit's row in `commitRows`. */
     key: string
     /** The repo's path relative to the workspace root, '' for the root itself; in a bot's workspace, its name. */
     repo: string
@@ -28,12 +28,18 @@ declare module 'orca' {
     oldPath?: string
     /** On a `commitRows` row that isn't the file's newest change: its status says nothing about the file now. */
     superseded?: true
+    /** Lines added and deleted. Unset for a binary file, and for a commit's change until `commit.lines` answers. */
+    lines?: [added: number, deleted: number]
   }
 
   interface RepoFiles {
     repo: string
     files: FileRow[]
-    /** Every file under every commit that changed it, for the Commit Hash grouping; pending changes are in `files` only. */
+    /**
+     * All the rows of the Commit Hash grouping: every file under every commit that changed it, and the
+     * pending changes. A pending row can differ from its one in `files`: here its lines are the
+     * uncommitted ones, there the whole comparison's.
+     */
     commitRows?: FileRow[]
     /** Set when git failed for this repo, e.g. a branch name only other repos have. */
     error?: string
@@ -131,6 +137,11 @@ declare module 'orca' {
     'compare.load': { input: { source?: string; target: string }; output: PagedText }
     /** Full messages (body and trailers) of commits in one repo, keyed by the hash asked for, for tooltips. */
     'commit.messages': { input: { repo: string; commits: string[] }; output: { messages: Record<string, string> } }
+    /**
+     * Lines each file's change in a commit added and deleted, in the order asked; null when git can't
+     * say. Asked for the rows on screen only: git diffs every file of the commit to count them.
+     */
+    'commit.lines': { input: { repo: string; files: { commit: string; path: string }[] }; output: { lines: ([added: number, deleted: number] | null)[] } }
     /** Branches, tags and recent commits per repo, for the Compare fields' picker. */
     'refs.list': { output: { repos: RepoRefs[] } }
     /** Files changed in the last `days` days (fractions for hours; 0 for pending only), pending first, per repo; paged. */

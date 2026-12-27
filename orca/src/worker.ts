@@ -12,10 +12,11 @@ import { getCommitMessages, getCurrentBranch, getDefaultBranch } from '../../src
 import { botWorkspaces, findBotRepos, isBotHome, projectChoices, readBotProjects, writeBotProjects } from './botRepos'
 import { isSameBranch, workspaceChoices, workspaceTitle, type OrcaWorkspaceRow } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
-import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
+import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCommitLines, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
-import { displayOptions } from './displaySettings'
+import { displayOptions, showsLineChanges } from './displaySettings'
+import { coreSettings, setCoreSettings } from '../../src/config/coreSettings'
 import { discard, discardMany, filePaths, launch, osCommand, remoteUrl, restoreFromBase, resurrect, writeClipboard } from './fileActions'
 
 interface Workspace {
@@ -160,6 +161,9 @@ function findRepo(ws: Workspace, repo: string): RepoInfo {
 }
 
 export default function activate(orca: OrcaWorkerApi): void {
+  /** Holds the setting as of the last load: the core asks for it synchronously. */
+  let lineChanges = true
+  setCoreSettings({ ...coreSettings(), showLineChanges: () => lineChanges })
   setLogSink((level, line) => orca.log(level === 'info' ? line : `[${level}] ${line}`))
 
   orca.panels.handle('workspace.current', async () => {
@@ -330,6 +334,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { messages: Object.fromEntries(await getCommitMessages(info.repoFullPath, commits)) }
   })
 
+  orca.panels.handle('commit.lines', async ({ repo, files }) => {
+    const info = findRepo(await requireWorkspace(orca), repo)
+    return { lines: await loadCommitLines(info, files) }
+  })
+
   orca.panels.handle('refs.list', async () => {
     const ws = await requireWorkspace(orca)
     return { repos: await Promise.all(ws.repos.map(loadRefs)) }
@@ -337,6 +346,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('fresh.load', async ({ days }) => {
     const ws = await requireWorkspace(orca)
+    lineChanges = showsLineChanges(await orca.settings.get())
     return pages.page({ repos: (await Promise.all(ws.repos.map(r => loadFresh(r, days)))).map(packRepoFiles) })
   })
 

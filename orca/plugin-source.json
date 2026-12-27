@@ -93,6 +93,13 @@
         ]
       },
       {
+        "key": "showLineChanges",
+        "title": "Show line changes",
+        "description": "Lines added and deleted, as +12 −3. In Fresh, those of the file's newest change; in Compare, those of the whole comparison.",
+        "type": "boolean",
+        "default": true
+      },
+      {
         "key": "showDate",
         "title": "Show dates",
         "type": "boolean",

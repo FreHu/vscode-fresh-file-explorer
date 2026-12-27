@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { holdRedraws } from "../fresh-files/lazyLineCounts";
 import * as path from "path";
 
 import { BranchCompareProvider } from "./branchCompareProvider";
@@ -15,6 +16,7 @@ import { HEAD_SOURCE, SavedComparison, SavedComparisonsService } from "./savedCo
 import { DiffMode } from "./branchCompareConstants";
 import { comparisonDiffRefs, groupDiffRefs } from "./groupDiffRefs";
 import { openCommitByHash, openPendingChangesMultiDiff } from "../commands/openCommitCommand";
+import { FULL_HASH } from "../git/commitHash";
 import { execGitWithArgs } from "../git/gitOperations";
 import { gitUri } from "../git/gitUri";
 import { clampAncestorRef, fileExistsAtRef, getAvailableBranches, getMergeBase } from "../git/gitCommitQueries";
@@ -146,7 +148,7 @@ async function openOneAsDiff(
 
 /** Shortens a full commit hash (with any `^`/`~n` suffix) for a title; other refs stay as written. */
 function refLabel(ref: string): string {
-  const m = /^([0-9a-f]{40}|[0-9a-f]{64})([~^].*)?$/.exec(ref);
+  const m = new RegExp(`^(${FULL_HASH})([~^].*)?$`).exec(ref);
   return m ? shortSha(m[1]) + (m[2] ?? "") : ref;
 }
 
@@ -603,7 +605,7 @@ export async function handleShowBranchCompareTree(
   const target = selected ?? (await provider.getChildren()).find(item => item instanceof RepoSectionItem);
   if (!target) { return; }
   try {
-    await treeView.reveal(target, { select: !selected, focus: true });
+    await holdRedraws(async () => treeView.reveal(target, { select: !selected, focus: true }));
   } catch (err) {
     log(`branchCompare: reveal on Show tree failed — ${err instanceof Error ? err.message : String(err)}`, "warn");
   }

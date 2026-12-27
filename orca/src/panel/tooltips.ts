@@ -20,8 +20,13 @@ export function commitTooltip(row: FileRow, fileCount: number, fullMessage: stri
   }
 }
 
+/** Names one file's change in a commit across repos, as the line counts are keyed. */
+export function linesKey(row: Pick<FileRow, 'repo' | 'path' | 'commit'>): string {
+  return `${row.repo}\u0000${row.commit}\u0000${row.path}`
+}
+
 /** Describes a file row: its path (the row shows only the name), then the extension's file tooltip. */
-export function fileTooltip(row: FileRow): string {
+export function fileTooltip(row: FileRow, lines?: readonly [added: number, deleted: number]): string {
   // The extension's file rows show the subject; the whole message is on the commit's own row.
   const subject = row.message?.split('\n')[0]
   const details = formatFileTooltip({
@@ -29,7 +34,8 @@ export function fileTooltip(row: FileRow): string {
     ...(row.date !== undefined ? { date: new Date(row.date) } : {}),
     ...(row.author ? { author: row.author as CommitAuthor } : {}),
     ...(row.commit ? { commitHash: asCommitHash(row.commit) } : {}),
+    ...(lines ? { linesAdded: lines[0], linesDeleted: lines[1] } : {}),
     ...(subject ? { commitMessage: subject as CommitMessage } : {}),
-  }, { ...DEFAULT_DESCRIPTION_FORMAT, showLineChanges: false })
+  }, { ...DEFAULT_DESCRIPTION_FORMAT, showLineChanges: true })
   return details ? `${row.path}\n${details}` : row.path
 }

@@ -95,7 +95,7 @@ Every other view has one row per file. Grouped by Commit Hash, a file is under e
 - Branch Compare: `commitFiles` comes from `git log`, not the diff, so it also has files added and deleted again. Its rows are `ChangedFile`s with a `touch` (the commit, or `pending`).
 - A row with `superseded` isn't the file's newest change: its status says nothing about the file now. Never offer Restore on one.
 - Review marks are per file or per change ([reviewedMarks.ts](src/branch-compare/reviewedMarks.ts)).
-- Orca: `commitRows`. The panel draws only the rows on screen (`rowsInView`), so don't look a row up in the DOM: it may not be there.
+- Orca: `commitRows` holds every row of the grouping, pending ones included. Never take those from `files`: their lines differ. The panel draws only the rows on screen (`rowsInView`), so don't look a row up in the DOM: it may not be there.
 
 ## Path Handling
 
@@ -108,6 +108,12 @@ Every other view has one row per file. Grouped by Commit Hash, a file is under e
 Always use **`execGitWithArgs(args[], cwd)`** — uses `spawn()` with an argument array, no injection risk. For large outputs, stream instead of buffering: `spawnGitLines` in `src/git/gitLogStream.ts` calls you once per line, and `streamGitLogNameStatus` and diff search's `streamGitDiffOutput` build on it. Decode stdout with a streaming `TextDecoder`, never `chunk.toString()`: a chunk can end in the middle of a UTF-8 character.
 
 All of those sit on one primitive, **`spawnGitSettled`** in `src/git/gitSpawn.ts` — the only place that starts a git process. A `no-restricted-syntax` rule flags any call taking the literal `"git"` as its first argument (spawn, execFile, a promisified alias) outside it. Failures reject with **`GitError`** (stderr, exit code, timeout naming `freshFileExplorer.gitTimeout`); in new code read it as `error instanceof Error ? error.message : String(error)`, never `catch (e: any)` with `e.message`.
+
+A full hash is 40 digits in a SHA-1 repo and 64 in a SHA-256 one: match it with `FULL_HASH` (`src/git/commitHash.ts`), never a fixed length. `GIT_DEFAULT_HASH=sha256 npm run test:unit` runs the unit tests on SHA-256 repos, as CI does.
+
+### Line counts
+
+Never add `--numstat` to a `git log` over a time window: git diffs every file's contents to count lines, many times the cost of `--name-status`. [lineCounts.ts](src/git/lineCounts.ts) counts per commit, once, and only for commits whose rows show (`LazyLineCounts` in the extension, `commit.lines` in Orca). A folder or group sum shows only once every file in it is counted. Wrap every `treeView.reveal` in `holdRedraws`: a reveal builds rows, their counts redraw the tree, and VS Code drops a reveal when the whole tree redraws under it.
 
 ## Webview Message Protocol
 

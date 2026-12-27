@@ -52,7 +52,7 @@ function answer(name) {
 }
 
 const answers = {};
-for (const name of ["workspace.current", "compare.load", "fresh.load", "watch.ensure", "commit.messages"]) {
+for (const name of ["workspace.current", "compare.load", "fresh.load", "watch.ensure", "commit.messages", "commit.lines"]) {
   answers[name] = answer(name);
 }
 answers["watch.ensure"] ??= { watching: true };

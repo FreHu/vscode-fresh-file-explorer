@@ -1,9 +1,10 @@
+import type { LineCounts } from "../git/lineCounts";
 import * as path from "path";
 import * as fs from "fs";
 
 import { execGitWithArgs } from "../git/gitOperations";
 import { parseStatusZ, STATUS_Z_ARGS } from "../git/statusPorcelainZ";
-import { COMMIT_NAME_STATUS_PRETTY, createNameStatusLineProcessor, spawnGitLines, streamGitDiffNumstat } from "../git/gitLogStream";
+import { COMMIT_NAME_STATUS_PRETTY, createNameStatusLineProcessor, spawnGitLines } from "../git/gitLogStream";
 import { coreSettings } from "../config/coreSettings";
 import { AbsolutePath, asAbsolutePath } from "../pathTypes";
 import { normalizePath } from "../pathTypes";
@@ -55,11 +56,8 @@ export interface ChangedFile {
   /** Pending entries only: the file's mtime, for date sorting. Unset for deletions. */
   modifiedAt?: Date;
   /**
-   * Working-tree line deltas, set ONLY for pending entries (from the cheap
-   * `git diff --numstat HEAD`). Historical entries never carry these — counting
-   * lines across a commit range needs content diffs, which were deliberately
-   * dropped from the historical path for performance. Untracked files have no
-   * counts (they aren't in the HEAD diff).
+   * Lines of the diff the row opens: the whole comparison's, or on a `touch` that change's own. A
+   * commit's are counted once its row shows (LazyLineCounts). Unset for binary files.
    */
   linesAdded?: number;
   linesDeleted?: number;
@@ -245,28 +243,6 @@ export async function fetchWorkingTreeStatus(
   return parseStatusPorcelainZ(out);
 }
 
-/**
- * Working-tree line deltas from `git diff --numstat HEAD` (staged + unstaged
- * tracked changes), keyed by normalized repo-relative path. Cheap — it diffs
- * only the working tree against HEAD, never a commit range. Untracked files are
- * absent (they aren't in the HEAD diff), so they carry no counts.
- */
-export async function fetchWorkingTreeNumstat(
-  repoFullPath: string,
-): Promise<Map<string, { added: number; deleted: number }>> {
-  const raw = await streamGitDiffNumstat(
-    ["diff", "--numstat", "HEAD"],
-    repoFullPath,
-    coreSettings().gitTimeoutMs(),
-  );
-  // Normalize keys so they match ChangedFile.pathInRepo lookups.
-  const normalized = new Map<string, { added: number; deleted: number }>();
-  for (const [p, counts] of raw) {
-    normalized.set(normalizePath(p), counts);
-  }
-  return normalized;
-}
-
 /** One commit's change of one file. */
 export interface RangeTouch {
   pathInRepo: string;
@@ -317,10 +293,15 @@ export function newestCommits(touches: readonly RangeTouch[]): Map<string, Commi
 
 /**
  * Lists the rows of the Commit Hash grouping: every file under every commit that changed it, and the
- * uncommitted changes of `files`.
+ * uncommitted changes of `files`, with their lines against HEAD (`uncommittedLines`): their group's
+ * rows open that diff, not the whole comparison's.
  */
-export function buildCommitFiles(repoFullPath: AbsolutePath, touches: readonly RangeTouch[], files: readonly ChangedFile[]): ChangedFile[] {
-  const pending = files.filter(f => f.isPending).map((f): ChangedFile => ({ ...f, touch: PENDING_TOUCH }));
+export function buildCommitFiles(repoFullPath: AbsolutePath, touches: readonly RangeTouch[], files: readonly ChangedFile[], uncommittedLines?: ReadonlyMap<string, LineCounts>): ChangedFile[] {
+  const pending = files.filter(f => f.isPending).map((f): ChangedFile => {
+    const lines = uncommittedLines?.get(f.pathInRepo);
+    // An untracked file isn't in the diff: all its lines are uncommitted already.
+    return { ...f, touch: PENDING_TOUCH, ...(f.status === "U" ? {} : { linesAdded: lines?.added, linesDeleted: lines?.deleted }) };
+  });
   const seen = new Set(pending.map(f => f.pathInRepo));
   const committed = touches.map((t): ChangedFile => {
     const superseded = seen.has(t.pathInRepo);
@@ -361,8 +342,8 @@ export function buildChangedFiles(
   committed: Array<{ status: ChangeStatus; pathInRepo: string; renameSource?: string }>,
   workingTree: Array<{ status: ChangeStatus; pathInRepo: string; renameSource?: string }>,
   commitInfo?: Map<string, CommitData>,
-  /** Working-tree line deltas keyed by repo-relative path. Applied to pending entries only. */
-  workingTreeNumstat?: Map<string, { added: number; deleted: number }>,
+  /** Lines of the comparison's diff, by repo-relative path. */
+  lineCounts?: ReadonlyMap<string, LineCounts>,
 ): ChangedFile[] {
   const byPath = new Map<string, ChangedFile>();
 
@@ -380,13 +361,15 @@ export function buildChangedFiles(
       renameSource: entry.renameSource ? normalizePath(entry.renameSource) : undefined,
       isPending: false,
       commit: commitInfo?.get(normalizedPath),
+      linesAdded: lineCounts?.get(normalizedPath)?.added,
+      linesDeleted: lineCounts?.get(normalizedPath)?.deleted,
     });
   }
 
   for (const entry of workingTree) {
     const key = entry.pathInRepo;
     const normalizedPath = normalizePath(entry.pathInRepo);
-    const counts = workingTreeNumstat?.get(normalizedPath);
+    const counts = lineCounts?.get(normalizedPath);
     byPath.set(key, {
       repoFullPath,
       pathInRepo: normalizedPath,

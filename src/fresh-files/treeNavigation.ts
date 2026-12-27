@@ -6,6 +6,7 @@ import { findFileRow, findRow, TreeBuildContext } from "./treeStructureBuilder";
 import { WorkspaceFolderInfo } from "../types";
 import { asAbsolutePath, asNormalizedRepoPath, NormalizedRepoPath } from "../pathTypes";
 import { GroupingMode } from "./groupingMode";
+import { holdRedraws } from "./lazyLineCounts";
 import { findWorkspaceFolderForPath, findRepoForFile } from "../utils/pathUtils";
 import { normalizePath } from "../utils";
 import { log } from "../extension/logger";
@@ -102,7 +103,11 @@ async function findRenderedRow(uri: vscode.Uri, repoFullPath: string, ctx: Revea
  * Returns true if the reveal succeeded; false when the file isn't
  * currently in the tree (filtered out, outside time window, deleted, etc.)
  */
-export async function revealFileInTree(uri: vscode.Uri, focus: boolean, ctx: RevealContext): Promise<boolean> {
+export function revealFileInTree(uri: vscode.Uri, focus: boolean, ctx: RevealContext): Promise<boolean> {
+  return holdRedraws(() => revealFile(uri, focus, ctx));
+}
+
+async function revealFile(uri: vscode.Uri, focus: boolean, ctx: RevealContext): Promise<boolean> {
   if (!ctx.treeView || !ctx.dataLoaded) { return false; }
   if (!focus && !ctx.treeView.visible) { return false; }
   if (uri.scheme !== "file") { return false; }

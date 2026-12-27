@@ -240,53 +240,8 @@ export function streamGitLogNameStatusWithProgress(
 }
 
 /**
- * Stateful line processor for `git diff --numstat` output (no commit headers).
- * Calls `onEntry` for each valid, non-binary line.
- */
-export function createDiffNumstatLineProcessor(
-  onEntry: (fileName: string, added: number, deleted: number) => void,
-): (line: string) => void {
-  return function processLine(rawLine: string) {
-    const line = rawLine.trim();
-    if (!line) {
-      return;
-    }
-    const parts = line.split("\t");
-    if (parts.length !== 3) {
-      return;
-    }
-    const [additions, deletions, filePath] = parts;
-    if (additions === "-" || deletions === "-") {
-      return; // binary
-    }
-    const added = parseInt(additions, 10);
-    const deleted = parseInt(deletions, 10);
-    if (isNaN(added) || isNaN(deleted)) {
-      return;
-    }
-    const fileName = decodeGitPath(filePath);
-    onEntry(fileName, added, deleted);
-  };
-}
-
-/** Streaming `git diff --numstat`. Repo-relative keys. */
-export function streamGitDiffNumstat(
-  args: string[],
-  cwd: string,
-  timeout: number | undefined,
-): Promise<Map<string, { added: number; deleted: number }>> {
-  const map = new Map<string, { added: number; deleted: number }>();
-  const processLine = createDiffNumstatLineProcessor((fileName, added, deleted) => {
-    if (!map.has(fileName)) {
-      map.set(fileName, { added, deleted });
-    }
-  });
-  return spawnGitLines(args, cwd, timeout, processLine).then(() => map);
-}
-
-/**
  * Build a FileMetadata map from a raw name-status snapshot, running fileExists checks.
- * Line counts are omitted (not available until the numstat pass).
+ * Line counts are left out: they're counted per commit once a row shows (lineCounts.ts).
  */
 async function buildPartialMetadataMap(
   snapshot: Map<string, FileTouches>,

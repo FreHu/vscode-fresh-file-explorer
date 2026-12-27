@@ -7,6 +7,8 @@ import { CommitHash, DescriptionFormat, FileMetadata } from "../types";
 import { TreeItemContextValues, createNoteId } from "./treeItemConstants";
 import { OutlineHeading } from "./outline/headingTree";
 import { normalizePath } from "../utils";
+import { asAbsolutePath } from "../pathTypes";
+import { freshLineCounts } from "./lazyLineCounts";
 import type { AgentMediaFileItem, AgentMediaGroupItem, AgentMediaMoreItem } from "../agent-sessions/agentMediaTreeItems";
 
 /** Marks the id of a file row that has files nested under it. */
@@ -205,6 +207,7 @@ constructor(
     format: DescriptionFormat,
     nested: FreshFileItem[] = [],
   ): FreshFileItem {
+    if (format.showLineChanges) { freshLineCounts.fill(asAbsolutePath(uri.fsPath), metadata, true); }
     const item = FreshFileItem.forFile(
       uri, openChangesMode, metadata,
       nested.length > 0 ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None,

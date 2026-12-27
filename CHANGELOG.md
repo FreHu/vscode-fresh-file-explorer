@@ -1,5 +1,21 @@
 # Change Log
 
+## [Unreleased]
+
+### New
+
+- **Line counts on committed files.** Branch Compare shows `+12 -3` on every file, for the diff the row opens; grouped by commit, that commit's change. Fresh Files shows a file's newest change, where it counted pending files only. That is now on by default; turn it off with `freshFileExplorer.description.showLineChanges`. A commit's lines are counted once its files show, so long histories still load at the same speed.
+
+#### Orca plugin
+
+- **Fresh and Compare show the lines each file gained and lost**, pending or committed. Turn it off with Show line changes.
+
+### Fixes
+
+- A renamed file with uncommitted changes shows its line counts, and a new file no longer counts one line too many.
+- In Branch Compare, a file with uncommitted changes shows the lines of the whole comparison, as its diff does, not only the uncommitted ones.
+- **The blame heatmap works in SHA-256 repositories**, where it colored nothing. Line and File History there use each commit's full hash, not its first 40 digits, and full hashes in commit messages are highlighted.
+
 ## [1.22.1]
 
 Only the Orca plugin changed. The VS Code extension is the same as in 1.22.0.

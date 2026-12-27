@@ -6,7 +6,7 @@ import { FileMetadata, asCommitAuthor } from "../types";
 import { coreSettings } from "../config/coreSettings";
 import { execGitWithArgs, fileExists } from "./gitOperations";
 import { parseStatusZ, STATUS_Z_ARGS } from "./statusPorcelainZ";
-import { streamGitDiffNumstat } from "./gitLogStream";
+import { diffLineCounts, untrackedLineCounts, type LineCounts } from "./lineCounts";
 
 /**
  * Collect pending (uncommitted) changes from a git repository
@@ -44,8 +44,7 @@ export async function collectPendingChanges(
   const output = await execGitWithArgs(STATUS_Z_ARGS, repoFullPath, { timeout: coreSettings().gitTimeoutMs() });
   const now = new Date();
 
-  // Collect all tracked file paths (non-untracked, non-deleted) for batch diff
-  const trackedFiles: string[] = [];
+  let anyTracked = false;
   const filePathMap = new Map<string, { status: string; relativePath: string; renameSourceInRepo?: string }>();
 
   for (const { xy: statusCode, pathInRepo: filePath, renameSource } of parseStatusZ(output)) {
@@ -75,28 +74,24 @@ export async function collectPendingChanges(
     // Build full path relative to workspace root
     const fileRelativePath = repoRelativePath ? repoRelativePath + "/" + filePath : filePath;
 
-    // Check if this is a deletion or untracked
-    const isDeleted = statusCode.includes("D");
+    // Untracked files have nothing to diff against
     const isUntracked = statusCode === "??";
 
     // Store the raw XY code (no trimming) so callers can distinguish staged-only
     // ("M ", "A ", "D ") from unstaged-only (" M", " D") and mixed ("MM", "AM", etc.)
     filePathMap.set(filePath, { status: statusCode, relativePath: fileRelativePath, renameSourceInRepo });
 
-    // Collect tracked, non-deleted files for batch diff
-    if (!isDeleted && !isUntracked) {
-      trackedFiles.push(filePath);
-    }
+    if (!isUntracked) { anyTracked = true; }
   }
 
   // Get line statistics for all tracked changes in one command (only if feature is enabled)
   const showLineChanges = coreSettings().showLineChanges();
-  let numstatMap = new Map<string, { added: number; deleted: number }>();
+  let numstatMap = new Map<string, LineCounts>();
 
-  if (showLineChanges && trackedFiles.length > 0) {
+  if (showLineChanges && anyTracked) {
     try {
       log(`Getting numstat for pending changes in ${repoRelativePath || "root"}`);
-      numstatMap = await streamGitDiffNumstat(["diff", "--numstat", "HEAD"], repoFullPath, coreSettings().gitTimeoutMs());
+      numstatMap = await diffLineCounts(repoFullPath, "HEAD");
     } catch (error) {
       log(`Could not get numstat for pending changes: ${error}`, "warn");
     }
@@ -111,12 +106,15 @@ export async function collectPendingChanges(
       const isUntracked = status === "??";
 
       if (isDeleted) {
-        // No file to stat, so no date; no line counts either.
+        // No file to stat, so no date.
+        const lineCounts = numstatMap.get(filePath);
         files.set(relativePath, {
           author: currentUserName ? asCommitAuthor(currentUserName) : undefined,
           status: status,
           isDeleted: true,
           isPending: true,
+          linesAdded: lineCounts?.added,
+          linesDeleted: lineCounts?.deleted,
         });
       } else {
         // For non-deleted files, verify they exist and get their actual modification time
@@ -131,26 +129,7 @@ export async function collectPendingChanges(
             log(`Could not get mtime for ${relativePath}, using current time. Error: ${error}`, "warn");
           }
 
-          let linesAdded: number | undefined;
-          let linesDeleted: number | undefined;
-
-          if (showLineChanges && isUntracked) {
-            // For untracked files, count all lines as additions
-            try {
-              const content = await fs.promises.readFile(fullPath, "utf-8");
-              const lineCount = content.split("\n").length;
-              linesAdded = lineCount;
-              linesDeleted = 0;
-            } catch (error) {
-              // If we can't read the file (binary, permission issue), skip line counts
-              log(`Could not count lines for untracked file ${relativePath}. Error: ${error}`, "warn");
-            }
-          } else {
-            // Use numstat from git diff
-            const lineCounts = numstatMap.get(filePath);
-            linesAdded = lineCounts?.added;
-            linesDeleted = lineCounts?.deleted;
-          }
+          const lineCounts = showLineChanges && isUntracked ? await untrackedLineCounts(fullPath) : numstatMap.get(filePath);
 
           files.set(relativePath, {
             date: fileDate,
@@ -158,8 +137,8 @@ export async function collectPendingChanges(
             status: status,
             isDeleted: false,
             isPending: true,
-            linesAdded,
-            linesDeleted,
+            linesAdded: lineCounts?.added,
+            linesDeleted: lineCounts?.deleted,
             renameSource,
           });
         }

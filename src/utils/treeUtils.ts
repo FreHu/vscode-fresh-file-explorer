@@ -1,11 +1,20 @@
 import * as vscode from "vscode";
+import { holdRedraws } from "../fresh-files/lazyLineCounts";
 import { FreshFileItem, FreshFilesTreeItem } from "../fresh-files/freshFileTreeItems";
 import { log } from "../extension/logger";
 
 /**
  * Helper function to expand tree items - collects all directories and files with nested files first, then expands in batch
  */
-export async function expandItemRecursively(
+export function expandItemRecursively(
+  treeView: vscode.TreeView<FreshFilesTreeItem>,
+  provider: vscode.TreeDataProvider<FreshFilesTreeItem>,
+  item: FreshFileItem,
+): Promise<void> {
+  return holdRedraws(() => expandLevels(treeView, provider, item));
+}
+
+async function expandLevels(
   treeView: vscode.TreeView<FreshFilesTreeItem>,
   provider: vscode.TreeDataProvider<FreshFilesTreeItem>,
   item: FreshFileItem,

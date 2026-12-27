@@ -12,11 +12,12 @@ import { DataCollector, type RepoInfo as CoreRepoInfo } from '../../src/fresh-fi
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { FileMetadata, DatedFileMetadata } from '../../src/types'
 import type { ChangedFile } from '../../src/branch-compare/branchCompareData'
-import { filesByCommit } from '../../src/fresh-files/commitTouches'
+import { everyChange } from '../../src/fresh-files/commitTouches'
 import { fetchComparisonFiles, HEAD_SOURCE, resolveComparisonBase } from '../../src/branch-compare/comparisonFiles'
 import { readFileHistory, toCommitData } from '../../src/logL/fileHistoryData'
 import { formatGitCommand } from '../../src/utils/formatUtils'
 import { getAvailableBranches } from '../../src/git/gitCommitQueries'
+import { CommitLineCounts } from '../../src/git/lineCounts'
 
 export { HEAD_SOURCE }
 
@@ -88,6 +89,22 @@ function byPendingThenDate(a: FileRow, b: FileRow): number {
   return Number(b.pending) - Number(a.pending) || (b.date ?? 0) - (a.date ?? 0)
 }
 
+/** Pairs a change's line counts for its row; undefined when there are none. */
+function linesOf(change: { linesAdded?: number; linesDeleted?: number }): [number, number] | undefined {
+  return change.linesAdded === undefined ? undefined : [change.linesAdded, change.linesDeleted ?? 0]
+}
+
+const commitLines = new CommitLineCounts()
+
+/** Reads the lines of files' changes in commits, in the order asked. */
+export async function loadCommitLines(repo: RepoInfo, files: readonly { commit: string; path: string }[]): Promise<([number, number] | null)[]> {
+  await commitLines.load(repo.repoFullPath, files.map(f => f.commit))
+  return files.map(f => {
+    const counts = commitLines.get(repo.repoFullPath, f.commit, f.path)
+    return counts ? [counts.added, counts.deleted] : null
+  })
+}
+
 /** Turns one entry of DataCollector's absolute-path map into a row relative to the repo. */
 function freshRow(repo: RepoInfo, absolute: AbsolutePath, meta: FileMetadata): FileRow {
   const filePath = path.posix.relative(normalizePath(repo.repoFullPath), absolute)
@@ -102,11 +119,13 @@ function freshRow(repo: RepoInfo, absolute: AbsolutePath, meta: FileMetadata): F
     message: meta.commitMessage,
     commit: meta.commitHash,
     oldPath: meta.renameSource,
+    lines: linesOf(meta),
   }
 }
 
-/** Gives a commit's row its own key: the file has a row under each commit that changed it. */
+/** Gives a commit's row its own key: the file has a row under each commit that changed it. A pending row keeps its own. */
 function commitRow(row: FileRow, superseded: boolean): FileRow {
+  if (row.pending) return row
   return { ...row, key: `${row.key}\u0000${row.commit}`, ...(superseded ? { superseded } : {}) }
 }
 
@@ -123,8 +142,7 @@ export async function loadFresh(repo: RepoInfo, days: number): Promise<RepoFiles
   for (const [file, meta] of pending) {
     shown.set(file, meta)
   }
-  const commitRows = [...filesByCommit(shown, history)].flatMap(([hash, entries]) =>
-    entries.map(([file, meta]) => commitRow(freshRow(repo, file, meta), shown.get(file)?.commitHash !== hash)))
+  const commitRows = everyChange(shown, history).map(([file, meta]) => commitRow(freshRow(repo, file, meta), shown.get(file)?.commitHash !== meta.commitHash))
   const files = [...shown].map(([file, meta]) => freshRow(repo, file, meta)).sort(byPendingThenDate)
   return plainJson({ repo: repoKey(repo), files, commitRows, error: pendingError ?? error?.message })
 }
@@ -146,8 +164,9 @@ export async function loadCompare(repo: RepoInfo, source: string, target: string
       message: f.commit?.message,
       commit: f.commit?.hash,
       oldPath: f.renameSource,
+      lines: linesOf(f),
     })
-    const commitRows = commitFiles?.filter(f => !f.isPending).map(f => commitRow(row(f), f.superseded === true))
+    const commitRows = commitFiles?.map(f => commitRow(row(f), f.superseded === true))
     return plainJson({ repo: key, files: files.map(row).sort(byPendingThenDate), commitRows, commits: mergeCone, base, source })
   } catch (error) {
     return { repo: key, files: [], error: errorText(error) }

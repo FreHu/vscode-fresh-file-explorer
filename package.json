@@ -2567,8 +2567,8 @@
         },
         "freshFileExplorer.description.showLineChanges": {
           "type": "boolean",
-          "default": false,
-          "description": "Show line additions/deletions (+/-) in file descriptions for pending changes."
+          "default": true,
+          "description": "Show line additions/deletions (+/-) in Fresh Files' descriptions: those of the file's newest change. A commit's lines are counted once its files show in the tree."
         },
         "freshFileExplorer.showCurrentBranchSync": {
           "type": "boolean",

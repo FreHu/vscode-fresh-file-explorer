@@ -29,6 +29,7 @@ export function installStubOrca(data) {
       // An answer keyed `name input-as-JSON` answers that input only; a bare `name` answers any.
       // Answers the paged requests (paging.ts) as the worker does: JSON text, here in one part.
       request: async (name, input) => {
+        if (name === "commit.lines" && data.commitLines) return { lines: input.files.map(f => data.commitLines[[input.repo, f.commit, f.path].join("\0")] ?? null) };
         const exact = `${name} ${JSON.stringify(input ?? null)}`;
         const answer = data.answers[exact] !== undefined ? data.answers[exact] : data.answers[name];
         if (answer === undefined) throw new Error(`stub has no answer for ${name}`);

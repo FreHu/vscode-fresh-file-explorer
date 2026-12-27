@@ -33,6 +33,11 @@ export function fileNesting(settings: Record<string, JsonValue>, ignoreCase: boo
     : { problems }
 }
 
+/** Says whether the lists show the lines each change added and deleted; they do unless turned off. */
+export function showsLineChanges(settings: Record<string, JsonValue>): boolean {
+  return settings.showLineChanges !== false
+}
+
 /** Turns the plugin's settings into display options; anything missing or mistyped takes the default. */
 export function displayOptions(settings: Record<string, JsonValue>): CommitDisplayOptions {
   const flag = (key: string, fallback: boolean) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : fallback)

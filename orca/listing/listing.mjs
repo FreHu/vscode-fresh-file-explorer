@@ -120,6 +120,7 @@ for (const shot of SHOTS) {
   page.on("pageerror", error => console.error(`${shot.file}: ${error.message}`));
   await page.addInitScript(installStubOrca, {
     answers: { ...answers, "history.load": { ...historyAnswer, display: { ...display, ...shot.settings } }, "diff.load": { ...data.diff, display } },
+    commitLines: data.commitLines,
     diffRequest: data.diffRequest,
     settings: shot.settings ?? {},
     storage: shot.storage,

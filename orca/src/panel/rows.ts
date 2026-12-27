@@ -134,7 +134,7 @@ function repoNodes(r: RepoFiles, mode: GroupingMode, nesting: FileNesting | unde
   }
   const groups = new Map<string, { info: ReturnType<typeof groupOf>; rows: FileRow[]; newest: number }>()
   // Grouped by commit, a file is under every commit that changed it; elsewhere, in one place.
-  const files = mode === 'Commit Hash' && r.commitRows ? [...r.files.filter(f => f.pending), ...r.commitRows] : r.files
+  const files = (mode === 'Commit Hash' && r.commitRows) || r.files
   for (const row of files) {
     const info = groupOf(row, mode)
     const group = groups.get(info.key) ?? { info, rows: [], newest: 0 }

@@ -12,15 +12,14 @@ import { getMoonPhase, MOON_PHASE_ORDER, type MoonPhase } from "../fresh-files/m
 import { type GroupingMode } from "../fresh-files/groupingMode";
 import { plural } from "../utils/plural";
 import { explorerFileNesting } from "./explorerFileNesting";
+import { freshLinesKnown } from "./lazyLineCounts";
 
-/**
- * Calculate total line changes from items with metadata.
- * Returns undefined if the feature is disabled to avoid unnecessary work.
- */
-function calculateTotalLineChanges<T extends { metadata: FileMetadata }>(
+/** Sums a group's line changes; undefined when they aren't shown or some file's aren't counted yet. */
+function calculateTotalLineChanges<T extends { filePath: AbsolutePath; metadata: FileMetadata }>(
   items: T[],
 ): { added: number; deleted: number } | undefined {
-  if (!ConfigService.getDescriptionFormat().showLineChanges) {
+  const known = freshLinesKnown();
+  if (!known || items.some(item => !known(item.filePath, item.metadata))) {
     return undefined;
   }
   return items.reduce(
@@ -68,8 +67,8 @@ export class GroupingViewBuilder {
     freshFiles: Map<AbsolutePath, FileMetadata>,
     filterPredicate: (metadata: FileMetadata) => boolean,
     keyOf: (metadata: FileMetadata) => K | undefined,
-  ): Map<K, { files: AbsolutePath[]; metadata: FileMetadata }[]> {
-    const groups = new Map<K, { files: AbsolutePath[]; metadata: FileMetadata }[]>();
+  ): Map<K, { filePath: AbsolutePath; metadata: FileMetadata }[]> {
+    const groups = new Map<K, { filePath: AbsolutePath; metadata: FileMetadata }[]>();
     for (const [filePath, metadata] of freshFiles) {
       if (!filterPredicate(metadata)) {
         continue;
@@ -83,7 +82,7 @@ export class GroupingViewBuilder {
         group = [];
         groups.set(key, group);
       }
-      group.push({ files: [filePath], metadata });
+      group.push({ filePath, metadata });
     }
     return groups;
   }
@@ -219,7 +218,7 @@ export class GroupingViewBuilder {
   ): FreshFilesTreeItem[] {
     const commitGroups = Array.from(commitFiles, ([hash, entries]) => [
       hash,
-      entries.filter(([, metadata]) => filterPredicate(metadata)).map(([, metadata]) => ({ metadata })),
+      entries.filter(([, metadata]) => filterPredicate(metadata)).map(([filePath, metadata]) => ({ filePath, metadata })),
     ] as const).filter(([, group]) => group.length > 0);
 
     const sortedCommits = commitGroups.sort((a, b) => {

@@ -42,6 +42,7 @@ import { isSingleCommitComparison } from "../git/refSyntax";
 import { describeSourceRef, getCommitTime } from "../git/gitCommitQueries";
 import { FilesExcludeFilter } from "../fresh-files/filesExcludeFilter";
 import { explorerFileNesting } from "../fresh-files/explorerFileNesting";
+import { LazyLineCounts } from "../fresh-files/lazyLineCounts";
 import { plural } from "../utils/plural";
 import { sortTreeEntries } from "../utils/treeEntrySort";
 import * as path from "path";
@@ -185,6 +186,7 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
   private loadingTokens = new Map<string, number>();
 
   private readonly subscriptions: vscode.Disposable[] = [];
+  private readonly lineCounts = new LazyLineCounts(() => this._onDidChangeTreeData.fire());
 
   /** Snapshot of `repo → branch name` for change-detection on tooltip refresh. */
   private lastSeenBranches = new Map<NormalizedRepoPath, string>();
@@ -1029,6 +1031,12 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
 
   /** One file's row, diffing `refs`: the whole comparison unless a group narrows it. */
   private fileItem(cmp: ResolvedComparison, file: ChangedFile, refs: DiffRefs, nested: BranchCompareFileItem[] = []): BranchCompareFileItem {
+    // A commit's own change isn't in the comparison's diff, so its lines are counted once it shows.
+    if (file.touch && file.commit && !file.isPending && file.linesAdded === undefined) {
+      const counts = this.lineCounts.read(normalizePath(file.repoFullPath), file.commit.hash, file.pathInRepo, true);
+      file.linesAdded = counts?.added;
+      file.linesDeleted = counts?.deleted;
+    }
     return new BranchCompareFileItem(
       file, refs.sourceRef, refs.baseRef, cmp.id, refs.diffMode, this.openChangesMode,
       this.isReviewed(cmp.id, file), ConfigService.getBranchCompareFileIcons(),

@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import { formatExactDateTime, formatDisplayDate } from '../../../src/utils/dateDisplay'
+  import type { FileRow } from 'orca'
   import type { TreeKey, VisibleRow } from './rows'
   import { ROW_HEIGHT, rowsInView, treeKeyAction } from './rows'
   import { fileIconFor, iconSvg } from './fileIcon'
   import { highlightParts } from './search'
-  import { commitTooltip, fileTooltip, messageKey } from './tooltips'
+  import { commitTooltip, fileTooltip, linesKey, messageKey } from './tooltips'
   import CommitHoverCard from './CommitHoverCard.svelte'
   import { Folder, FolderOpen } from 'lucide'
 
@@ -18,6 +19,8 @@
     terms,
     indent = 0,
     messages,
+    commitLines,
+    onneedlines,
     layout,
     onselect,
     ontoggle,
@@ -38,6 +41,10 @@
     indent?: number
     /** Holds the full commit messages loaded so far, by `messageKey`, for the commit rows' tooltips. */
     messages: Record<string, string>
+    /** Holds the lines counted so far for commits' changes, by `linesKey`; null while counts aren't shown. */
+    commitLines: Record<string, [number, number]> | null
+    /** Asks for the lines of the changes on screen that have none yet; unset where a row's own are all there is. */
+    onneedlines?: (rows: FileRow[]) => void
     /** Changes whenever something above this tree may have moved it: the rows of every tree in the panel. */
     layout: unknown
     onselect: (key: string) => void
@@ -65,6 +72,18 @@
   $effect(() => {
     void layout
     measure()
+  })
+
+  function linesOf(row: FileRow): readonly [number, number] | undefined {
+    return commitLines ? row.lines ?? (onneedlines && row.commit ? commitLines[linesKey(row)] : undefined) : undefined
+  }
+  // Waits for a scroll to rest: a commit scrolled past needn't be counted.
+  $effect(() => {
+    if (!commitLines || !onneedlines) return
+    const need = drawn.flatMap(r => (r.kind === 'file' && r.row.commit && !r.row.pending && !linesOf(r.row) ? [r.row] : []))
+    if (!need.length) return
+    const timer = setTimeout(() => onneedlines(need), 100)
+    return () => clearTimeout(timer)
   })
 
   /** Names the commit row whose hover card shows, and where its label sits. */
@@ -202,9 +221,10 @@
         {/if}
         <span class="icon file-icon">{@html iconSvg(fileIconFor(row.row.path))}</span>
         {const level = $derived(heat?.(row.row.date))}
+        {const lines = $derived(linesOf(row.row))}
         <span class={["label", !level && row.row.pending && `pending ${statusClass(row.row.status)}`, { 'deleted-file': row.row.status === 'D' }]}
           style:color={level ? `var(--ffe-age${level})` : undefined}
-          title={fileTooltip(row.row)}>
+          title={fileTooltip(row.row, lines)}>
           {@render marked(row.row.path.slice(row.row.path.lastIndexOf('/') + 1))}
         </span>
         {#if row.showFolder && row.row.path.includes('/')}
@@ -219,6 +239,9 @@
           onclick={event => { event.stopPropagation(); onselect(row.key); onhistory(row.key) }}>
           <i class="codicon codicon-history"></i>
         </button>
+        {#if lines && (lines[0] || lines[1])}
+          <span class="lines">{#if lines[0]}<span class="plus">+{lines[0]}</span>{/if}{#if lines[1]}<span class="minus">−{lines[1]}</span>{/if}</span>
+        {/if}
         {#if display.showDate && row.row.date !== undefined}
           <span class="age" title={formatExactDateTime(new Date(row.row.date))}>{formatDisplayDate(new Date(row.row.date), display.dateFormat)}</span>
         {/if}
@@ -342,6 +365,14 @@
   .spacer {
     flex: 1;
   }
+  .lines {
+    display: inline-flex;
+    gap: 4px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .plus { color: var(--vscode-gitDecoration-addedResourceForeground); }
+  .minus { color: var(--vscode-gitDecoration-deletedResourceForeground); }
   .age,
   .count {
     color: var(--vscode-descriptionForeground);
