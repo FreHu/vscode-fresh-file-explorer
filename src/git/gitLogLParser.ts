@@ -20,6 +20,7 @@
  * We capture the metadata and the raw hunk text for each commit.
  */
 
+import { FULL_HASH } from "./commitHash";
 import { parseCommitDate } from "./gitDateUtils";
 
 export interface GitLogLCommit {
@@ -42,14 +43,17 @@ export interface GitLogLCommit {
   nearestTag?: string | null;
 }
 
+const COMMIT_START = new RegExp(`(?=^commit ${FULL_HASH})`, "m");
+const COMMIT_LINE = new RegExp(`^commit (${FULL_HASH})`);
+
 export function parseGitLogL(raw: string): GitLogLCommit[] {
   const commits: GitLogLCommit[] = [];
-  // Split on "commit <40-char-hash>" boundaries, keep the delimiter
-  const blocks = raw.split(/(?=^commit [0-9a-f]{40})/m).filter(b => b.trim().length > 0);
+  // Split on "commit <full hash>" boundaries, keep the delimiter
+  const blocks = raw.split(COMMIT_START).filter(b => b.trim().length > 0);
 
   for (const block of blocks) {
     const lines = block.split("\n");
-    const hashMatch = lines[0].match(/^commit ([0-9a-f]{40})/);
+    const hashMatch = lines[0].match(COMMIT_LINE);
     if (!hashMatch) { continue; }
     const hash = hashMatch[1];
     const shortHash = hash.slice(0, 8);

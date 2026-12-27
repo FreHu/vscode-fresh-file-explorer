@@ -1,5 +1,6 @@
 // What a diff tab shows, and how the panel and File History ask for one. Pure, so it's tested.
 import type { FileRow } from 'orca'
+import { FULL_HASH } from '../../../src/git/commitHash'
 
 /** Names the working tree as a diff side: the files on disk, uncommitted changes included. */
 export const WORKTREE = 'WORKTREE'
@@ -39,5 +40,5 @@ export function sideLabel(side: string | null): string {
   if (side === WORKTREE) {
     return 'working tree'
   }
-  return /^[0-9a-f]{40}(\^)?$/i.test(side) ? `${side.slice(0, 8)}${side.endsWith('^') ? '^' : ''}` : side
+  return new RegExp(`^${FULL_HASH}\\^?$`, 'i').test(side) ? `${side.slice(0, 8)}${side.endsWith('^') ? '^' : ''}` : side
 }

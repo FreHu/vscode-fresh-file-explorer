@@ -5,10 +5,14 @@
  * boundary of its own. No vscode / process imports — keep it pure.
  */
 
+import { FULL_HASH } from "./commitHash";
+
+const COMMIT_HEADER = new RegExp(`^${FULL_HASH} `);
+
 export interface BlameLineInfo {
   /** 0-indexed line number in the final file. */
   lineIndex: number;
-  /** Full 40-char SHA1 of the commit that last touched this line. */
+  /** Full hash of the commit that last touched this line. */
   sha: string;
   /** Unix timestamp in seconds from the author-time field. */
   timestamp: number;
@@ -33,7 +37,7 @@ export function parseGitBlamePorcelain(output: string): BlameLineInfo[] {
     author: string;
     summary: string;
   }
-  /** Commit sha1 → cached info. Populated on first occurrence. */
+  /** Commit hash → cached info. Populated on first occurrence. */
   const commitCache = new Map<string, CommitInfo>();
 
   const result: BlameLineInfo[] = [];
@@ -49,9 +53,8 @@ export function parseGitBlamePorcelain(output: string): BlameLineInfo[] {
   for (const line of lines) {
     if (!line) continue;
 
-    // Commit header line:  <sha1> <orig_line> <final_line> [<num_lines>]
-    // The sha1 is always 40 hex chars.
-    if (/^[0-9a-f]{40} /.test(line)) {
+    // Commit header line:  <hash> <orig_line> <final_line> [<num_lines>]
+    if (COMMIT_HEADER.test(line)) {
       const parts = line.split(" ");
       currentSha = parts[0];
       currentFinalLine = parseInt(parts[2], 10);

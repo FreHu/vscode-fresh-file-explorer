@@ -1,6 +1,7 @@
 import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
+import { FULL_HASH } from "../../git/commitHash";
 import { GitError, GIT_TIMEOUT_SETTING, spawnGitSettled } from "../../git/gitSpawn";
 import { parseGitLogL } from "../../git/gitLogLParser";
 import { spawnGitLines } from "../../git/gitLogStream";
@@ -162,7 +163,7 @@ suite("spawnGitSettled ignores git config that would break parsing", () => {
 
   test("git log keeps full-hash headers, absolute dates, no decorations or colour", async () => {
     const out = await run("log", "-1");
-    assert.match(out, /^commit [0-9a-f]{40}\n/);
+    assert.match(out, new RegExp(`^commit ${FULL_HASH}\\n`));
     assert.match(out, /^Date: {3}\w{3} \w{3} \d+ /m);
     assert.doesNotMatch(out, /\x1b\[|\(HEAD|ago/);
   });
@@ -171,7 +172,7 @@ suite("spawnGitSettled ignores git config that would break parsing", () => {
     const out = await run("log", "--use-mailmap", "-L", "1,1:a.txt");
     const commits = parseGitLogL(out);
     assert.deepStrictEqual(commits.map(c => c.message.trim()), ["second", "first"]);
-    assert.ok(commits.every(c => /^[0-9a-f]{40}$/.test(c.hash) && !Number.isNaN(c.date.getTime())));
+    assert.ok(commits.every(c => new RegExp(`^${FULL_HASH}$`).test(c.hash) && !Number.isNaN(c.date.getTime())));
   });
 
   test("git diff keeps the a/ and b/ prefixes", async () => {

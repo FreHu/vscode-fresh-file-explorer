@@ -17,9 +17,9 @@ import {
   computeBranchWindow,
   computeAbsoluteWindow,
   detectAllNewFile,
-  UNCOMMITTED_SHA,
   type BucketFn,
 } from "./blameHeatmapCompute";
+import { isUncommittedSha } from "../git/commitHash";
 import { DeletionMarkers, DeletionDecoration } from "./deletionMarkers";
 import { pickBaselineRef } from "./baselineRefPicker";
 import { buildDecorationTypes } from "./heatmapDecorationTypes";
@@ -608,7 +608,7 @@ export class BlameHeatmapController implements vscode.Disposable {
       if (bucket < 0) continue; // pre-branch line — no decoration in branch mode
       // An uncommitted line has no commit to open: git names its author "Not Committed Yet".
       let hoverText = "**Not committed yet**";
-      if (sha !== UNCOMMITTED_SHA) {
+      if (!isUncommittedSha(sha)) {
         const relativeAge = formatRelativeDateLong(new Date(timestamp * 1000));
         const commandArgs = encodeURIComponent(JSON.stringify([sha, repoResult.repoFullPath]));
         const commitLink = `[${sha.slice(0, 7)}](command:freshFileExplorer.openCommitFromBlame?${commandArgs})`;

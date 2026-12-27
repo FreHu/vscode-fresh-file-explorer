@@ -7,16 +7,14 @@
 // decoration creation) and delegates the math here.
 
 import type { BlameLineInfo } from "../git/blameDiffParsers";
+import { isUncommittedSha } from "../git/commitHash";
 import { blameTimestampToBucket } from "./heatmapUtils";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** Holds the SHA `git blame` gives lines that aren't committed yet ("Not Committed Yet"). */
-export const UNCOMMITTED_SHA = "0".repeat(40);
-
 /** Tells whether a blamed line changed since the baseline: a branch commit, or not committed yet. */
 function isBranchLine(sha: string, branchCommitShas: Set<string>): boolean {
-  return sha === UNCOMMITTED_SHA || branchCommitShas.has(sha);
+  return isUncommittedSha(sha) || branchCommitShas.has(sha);
 }
 
 /** A line → bucket mapping. Returns -1 to signal "skip this line" (no decoration). */

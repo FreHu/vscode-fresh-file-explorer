@@ -5,7 +5,6 @@ import {
   computeAbsoluteWindow,
   detectAllNewFile,
   clampDeletionLineIndex,
-  UNCOMMITTED_SHA,
 } from "../../heatmap/blameHeatmapCompute";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -81,16 +80,16 @@ suite("blameHeatmapCompute", () => {
       const old = Math.floor((NOW - 9 * DAY) / 1000);
       const justNow = Math.floor(NOW / 1000);
       const { getBucket, branchLinesInFile } = computeBranchWindow(
-        [line({ sha: "b", timestamp: old }), line({ sha: UNCOMMITTED_SHA, timestamp: justNow })],
+        [line({ sha: "b", timestamp: old }), line({ sha: "0".repeat(40), timestamp: justNow })],
         new Set(["b"]),
         NOW,
       );
       assert.strictEqual(branchLinesInFile, 2);
-      assert.strictEqual(getBucket(UNCOMMITTED_SHA, justNow), 0);
+      assert.strictEqual(getBucket("0".repeat(40), justNow), 0);
     });
 
     test("a file whose every line is uncommitted and absent at the merge base is new", () => {
-      const lines = [line({ sha: UNCOMMITTED_SHA, timestamp: Math.floor(NOW / 1000) })];
+      const lines = [line({ sha: "0".repeat(40), timestamp: Math.floor(NOW / 1000) })];
       assert.strictEqual(detectAllNewFile(lines, new Set(), false, false), true);
     });
   });

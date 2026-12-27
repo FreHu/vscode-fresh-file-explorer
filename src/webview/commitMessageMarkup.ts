@@ -16,7 +16,7 @@ const PATTERNS: readonly (readonly [MessageTokenKind, RegExp])[] = [
   ["trailer", /^(?:[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|Refs?|See|Issue|Bug)(?=:\s)|^(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)(?=:?\s)/gim],
   ["email", /<[^<>\s]+@[^<>\s]+>/g],
   ["issue", /(?<![\w/])(?:[\w.-]+\/[\w.-]+)?#\d+\b/g],
-  ["hash", /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g],
+  ["hash", /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}\b/g],
 ];
 
 /** Non-overlapping tokens sorted by start; an earlier pattern wins an overlap (no issue refs inside a link). */

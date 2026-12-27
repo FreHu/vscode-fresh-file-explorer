@@ -39,6 +39,12 @@ jobs:
       - name: Run unit and extension-host tests
         run: xvfb-run -a npm test
 
+      # Git 3.0 plans SHA-256 for new repositories: hashes of 64 digits, not 40.
+      - name: Run unit tests on SHA-256 repositories
+        run: npm run test:unit
+        env:
+          GIT_DEFAULT_HASH: sha256
+
   # Drives a real VS Code window, so what it renders is checked. The pinned
   # version matches the README screenshots; the other is the VS Code base of
   # current Cursor (`vscodeVersion` in Cursor's resources/app/product.json),

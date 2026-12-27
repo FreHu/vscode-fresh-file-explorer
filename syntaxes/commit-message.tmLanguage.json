@@ -82,7 +82,7 @@
           "name": "constant.numeric.issue.fresh-commit-message"
         },
         {
-          "match": "\\b[0-9a-f]{7,40}\\b(?=[^0-9a-z]|$)",
+          "match": "\\b[0-9a-f]{7,64}\\b(?=[^0-9a-z]|$)",
           "name": "constant.numeric.hash.fresh-commit-message"
         }
       ]

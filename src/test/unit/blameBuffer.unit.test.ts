@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { getBranchFileDeletedHunks, runGitBlamePorcelain } from "../../git/gitCommitQueries";
 import { parseBranchHunks, parseGitBlamePorcelain } from "../../git/blameDiffParsers";
-import { UNCOMMITTED_SHA } from "../../heatmap/blameHeatmapCompute";
+import { isUncommittedSha } from "../../git/commitHash";
 import { createTempRepo, type TempGitRepo } from "../helpers/tempGitRepo";
 
 /** An editor buffer with two unsaved lines typed above a committed file, which is unchanged on disk. */
@@ -28,10 +28,10 @@ suite("blame heatmap reads the editor buffer", () => {
     const lines = parseGitBlamePorcelain(await runGitBlamePorcelain(repo.dir, "f.txt", buffer));
     const byLine = new Map(lines.map(l => [l.lineIndex, l.sha]));
     assert.strictEqual(lines.length, 5);
-    assert.strictEqual(byLine.get(0), UNCOMMITTED_SHA);
-    assert.strictEqual(byLine.get(1), UNCOMMITTED_SHA);
-    assert.notStrictEqual(byLine.get(2), UNCOMMITTED_SHA);
-    assert.notStrictEqual(byLine.get(4), UNCOMMITTED_SHA);
+    assert.ok(isUncommittedSha(byLine.get(0)!));
+    assert.ok(isUncommittedSha(byLine.get(1)!));
+    assert.ok(!isUncommittedSha(byLine.get(2)!));
+    assert.ok(!isUncommittedSha(byLine.get(4)!));
   });
 
   test("the baseline diff numbers added and deleted lines as the buffer has them", async () => {
