@@ -339,11 +339,12 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
     }
     if (opts.targetRepoPaths) {
       // Targeted refresh: remove only affected repos' files, keep other repos intact.
-      this._setFreshFiles(fileMapExcludingRepos(this._freshFiles, opts.targetRepoPaths));
+      const submoduleRoots = this.submoduleRootPaths;
+      this._setFreshFiles(fileMapExcludingRepos(this._freshFiles, opts.targetRepoPaths, submoduleRoots));
       if (opts.preserveHistoricalCache) {
-        this.historicalCache.historicalFiles = fileMapExcludingRepos(this.historicalCache.historicalFiles, opts.targetRepoPaths);
+        this.historicalCache.historicalFiles = fileMapExcludingRepos(this.historicalCache.historicalFiles, opts.targetRepoPaths, submoduleRoots);
       } else {
-        this.historicalCache.clearForRepos(opts.targetRepoPaths);
+        this.historicalCache.clearForRepos(opts.targetRepoPaths, submoduleRoots);
       }
     } else {
       this._setFreshFiles(new Map());
@@ -383,6 +384,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
       currentFiles: this._freshFiles,
       pendingFiles,
       removedPaths,
+      nestedRepoRoots: this.submoduleRootPaths,
       targetRepoPaths,
       failedRepoPaths: failed.map(f => f.normalizedPath),
     }));
@@ -832,13 +834,7 @@ export class FreshFileProvider implements vscode.TreeDataProvider<FreshFilesTree
 
   /** Set of normalized absolute paths that are submodule repository roots. */
   private get submoduleRootPaths(): Set<AbsolutePath> {
-    const set = new Set<AbsolutePath>();
-    for (const repo of this.discovery.resolvedRepos) {
-      if (repo.isSubmodule) {
-        set.add(asAbsolutePath(normalizePath(repo.repoFullPath)));
-      }
-    }
-    return set;
+    return new Set(this.discovery.resolvedRepos.filter(r => r.isSubmodule).map(r => asAbsolutePath(normalizePath(r.repoFullPath))));
   }
 
   /** Bundle the state the structural tree builders need (see treeStructureBuilder.ts). */

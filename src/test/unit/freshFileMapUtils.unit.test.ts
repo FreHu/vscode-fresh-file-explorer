@@ -16,20 +16,26 @@ import {
 const abs = (p: string): AbsolutePath => p as AbsolutePath;
 
 suite("fileInTargetRepo", () => {
-  test("matches an exact repo path", () => {
-    assert.strictEqual(fileInTargetRepo("/work/proj", ["/work/proj"]), true);
+  const sdk = "/work/proj/vendor/sdk";
+
+  test("a submodule's own path belongs to its parent, its files to the submodule", () => {
+    const nested = new Set([sdk]);
+    assert.strictEqual(fileInTargetRepo(sdk, [sdk], nested), false);
+    assert.strictEqual(fileInTargetRepo(sdk, ["/work/proj"], nested), true);
+    assert.strictEqual(fileInTargetRepo(sdk + "/client.ts", [sdk], nested), true);
+    assert.strictEqual(fileInTargetRepo(sdk + "/client.ts", ["/work/proj"], nested), false);
   });
 
   test("matches a file nested under a target repo", () => {
-    assert.strictEqual(fileInTargetRepo("/work/proj/src/a.ts", ["/work/proj"]), true);
+    assert.strictEqual(fileInTargetRepo("/work/proj/src/a.ts", ["/work/proj"], new Set()), true);
   });
 
   test("does not match a sibling repo whose name is a prefix", () => {
-    assert.strictEqual(fileInTargetRepo("/work/proj2/a.ts", ["/work/proj"]), false);
+    assert.strictEqual(fileInTargetRepo("/work/proj2/a.ts", ["/work/proj"], new Set()), false);
   });
 
   test("no match when no target repo contains the path", () => {
-    assert.strictEqual(fileInTargetRepo("/work/other/a.ts", ["/work/proj"]), false);
+    assert.strictEqual(fileInTargetRepo("/work/other/a.ts", ["/work/proj"], new Set()), false);
   });
 });
 
@@ -39,13 +45,13 @@ suite("fileMapExcludingRepos", () => {
       [abs("/work/proj/a.ts"), 1],
       [abs("/work/other/b.ts"), 2],
     ]);
-    const result = fileMapExcludingRepos(map, ["/work/proj"]);
+    const result = fileMapExcludingRepos(map, ["/work/proj"], new Set());
     assert.deepStrictEqual([...result.keys()], [abs("/work/other/b.ts")]);
   });
 
   test("empty targetRepoPaths keeps everything", () => {
     const map = new Map<AbsolutePath, number>([[abs("/work/proj/a.ts"), 1]]);
-    const result = fileMapExcludingRepos(map, []);
+    const result = fileMapExcludingRepos(map, [], new Set());
     assert.strictEqual(result.size, 1);
   });
 });
@@ -160,6 +166,7 @@ suite("mergePendingFiles", () => {
       currentFiles: maps([["/ws/a.ts", 9], ["/ws/stale-pending.ts", 9]]),
       pendingFiles: maps([["/ws/a.ts", 2]]),
       removedPaths: [],
+      nestedRepoRoots: new Set(),
     });
     // Reverted pending (stale-pending.ts) disappears, b.ts restored from baseline,
     // a.ts takes the fresh pending value.
@@ -172,6 +179,7 @@ suite("mergePendingFiles", () => {
       currentFiles: maps([]),
       pendingFiles: maps([["/ws/new.ts", 2]]),
       removedPaths: [abs("/ws/old.ts")],
+      nestedRepoRoots: new Set(),
     });
     assert.deepStrictEqual(result, maps([["/ws/new.ts", 2]]));
   });
@@ -182,6 +190,7 @@ suite("mergePendingFiles", () => {
       currentFiles: maps([["/ws/tgt/stale.ts", 9], ["/ws/other/cur.ts", 5]]),
       pendingFiles: maps([["/ws/tgt/a.ts", 2]]),
       removedPaths: [],
+      nestedRepoRoots: new Set(),
       targetRepoPaths: ["/ws/tgt"],
     });
     // Target repo: baseline + fresh pending, stale pending gone.
@@ -195,9 +204,25 @@ suite("mergePendingFiles", () => {
       currentFiles: maps([["/ws/ok/stale.ts", 9], ["/ws/broken/b.ts", 7], ["/ws/broken/pending.ts", 7]]),
       pendingFiles: maps([]),
       removedPaths: [],
+      nestedRepoRoots: new Set(),
       failedRepoPaths: ["/ws/broken"],
     });
     assert.deepStrictEqual(result, maps([["/ws/ok/a.ts", 1], ["/ws/broken/b.ts", 7], ["/ws/broken/pending.ts", 7]]));
+  });
+
+  test("targeted: a parent and its submodule each keep the other's pending entries", () => {
+    const parentOwned: [string, number][] = [["/ws/a.ts", 5], ["/ws/vendor/sdk", 5]];
+    const submoduleOwned: [string, number][] = [["/ws/vendor/sdk/client.ts", 5]];
+    const refreshOnly = (repo: string, pending: [string, number][]) => mergePendingFiles({
+      historicalFiles: maps([]),
+      currentFiles: maps([...parentOwned, ...submoduleOwned]),
+      pendingFiles: maps(pending),
+      removedPaths: [],
+      targetRepoPaths: [repo],
+      nestedRepoRoots: new Set(["/ws/vendor/sdk"]),
+    });
+    assert.deepStrictEqual(refreshOnly("/ws", parentOwned), maps([...submoduleOwned, ...parentOwned]));
+    assert.deepStrictEqual(refreshOnly("/ws/vendor/sdk", submoduleOwned), maps([...parentOwned, ...submoduleOwned]));
   });
 
   test("targeted: removal applies after the merge", () => {
@@ -206,6 +231,7 @@ suite("mergePendingFiles", () => {
       currentFiles: maps([]),
       pendingFiles: maps([]),
       removedPaths: [abs("/ws/tgt/old.ts")],
+      nestedRepoRoots: new Set(),
       targetRepoPaths: ["/ws/tgt"],
     });
     assert.strictEqual(result.size, 0);

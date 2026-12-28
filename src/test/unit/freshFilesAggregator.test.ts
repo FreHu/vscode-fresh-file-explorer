@@ -95,5 +95,17 @@ suite("freshFilesAggregator", () => {
       assert.strictEqual(api.repoName, "api");  // basename of "packages/api"
       assert.strictEqual(web.repoName, "web");  // basename of "packages/web"
     });
+
+    test("names the submodule, not its parent, for a submodule's commit", () => {
+      const withSubmodule: WorkspaceFolderInfo[] = [
+        { path: asAbsolutePath("/work/shop"), name: "shop", gitRepos: ["", "vendor/sdk"] },
+      ];
+      const files = filesOf([
+        ["/work/shop/vendor/sdk", { commitHash: "a" }],
+        ["/work/shop/vendor/sdk/client.ts", { commitHash: "b" }],
+      ]);
+      const names = aggregateCommits(files, withSubmodule).map(c => [String(c.hash), c.repoName]);
+      assert.deepStrictEqual(Object.fromEntries(names), { a: "shop", b: "sdk" });
+    });
   });
 });

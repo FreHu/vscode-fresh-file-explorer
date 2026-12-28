@@ -9,6 +9,7 @@ import {
   asCommitMessage,
 } from "../types";
 import { AbsolutePath } from "../pathTypes";
+import { findRepoForFile } from "../utils/pathUtils";
 
 /**
  * Pure aggregations over the flat fresh-files map, used to populate the
@@ -55,13 +56,8 @@ export function aggregateCommits(
         if (filePath.startsWith(folder.path)) {
           // For multi-repo workspaces, find the specific repo
           if (folder.gitRepos.length > 1) {
-            const relativePath = filePath.substring(folder.path.length + 1);
-            for (const repoRelPath of folder.gitRepos) {
-              if (repoRelPath === "" || relativePath.startsWith(repoRelPath + "/")) {
-                repoName = repoRelPath === "" ? folder.name : repoRelPath.split("/").pop();
-                break;
-              }
-            }
+            const repo = findRepoForFile(folder, filePath.substring(folder.path.length + 1));
+            repoName = repo && (repo.repoRelativePath.split("/").pop() || folder.name);
           } else {
             repoName = folder.name;
           }

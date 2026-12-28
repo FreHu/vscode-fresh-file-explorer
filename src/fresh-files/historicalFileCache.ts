@@ -4,6 +4,7 @@ import { AbsolutePath, NormalizedRepoPath } from "../pathTypes";
 import { CommitStats, DatedFileMetadata, FileMetadata, WorkspaceFolderInfo } from "../types";
 import type { CacheRepoStats } from "../webview/messages";
 import { listWorkspaceRepos } from "../utils/workspaceRepos";
+import { fileMapExcludingRepos } from "./freshFileMapUtils";
 
 export type { CacheRepoStats };
 
@@ -42,16 +43,11 @@ export class HistoricalFileCache {
    * Clear cache entries and historical file entries for specific repositories only.
    * Used by targeted refreshes that re-load only changed repos.
    */
-  clearForRepos(normalizedRepoPaths: NormalizedRepoPath[]): void {
+  clearForRepos(normalizedRepoPaths: NormalizedRepoPath[], nestedRepoRoots: ReadonlySet<string>): void {
     for (const repoPath of normalizedRepoPaths) {
       this.cache.delete(repoPath);
     }
-    // Remove historicalFiles entries that belong to the cleared repos.
-    for (const absolutePath of this.historicalFiles.keys()) {
-      if (normalizedRepoPaths.some(rp => absolutePath.startsWith(rp + "/") || (absolutePath as string) === (rp as string))) {
-        this.historicalFiles.delete(absolutePath);
-      }
-    }
+    this.historicalFiles = fileMapExcludingRepos(this.historicalFiles, normalizedRepoPaths, nestedRepoRoots);
   }
 
   getEntry(normalizedRepoPath: NormalizedRepoPath): CacheEntry | undefined {

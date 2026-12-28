@@ -3,9 +3,9 @@ import * as path from "path";
 import { normalizePath, type AbsolutePath } from "../pathTypes";
 import type { WorkspaceFolderInfo } from "../types";
 
-/** Checks whether `normalizedFilePath` belongs to any of the given normalized repo paths. */
-export function fileInTargetRepo(normalizedFilePath: string, targetRepoPaths: string[]): boolean {
-  return targetRepoPaths.some(rp => normalizedFilePath.startsWith(rp + "/") || normalizedFilePath === rp);
+/** Checks whether one of the target repos owns the file, as {@link fileBelongsToRepo} decides. */
+export function fileInTargetRepo(normalizedFilePath: string, targetRepoPaths: string[], nestedRepoRoots: ReadonlySet<string>): boolean {
+  return targetRepoPaths.some(rp => fileBelongsToRepo(normalizedFilePath, rp, nestedRepoRoots));
 }
 
 /**
@@ -15,10 +15,11 @@ export function fileInTargetRepo(normalizedFilePath: string, targetRepoPaths: st
 export function fileMapExcludingRepos<V>(
   map: Map<AbsolutePath, V>,
   targetRepoPaths: string[],
+  nestedRepoRoots: ReadonlySet<string>,
 ): Map<AbsolutePath, V> {
   const result = new Map<AbsolutePath, V>();
   for (const [absPath, value] of map) {
-    if (!fileInTargetRepo(absPath, targetRepoPaths)) {
+    if (!fileInTargetRepo(absPath, targetRepoPaths, nestedRepoRoots)) {
       result.set(absPath, value);
     }
   }
@@ -61,12 +62,14 @@ export function mergePendingFiles<V>(opts: {
   currentFiles: Map<AbsolutePath, V>;
   pendingFiles: Map<AbsolutePath, V>;
   removedPaths: AbsolutePath[];
+  /** Repo roots (submodules) that may sit inside other repos. */
+  nestedRepoRoots: ReadonlySet<string>;
   targetRepoPaths?: string[];
   failedRepoPaths?: string[];
 }): Map<AbsolutePath, V> {
-  const { historicalFiles, currentFiles, pendingFiles, removedPaths, targetRepoPaths, failedRepoPaths = [] } = opts;
+  const { historicalFiles, currentFiles, pendingFiles, removedPaths, nestedRepoRoots, targetRepoPaths, failedRepoPaths = [] } = opts;
   const isReset = (absPath: string) =>
-    (!targetRepoPaths || fileInTargetRepo(absPath, targetRepoPaths)) && !fileInTargetRepo(absPath, failedRepoPaths);
+    (!targetRepoPaths || fileInTargetRepo(absPath, targetRepoPaths, nestedRepoRoots)) && !fileInTargetRepo(absPath, failedRepoPaths, nestedRepoRoots);
   const merged = new Map<AbsolutePath, V>();
   for (const [absPath, metadata] of historicalFiles) {
     if (isReset(absPath)) { merged.set(absPath, metadata); }

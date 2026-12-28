@@ -9,7 +9,7 @@ import { asNormalizedRepoPath } from "../../pathTypes";
 const REPO_A = asNormalizedRepoPath("/repos/alpha");
 const REPO_B = asNormalizedRepoPath("/repos/bravo");
 
-/** Minimal RepoInfo — passesScope only reads `normalizedRepoPath`. */
+/** Minimal RepoInfo: the fields passesScope reads. */
 function repo(normalizedRepoPath: ReturnType<typeof asNormalizedRepoPath>): RepoInfo {
   return { normalizedRepoPath } as RepoInfo;
 }
@@ -154,6 +154,19 @@ suite("RepoScopeStore", () => {
 
       // REPO_B has no scope → its files always pass even while REPO_A is scoped.
       assert.strictEqual(store.passesScope("/repos/bravo/anywhere.ts", repos), true);
+    });
+
+    test("a submodule's files follow its own scope, not its parent's", () => {
+      const sdk = asNormalizedRepoPath("/repos/alpha/vendor/sdk");
+      const nested = [repo(REPO_A), { normalizedRepoPath: sdk, isSubmodule: true } as RepoInfo];
+      const store = new RepoScopeStore();
+      store.load();
+      store.setFolderScope(REPO_A, "/repos/alpha/src");
+      assert.strictEqual(store.passesScope("/repos/alpha/vendor/sdk/client.ts", nested), true);
+      assert.strictEqual(store.passesScope("/repos/alpha/vendor/sdk", nested), false, "the parent's entry for it");
+
+      store.setFolderScope(sdk, "/repos/alpha/vendor/sdk/lib");
+      assert.strictEqual(store.passesScope("/repos/alpha/vendor/sdk/client.ts", nested), false);
     });
 
     test("a path not owned by any known repo passes", () => {

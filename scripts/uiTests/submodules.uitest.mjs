@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { buildSubmoduleWorkspace } from "../demo/fixtureRepo.mjs";
 import { openFile, pane, pickQuickInput, runCommand, selectPendingChanges, selectTimeWindow, showOnlyPane } from "../demo/vscodeActions.mjs";
-import { childrenByRoot, git, treeRows, withVSCode } from "./harness.mjs";
+import { childrenByRoot, git, treeRows, waitForLog, withVSCode } from "./harness.mjs";
 
 const SDK = "vendor/payments-sdk";
 const NESTED = "vendor/payments-sdk/vendor/currency-data";
@@ -31,12 +31,15 @@ const FLAT = {
   "freshFileExplorer.autoExpandDepth": 5,
 };
 
+/** Opens the submodule fixture unchanged, as a flat list. */
+const SUBMODULES_AS_BUILT = {
+  window: { width: 1100, height: 900 },
+  settings: FLAT,
+  workspace: ({ stateDir }) => buildSubmoduleWorkspace(join(stateDir, "ws")).main,
+};
+
 test("S1: a submodule is its own repo node, holding its own changes", async () => {
-  await withVSCode("s1-submodule-node", {
-    window: { width: 1100, height: 900 },
-    settings: FLAT,
-    workspace: ({ stateDir }) => buildSubmoduleWorkspace(join(stateDir, "ws")).main,
-  }, async page => {
+  await withVSCode("s1-submodule-node", SUBMODULES_AS_BUILT, async page => {
     await showFreshFiles(page, "Pending changes");
     await rowIn(page, "client.ts").waitFor({ timeout: 20000 });
     const rows = await treeRows(page, "Fresh Files");
@@ -50,12 +53,34 @@ test("S1: a submodule is its own repo node, holding its own changes", async () =
   });
 });
 
+test("S6: saving a file refreshes its own repo and leaves the parent's or submodule's changes listed", async () => {
+  await withVSCode("s6-save-beside-submodule", SUBMODULES_AS_BUILT, async (page, { extensionLog }) => {
+    await showFreshFiles(page, "Pending changes");
+    await rowIn(page, "client.ts").waitFor({ timeout: 20000 });
+    const before = childrenByRoot(await treeRows(page, "Fresh Files"));
+    assert.ok(before["orbit-shop"].includes("payments-sdk"));
+
+    // Saves refresh one repo each: "Collected … from <repo>" is logged once its status is read.
+    const saveEdit = async (fileName, repo) => {
+      const collected = new RegExp(`File saved, refreshing pending changes[\\s\\S]*Collected \\d+ pending files? from ${repo}\\s`);
+      const saves = extensionLog().length;
+      await openFile(page, fileName);
+      await page.locator(".editor-instance .view-lines").click();
+      await page.keyboard.type("// ");
+      await page.keyboard.press("Control+S");
+      await waitForLog(() => extensionLog().slice(saves), collected, 8000);
+      await page.waitForTimeout(500);
+      return childrenByRoot(await treeRows(page, "Fresh Files"));
+    };
+    const afterParent = await saveEdit("search.ts", "orbit-shop/root");
+    assert.deepEqual(afterParent[SDK], ["client.ts"], "saving in the parent keeps the submodule's file");
+    const afterSubmodule = await saveEdit("client.ts", `orbit-shop/${SDK}`);
+    assert.deepEqual(afterSubmodule["orbit-shop"], before["orbit-shop"], "saving in the submodule keeps the parent's entry for it");
+  });
+});
+
 test("S2: a submodule that isn't checked out is listed, never scanned", async () => {
-  await withVSCode("s2-uninitialized", {
-    window: { width: 1100, height: 900 },
-    settings: FLAT,
-    workspace: ({ stateDir }) => buildSubmoduleWorkspace(join(stateDir, "ws")).main,
-  }, async (page, { extensionLog }) => {
+  await withVSCode("s2-uninitialized", SUBMODULES_AS_BUILT, async (page, { extensionLog }) => {
     await showFreshFiles(page, "Pending changes");
     const group = rowIn(page, "Uninitialized submodules (1)");
     await group.waitFor({ timeout: 20000 });

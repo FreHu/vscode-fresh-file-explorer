@@ -17,6 +17,7 @@
 
 ### Fixes
 
+- **Submodules: saving or committing in a repo no longer empties its submodules' lists in Fresh Files**, and a change in a submodule no longer hides the parent's entry for it. They came back only on the next refresh. A folder scope on the parent no longer hides its submodules' files, and the commit filter names the submodule a commit is in, not its parent.
 - A renamed file with uncommitted changes shows its line counts, and a new file no longer counts one line too many.
 - In Branch Compare, a file with uncommitted changes shows the lines of the whole comparison, as its diff does, not only the uncommitted ones.
 - **The blame heatmap works in SHA-256 repositories**, where it colored nothing. Line and File History there use each commit's full hash, not its first 40 digits, and full hashes in commit messages are highlighted.

@@ -99,16 +99,12 @@ export class RepoScopeStore {
     if (this.folderScopes.size === 0) {
       return true;
     }
-    // Find which repo this file belongs to, then check its scope.
-    for (const { normalizedRepoPath } of resolvedRepos) {
-      if (normalizedFilePath.startsWith(normalizedRepoPath + "/") || normalizedFilePath === normalizedRepoPath) {
-        const scope = this.folderScopes.get(normalizedRepoPath);
-        if (scope === undefined) {
-          return true; // No scope for this repo
-        }
-        return normalizedFilePath.startsWith(scope + "/") || normalizedFilePath === scope;
-      }
+    // A submodule comes after the repo it sits in, so the last submodule containing the file owns it.
+    let owner: RepoInfo | undefined;
+    for (const repo of resolvedRepos) {
+      if ((!owner || repo.isSubmodule) && normalizedFilePath.startsWith(repo.normalizedRepoPath + "/")) { owner = repo; }
     }
-    return true;
+    const scope = owner && this.folderScopes.get(owner.normalizedRepoPath);
+    return scope === undefined || normalizedFilePath.startsWith(scope + "/") || normalizedFilePath === scope;
   }
 }
