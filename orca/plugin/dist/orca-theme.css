@@ -59,6 +59,9 @@ html.dark {
   --ffe-diff-added: rgba(46, 160, 67, 0.15);
   --ffe-diff-deleted: rgba(248, 81, 73, 0.15);
   --ffe-diff-hunk: rgba(56, 139, 253, 0.08);
+  --ffe-diff-word-added: rgba(46, 160, 67, 0.45);
+  --ffe-diff-word-deleted: rgba(248, 81, 73, 0.45);
+  --ffe-diff-gap: rgba(255, 255, 255, 0.03);
   /* The file heatmap's colours, freshest first: the extension's freshFileExplorer.heatmap.age1-8. */
   --ffe-age1: #00E5FF;
   --ffe-age2: #26C6DA;
@@ -82,6 +85,9 @@ html.light {
   --ffe-diff-added: rgba(46, 160, 67, 0.12);
   --ffe-diff-deleted: rgba(248, 81, 73, 0.12);
   --ffe-diff-hunk: rgba(9, 105, 218, 0.06);
+  --ffe-diff-word-added: rgba(46, 160, 67, 0.32);
+  --ffe-diff-word-deleted: rgba(248, 81, 73, 0.3);
+  --ffe-diff-gap: rgba(0, 0, 0, 0.03);
   --ffe-age1: #00ACC1;
   --ffe-age2: #0097A7;
   --ffe-age3: #0288D1;
@@ -167,6 +173,10 @@ html.light .tk-column2 { color: #098658; }
 html.light .tk-column3 { color: #0070c1; }
 html.light .tk-column4 { color: #795e26; }
 .tk-delimiter { color: var(--vscode-descriptionForeground); }
+
+/* The words that changed within an edited line. */
+::highlight(ffe-word-added) { background-color: var(--ffe-diff-word-added); }
+::highlight(ffe-word-deleted) { background-color: var(--ffe-diff-word-deleted); }
 
 /* The diff editor's find (Ctrl+F): every match, and the one it's on. Painted with the CSS highlight API, so the code's colours stay. */
 ::highlight(ffe-find) { background-color: var(--vscode-editor-findMatchHighlightBackground); }

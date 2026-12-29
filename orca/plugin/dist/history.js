@@ -14950,7 +14950,8 @@
   extensions(_8, "json geojson har ipynb");
   extensions(b11, "jsonc json5");
   extensions(I5, "css scss less");
-  extensions(j10, "html htm xml svg vue");
+  extensions(j10, "html htm svg vue");
+  extensions(j10, "xml xsd xsl xslt wsdl plist csproj vbproj fsproj props targets slnx nuspec config resx xaml axaml");
   extensions(M15, "svelte");
   extensions(j13, "md markdown mdx");
   extensions(K11, "yaml yml");
@@ -14963,6 +14964,7 @@
   extensions(I12, "sql");
   extensions(ze, "c h");
   extensions(d3, "cc cpp cxx hpp hh");
+  extensions(d3, "cs csx");
   extensions(D12, "ini cfg conf properties editorconfig");
   extensions(N7, "graphql gql");
   extensions(_4, "diff patch");
@@ -14998,7 +15000,7 @@
     if (!tokenize || text.length > 2e6) {
       return lines.map(escapeHtml);
     }
-    const { tokens, token_types: types } = tokenize(text);
+    const { tokens: tokens2, token_types: types } = tokenize(text);
     const out = [];
     let line = "";
     let at2 = 0;
@@ -15016,14 +15018,14 @@
       });
       at2 = end;
     };
-    for (let i3 = 0; i3 + 2 < tokens.length; i3 += 3) {
-      const start = tokens[i3 + 1];
-      const end = tokens[i3 + 2];
+    for (let i3 = 0; i3 + 2 < tokens2.length; i3 += 3) {
+      const start = tokens2[i3 + 1];
+      const end = tokens2[i3 + 2];
       if (start < at2 || end <= start) {
         continue;
       }
       emit(start);
-      emit(end, types[tokens[i3]]);
+      emit(end, types[tokens2[i3]]);
     }
     emit(text.length);
     out.push(line);
@@ -15519,6 +15521,206 @@
     return segments;
   }
 
+  // src/utils/wordDiff.ts
+  var MAX_CELLS = 25e4;
+  var SAME_LINE = 0.5;
+  var SAME_INDENT = 0.01;
+  function align(n3, m8, score) {
+    if (n3 * m8 > MAX_CELLS) {
+      return void 0;
+    }
+    const width = m8 + 1;
+    const best = new Float64Array((n3 + 1) * width);
+    const scores = new Float64Array(n3 * m8);
+    for (let i3 = n3 - 1; i3 >= 0; i3--) {
+      for (let j21 = m8 - 1; j21 >= 0; j21--) {
+        const s4 = scores[i3 * m8 + j21] = score(i3, j21);
+        const skip = Math.max(best[(i3 + 1) * width + j21], best[i3 * width + j21 + 1]);
+        best[i3 * width + j21] = s4 > 0 ? Math.max(skip, s4 + best[(i3 + 1) * width + j21 + 1]) : skip;
+      }
+    }
+    const pairs = [];
+    for (let i3 = 0, j21 = 0; i3 < n3 && j21 < m8; ) {
+      const here = best[i3 * width + j21];
+      const s4 = scores[i3 * m8 + j21];
+      if (s4 > 0 && here === s4 + best[(i3 + 1) * width + j21 + 1]) {
+        pairs.push([i3++, j21++]);
+      } else if (here === best[(i3 + 1) * width + j21]) {
+        i3++;
+      } else {
+        j21++;
+      }
+    }
+    return pairs;
+  }
+  function tokens(line) {
+    return line.match(/[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu) ?? [];
+  }
+  function countTokens(line) {
+    const counts = /* @__PURE__ */ new Map();
+    let length = 0;
+    for (const token of tokens(line)) {
+      if (!token.trim()) {
+        continue;
+      }
+      counts.set(token, (counts.get(token) ?? 0) + 1);
+      length += token.length;
+    }
+    return { counts, length, indent: /^\s*/.exec(line)[0] };
+  }
+  function pairLines(removed, added) {
+    const old = removed.map(countTokens);
+    const now = added.map(countTokens);
+    const likeness = (i3, j21) => {
+      const longer = Math.max(old[i3].length, now[j21].length);
+      if (longer === 0 || Math.min(old[i3].length, now[j21].length) / longer < SAME_LINE) {
+        return 0;
+      }
+      let shared = 0;
+      for (const [token, count] of old[i3].counts) {
+        shared += token.length * Math.min(count, now[j21].counts.get(token) ?? 0);
+      }
+      const part = shared / longer;
+      return part < SAME_LINE ? 0 : old[i3].indent === now[j21].indent ? part + SAME_INDENT : part;
+    };
+    return align(old.length, now.length, likeness) ?? old.slice(0, now.length).flatMap((_12, i3) => likeness(i3, i3) > 0 ? [[i3, i3]] : []);
+  }
+  function changedWords(oldLine, newLine) {
+    const old = tokens(oldLine);
+    const now = tokens(newLine);
+    let head = 0;
+    while (head < old.length && head < now.length && old[head] === now[head]) {
+      head++;
+    }
+    let tail = 0;
+    while (tail < Math.min(old.length, now.length) - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) {
+      tail++;
+    }
+    const kept = align(old.length - head - tail, now.length - head - tail, (i3, j21) => old[head + i3] === now[head + j21] ? old[head + i3].length : 0) ?? [];
+    return {
+      old: unmatched(old, head, tail, new Set(kept.map(([i3]) => head + i3))),
+      new: unmatched(now, head, tail, new Set(kept.map(([, j21]) => head + j21)))
+    };
+  }
+  function unmatched(all, head, tail, kept) {
+    const spans = [];
+    let at2 = 0;
+    let onlySpaceSince = false;
+    all.forEach((token, i3) => {
+      const end = at2 + token.length;
+      if (i3 >= head && i3 < all.length - tail && !kept.has(i3)) {
+        const last = spans.at(-1);
+        if (last && onlySpaceSince) {
+          last.end = end;
+        } else {
+          spans.push({ start: at2, end });
+        }
+        onlySpaceSince = true;
+      } else if (token.trim()) {
+        onlySpaceSince = false;
+      }
+      at2 = end;
+    });
+    return spans;
+  }
+
+  // src/utils/diffSides.ts
+  function sideRows(rows, texts) {
+    const out = [];
+    let i3 = 0;
+    const run = (kind) => {
+      const found = [];
+      while (i3 < rows.length && rows[i3].kind === kind) {
+        found.push(i3++);
+      }
+      return found;
+    };
+    while (i3 < rows.length) {
+      const { kind } = rows[i3];
+      if (kind === "hunk") {
+        out.push({ hunk: i3++ });
+        continue;
+      }
+      if (kind === "context") {
+        out.push({ old: i3, new: i3 });
+        i3++;
+        continue;
+      }
+      const removed = run("deleted");
+      const added = run("added");
+      let o3 = 0;
+      let n3 = 0;
+      const fillTo = (oldEnd, newEnd) => {
+        while (o3 < oldEnd || n3 < newEnd) {
+          out.push({ ...o3 < oldEnd ? { old: removed[o3++] } : {}, ...n3 < newEnd ? { new: added[n3++] } : {} });
+        }
+      };
+      for (const [oldAt, newAt] of pairLines(removed.map((r3) => texts[r3]), added.map((r3) => texts[r3]))) {
+        fillTo(oldAt, newAt);
+        out.push({ old: removed[o3++], new: added[n3++], edited: true });
+      }
+      fillTo(removed.length, added.length);
+    }
+    return out;
+  }
+  function editedWords(sides, texts) {
+    const words = /* @__PURE__ */ new Map();
+    for (const side of sides) {
+      if (side.hunk !== void 0 || !side.edited || side.old === void 0 || side.new === void 0) {
+        continue;
+      }
+      const changed = changedWords(texts[side.old], texts[side.new]);
+      words.set(side.old, changed.old);
+      words.set(side.new, changed.new);
+    }
+    return words;
+  }
+  function hunkWords(hunk) {
+    const rows = [];
+    const texts = [];
+    hunk.split("\n").forEach((line, at2) => {
+      if (line.startsWith("\\")) {
+        return;
+      }
+      const kind = line.startsWith("@@") ? "hunk" : line.startsWith("-") ? "deleted" : line.startsWith("+") ? "added" : "context";
+      rows.push({ kind, at: at2 });
+      texts.push(line.slice(1));
+    });
+    const words = editedWords(sideRows(rows, texts), texts);
+    return new Map([...words].map(([row, spans]) => [rows[row].at, spans.map((s4) => ({ start: s4.start + 1, end: s4.end + 1 }))]));
+  }
+
+  // src/webview/paint.ts
+  function textRange(el, start, end) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let at2 = 0;
+    let started = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent?.length ?? 0;
+      if (!started && start < at2 + length) {
+        range.setStart(node, start - at2);
+        started = true;
+      }
+      if (started && end <= at2 + length) {
+        range.setEnd(node, end - at2);
+        return range;
+      }
+      at2 += length;
+    }
+    return void 0;
+  }
+  function highlightSet(name, priority) {
+    const registry = CSS.highlights;
+    if (!registry || typeof Highlight === "undefined") {
+      return void 0;
+    }
+    const highlight = new Highlight();
+    highlight.priority = priority;
+    registry.set(name, highlight);
+    return highlight;
+  }
+
   // src/webview/commitMessageMarkup.ts
   var PATTERNS = [
     ["code", /`[^`\n]+`/g],
@@ -15526,20 +15728,20 @@
     ["trailer", /^(?:[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|Refs?|See|Issue|Bug)(?=:\s)|^(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)(?=:?\s)/gim],
     ["email", /<[^<>\s]+@[^<>\s]+>/g],
     ["issue", /(?<![\w/])(?:[\w.-]+\/[\w.-]+)?#\d+\b/g],
-    ["hash", /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g]
+    ["hash", /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}\b/g]
   ];
   function tokenizeCommitMessage(text) {
-    const tokens = [];
+    const tokens2 = [];
     for (const [kind, re5] of PATTERNS) {
       for (const m8 of text.matchAll(re5)) {
         const start = m8.index;
         const end = start + m8[0].length;
-        if (!tokens.some((t3) => start < t3.end && end > t3.start)) {
-          tokens.push({ start, end, kind });
+        if (!tokens2.some((t3) => start < t3.end && end > t3.start)) {
+          tokens2.push({ start, end, kind });
         }
       }
     }
-    return tokens.sort((a3, b18) => a3.start - b18.start);
+    return tokens2.sort((a3, b18) => a3.start - b18.start);
   }
   function splitCommitMessage(message) {
     const newline = message.indexOf("\n");
@@ -15550,10 +15752,10 @@
     return { subject: message.slice(0, newline), bodyStart: rest < 0 ? -1 : newline + rest };
   }
   function renderMessageSlice(message, from, to2, searchRanges = []) {
-    const tokens = tokenizeCommitMessage(message).filter((t3) => t3.end > from && t3.start < to2);
+    const tokens2 = tokenizeCommitMessage(message).filter((t3) => t3.end > from && t3.start < to2);
     const ranges = searchRanges.filter(([s4, e3]) => e3 > from && s4 < to2 && e3 > s4);
     const cuts = /* @__PURE__ */ new Set([from, to2]);
-    for (const t3 of tokens) {
+    for (const t3 of tokens2) {
       cuts.add(Math.max(t3.start, from));
       cuts.add(Math.min(t3.end, to2));
     }
@@ -15565,7 +15767,7 @@
     let out = "";
     for (let i3 = 0; i3 < points.length - 1; i3++) {
       const [s4, e3] = [points[i3], points[i3 + 1]];
-      const token = tokens.find((t3) => t3.start <= s4 && e3 <= t3.end);
+      const token = tokens2.find((t3) => t3.start <= s4 && e3 <= t3.end);
       const hit = ranges.some(([rs, re5]) => rs <= s4 && e3 <= re5);
       let piece = html`${message.slice(s4, e3)}`;
       if (hit) {
@@ -15632,13 +15834,13 @@
   expandAllBtn.addEventListener("click", () => {
     timelineEl.querySelectorAll(".commit-row").forEach((r3) => {
       r3.classList.add("expanded");
-      updateChevron(r3);
+      updateExpanded(r3);
     });
   });
   collapseAllBtn.addEventListener("click", () => {
     timelineEl.querySelectorAll(".commit-row").forEach((r3) => {
       r3.classList.remove("expanded");
-      updateChevron(r3);
+      updateExpanded(r3);
     });
   });
   document.addEventListener("keydown", (e3) => {
@@ -15662,13 +15864,13 @@
       e3.preventDefault();
       timelineEl.querySelectorAll(".commit-row").forEach((r3) => {
         r3.classList.remove("expanded");
-        updateChevron(r3);
+        updateExpanded(r3);
       });
     } else if (e3.ctrlKey && e3.key === "*") {
       e3.preventDefault();
       timelineEl.querySelectorAll(".commit-row").forEach((r3) => {
         r3.classList.add("expanded");
-        updateChevron(r3);
+        updateExpanded(r3);
       });
     }
   });
@@ -15702,6 +15904,7 @@
     prevBtn.disabled = false;
     nextBtn.disabled = false;
     timelineEl.innerHTML = "";
+    rowEls.forEach(clearWords);
     rowEls = [];
     highlightedRows = /* @__PURE__ */ new Set();
     commits.forEach((commit, idx) => {
@@ -15756,7 +15959,7 @@
           return;
         }
         row.classList.toggle("expanded");
-        updateChevron(row);
+        updateExpanded(row);
       });
       timelineEl.appendChild(row);
       rowEls.push(row);
@@ -15814,7 +16017,7 @@
       r3.classList.toggle("focused", i3 === idx);
       if (i3 === idx && expand) {
         r3.classList.add("expanded");
-        updateChevron(r3);
+        updateExpanded(r3);
         const stickyHeader = document.querySelector(".sticky-header");
         const headerHeight = stickyHeader ? stickyHeader.getBoundingClientRect().height : 0;
         const rowTop = r3.getBoundingClientRect().top + window.scrollY;
@@ -15823,7 +16026,10 @@
       }
     });
   }
-  function updateChevron(row) {
+  function updateExpanded(row) {
+    if (row.classList.contains("expanded")) {
+      markWords(row);
+    }
     const ch = row.querySelector(".chevron");
     if (!ch) {
       return;
@@ -15858,21 +16064,50 @@
     }
     return "diff-ctx";
   }
+  function plainLine(line) {
+    return /^[+-]/.test(line) ? html`<span class="diff-sign">${line[0]}</span>${line.slice(1)}` : html`${line}`;
+  }
+  var wordMarks = { added: highlightSet("ffe-word-added", 0), deleted: highlightSet("ffe-word-deleted", 0) };
+  var rowMarks = /* @__PURE__ */ new Map();
+  function clearWords(row) {
+    for (const range of rowMarks.get(row) ?? []) {
+      wordMarks.added?.delete(range);
+      wordMarks.deleted?.delete(range);
+    }
+    rowMarks.delete(row);
+  }
+  function markWords(row) {
+    const hunk = commits[Number(row.dataset.idx)]?.hunk;
+    if (!hunk || rowMarks.has(row)) {
+      return;
+    }
+    const lines = row.querySelectorAll("pre.diff > .diff-line");
+    const ranges = [];
+    for (const [at2, spans] of hunkWords(hunk)) {
+      const line = lines[at2];
+      const marks = line.classList.contains("diff-add") ? wordMarks.added : wordMarks.deleted;
+      for (const { start, end } of spans) {
+        const range = textRange(line, start, end);
+        if (range) {
+          marks?.add(range);
+          ranges.push(range);
+        }
+      }
+    }
+    rowMarks.set(row, ranges);
+  }
   function renderHunk(hunk, hunkLines = [], hash) {
     if (!hunk) {
       return '<span style="opacity:0.4">(no diff \u2014 file added or rename only)</span>';
     }
     const lines = hunk.split("\n");
     const coloured = hunkLines.length === 0 && hash ? window.ffeHighlightHunk?.(hunk, hash) : void 0;
-    if (coloured) {
-      return lines.map((line, idx) => `<div class="diff-line ${hunkLineClass(line)}">${coloured[idx] || " "}</div>`).join("");
-    }
     const rangesByLine = new Map(hunkLines.map((l4) => [l4.line, l4.ranges]));
     return lines.map((line, idx) => {
       const ranges = rangesByLine.get(idx);
-      const body = ranges ? highlightSegments(line, ranges) : html`${line}`;
-      return `<span class="${hunkLineClass(line)}">${body}</span>`;
-    }).join("\n");
+      const body = ranges ? highlightSegments(line, ranges) : coloured ? coloured[idx] : plainLine(line);
+      return `<div class="diff-line ${hunkLineClass(line)}">${body || " "}</div>`;
+    }).join("");
   }
   var rowEls = [];
   var searchResult = { matches: [], totalMatches: 0, commitCount: 0, error: null };
@@ -15956,7 +16191,11 @@
       bodyEl.innerHTML = bodyHtml(commit.message, ranges);
     }
     if (preEl) {
+      clearWords(row);
       preEl.innerHTML = renderHunk(commit.hunk, highlight ? highlight.hunkLines : [], commit.hash);
+      if (row.classList.contains("expanded")) {
+        markWords(row);
+      }
     }
   }
   function highlightSegments(text, ranges) {

@@ -26,14 +26,14 @@ Fresh lists the files changed in the last 3 hours, day, week, or any window you 
 
 ## In both lists
 
-- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Grouped by commit, both show that commit's change. Clicking file after file reuses the tab. Ctrl+F finds text in the diff.
+- **Diffs**: click a file (or press Enter) to open its diff in a tab, with syntax colours and line numbers. Compare diffs against the comparison's base; Fresh against HEAD or the file's last commit. Grouped by commit, both show that commit's change. Clicking file after file reuses the tab. Ctrl+F finds text in the diff, Alt+Z turns line wrapping on or off. Within an edited line, the words that changed are marked. A button in the header shows the old and new version side by side, in a tab at least 600 pixels wide.
 - **File History**: the clock on a file's row (or Shift+Enter) opens every commit that touched it, with each commit's change and a chart of lines added and removed.
   - Its buttons open a commit's diff of the file, or compare any two commits.
   - A commit's hash adds the whole commit to Compare, listing every file it changed.
   - Each tag marks the newest commit it first contains, so if you tag releases, you see which one shipped each change.
 - **Open the file**: the other button on the row, or Ctrl+Enter.
 - **Search** (Ctrl+F) keeps the files whose path holds every word you type, with folders opened and matches highlighted. Down moves to the first match, Enter opens its diff, Escape clears.
-- **Group** by folder, flat, author, commit or moon phase. The heatmap toggle colours file names by age.
+- **Group** by folder, flat, author, commit or moon phase. A file's icon has the colour of its change (added, modified, deleted, renamed, untracked); the heatmap toggle colours names by age.
 - **Right-click** a file or folder (or press the menu key) for these:
   - Copy its path, name or link on GitHub, GitLab, Bitbucket or Azure DevOps.
   - Reveal it in your file manager.
@@ -63,6 +63,9 @@ Under the plugin in Orca's Settings:
 - **Nest related files**: `file.spec.ts` shows under `file.ts`, in every grouping but the flat list. On by default.
 - **Nesting patterns**: which files nest, one rule per line, such as `*.ts: ${capture}.spec.ts, ${capture}.test.ts`. Already have `explorer.fileNesting.patterns` in VS Code? Paste it here, braces, commas, comments and all. The panel names any line it can't read and skips it; the other rules still work.
 - **Date format**: relative (`2h`) or exact (`2026-12-14 14:47`).
+- **Wrap long lines in diffs**: on by default. The diff's wrap button and Alt+Z change it too.
+- **Side-by-side diffs**: off by default. The diff's side-by-side button changes it too.
+- **Show line changes**: `+12 −3` beside each file. In Fresh, the lines of its newest change; in Compare, of the whole comparison. On by default.
 - **Show dates**, in the panel and File History.
 - **Show authors** and **Show the git command**, in File History.
 

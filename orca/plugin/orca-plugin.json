@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "fresh-file-explorer",
   "name": "Fresh File Explorer",
-  "version": "1.22.1",
-  "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref or in the last hours or days, with diffs and each file's history.",
+  "version": "1.23.0",
+  "description": "See what you and your agents changed, across every git repository in your workspace: since any branch, tag or commit, or in the last hours or days, with diffs and each file's history. In a bot's workspace, it shows the projects you pick for that bot.",
   "license": "MIT",
   "author": {
     "name": "Frederik Hudák",
@@ -14,23 +14,23 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Fresh File Explorer: what changed lately, across every repo in your workspace folder, beside the panel listing changed files coloured by age"
+    "alt": "Fresh File Explorer: see what you and your agents changed, across every repo, beside the panel listing changed files coloured by age"
   },
   "screenshots": [
     {
       "path": "assets/screenshot-1.png",
-      "alt": "A file's diff with syntax colours, opened from the Compare panel: changes since the v1.0.0 tag, folded, above the files changed against HEAD~5",
-      "caption": "Diffs from any ref, every repo"
+      "alt": "A file's diff with the changed words marked, beside the Compare panel: changes since the v1.0.0 tag, folded, above those since HEAD~5",
+      "caption": "Click a file, see which words changed"
     },
     {
       "path": "assets/screenshot-2.png",
       "alt": "The Fresh panel lists the files changed in the last week, grouped by commit with pending changes first and names coloured by age",
-      "caption": "Recent files, grouped by commit"
+      "caption": "This week's work, commit by commit"
     },
     {
       "path": "assets/screenshot-3.png",
-      "alt": "The Fresh panel grouped by author, with exact dates and times on each file",
-      "caption": "By author, with exact times"
+      "alt": "A file's old and new version side by side, next to the Fresh panel grouped by author",
+      "caption": "Old and new, side by side"
     }
   ],
   "engines": {
@@ -91,6 +91,27 @@
           "Relative dates: 5m, 2h, 3d",
           "Exact dates: 2026-12-14 14:47"
         ]
+      },
+      {
+        "key": "showLineChanges",
+        "title": "Show line changes",
+        "description": "Lines added and deleted, as +12 −3. In Fresh, those of the file's newest change; in Compare, those of the whole comparison.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "wrapDiffLines",
+        "title": "Wrap long lines in diffs",
+        "description": "The diff's wrap button and Alt+Z change this too.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "sideBySideDiffs",
+        "title": "Side-by-side diffs",
+        "description": "The old version on the left, the new one on the right. A narrow tab still shows one column. The diff's side-by-side button changes this too.",
+        "type": "boolean",
+        "default": false
       },
       {
         "key": "showDate",
