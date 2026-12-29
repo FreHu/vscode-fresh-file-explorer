@@ -129,7 +129,8 @@ export async function setPaneExpanded(page, title, expanded) {
   const header = page.locator(".pane-header", { has: page.locator(".title", { hasText: new RegExp(`^${escapeRegExp(title)}$`, "i") }) }).first();
   await header.waitFor();
   if ((await header.getAttribute("aria-expanded")) !== String(expanded)) {
-    await header.click();
+    // The title, not the header's middle: in a narrow sidebar the toolbar's buttons reach that far.
+    await header.locator(".title").click({ position: { x: 5, y: 5 } });
   }
 }
 
