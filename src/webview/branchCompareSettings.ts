@@ -344,7 +344,11 @@ interface DraftRow {
 }
 const drafts: DraftRow[] = [];
 
+/** Closes the open suggestion list. It hangs off <body>, so removing its row leaves it on screen. */
+let closeOpenSuggestions: (() => void) | undefined;
+
 function render(): void {
+  closeOpenSuggestions?.();
   tableBody.innerHTML = "";
   // One repo and nothing pointing elsewhere: the Repo column would repeat one name.
   const singleRepo = repos.length <= 1
@@ -747,6 +751,8 @@ function refCell(
   }
   function open(): void {
     ensureRefs();
+    if (closeOpenSuggestions !== close) { closeOpenSuggestions?.(); }
+    closeOpenSuggestions = close;
     document.body.appendChild(list);
     positionList();
     list.classList.add("open");
@@ -756,6 +762,7 @@ function refCell(
     window.addEventListener("resize", positionList);
   }
   function close(): void {
+    if (closeOpenSuggestions === close) { closeOpenSuggestions = undefined; }
     list.classList.remove("open");
     focusedIdx = -1;
     window.removeEventListener("scroll", positionList, true);

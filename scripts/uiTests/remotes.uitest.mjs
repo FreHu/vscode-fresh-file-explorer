@@ -124,6 +124,17 @@ test("R5: Branch Compare suggests and compares against remote branches", async (
     const frame = await openComparisonsPanel(page);
     await frame.locator("#addBtn").click();
     const target = frame.locator("tr.draft-row:last-child .ref-input[data-field='target']");
+    // The panel can redraw while a suggestion list is open: the list goes with its row.
+    await target.focus();
+    await frame.locator(".suggest-list.open").first().waitFor();
+    const leftOpen = await target.evaluate(input => {
+      const repos = [{ name: "orbit-shop", fullPath: input.dataset.repo }];
+      window.dispatchEvent(new MessageEvent("message", {
+        data: { command: "state", repos, comparisons: [], autoFollow: false, fileIcons: "fileType" },
+      }));
+      return document.querySelectorAll(".suggest-list.open").length;
+    });
+    assert.equal(leftOpen, 0, "a redraw closes the open suggestion list");
     await target.fill("origin/rel");
     await frame.locator(".suggest-list .suggest-item", { hasText: "origin/release/1.1" }).waitFor({ timeout: 10000 });
     await page.keyboard.press("Escape");
