@@ -12,15 +12,15 @@
         "ref": "main",
         "path": "orca/plugin"
       },
-      "description": "What changed lately, across every git repository in your workspace folder: files changed since any ref or in the last hours or days, with diffs and each file's history.",
+      "description": "See what you and your agents changed, across every git repository in your workspace: since any branch, tag or commit, or in the last hours or days, with diffs and each file's history. In a bot's workspace, it shows the projects you pick for that bot.",
       "categories": [
         "git"
       ],
       "releases": [
         {
-          "version": "1.22.1",
-          "commit": "81686b771f3f2737cb10cb8e84eb6a59d9aba543",
-          "contentHash": "6dd79f8203be2b3bcd2bd189d917829d7a2b76498ca6b4f3d82ab078c9952487",
+          "version": "1.23.0",
+          "commit": "bf0f0f89520c1c73860024e4c858ffba2d4ae23d",
+          "contentHash": "4b3a9c2c011efd88ad484c83aaa32f394f114def587a1c9d41b08cdcf79b06da",
           "execution": "trusted-worker",
           "minimumOrca": "1.4.291",
           "name": "Fresh File Explorer",
@@ -63,35 +63,75 @@
             },
             "cover": {
               "path": "orca/plugin/assets/cover.png",
-              "alt": "Fresh File Explorer: what changed lately, across every repo in your workspace folder, beside the panel listing changed files coloured by age",
-              "sha256": "1ab5ddf7ef8b30543cd34d34dd80380fd6f1c92d79f5a0d4847dd26a79013572",
+              "alt": "Fresh File Explorer: see what you and your agents changed, across every repo, beside the panel listing changed files coloured by age",
+              "sha256": "3cf983595c50fc34daabf31b77924fe48f9658158e703b1ff8a91647a1b8e82f",
               "width": 1280,
               "height": 800
             },
             "screenshots": [
               {
                 "path": "orca/plugin/assets/screenshot-1.png",
-                "alt": "A file's diff with syntax colours, opened from the Compare panel: changes since the v1.0.0 tag, folded, above the files changed against HEAD~5",
-                "sha256": "b0adb0e58fb8043ba632f75b7aae9912d9606318e9665d116217aa17fb28f2e1",
+                "alt": "A file's diff with the changed words marked, beside the Compare panel: changes since the v1.0.0 tag, folded, above those since HEAD~5",
+                "sha256": "c60f19901f1187f5d68aaa2ca5feac2bcd002608abf00ac9bf132c744fdeb4bc",
                 "width": 1280,
                 "height": 800
               },
               {
                 "path": "orca/plugin/assets/screenshot-2.png",
                 "alt": "The Fresh panel lists the files changed in the last week, grouped by commit with pending changes first and names coloured by age",
-                "sha256": "4750be6ed770873d3e87b6390267525a7b27b9eadaf6b069d5a7e27deff5611a",
+                "sha256": "ddb8e38cccbd42fe9b52bc9a96d78aa7adbad64c7dde642c4bdcddd25e0fa022",
                 "width": 1280,
                 "height": 800
               },
               {
                 "path": "orca/plugin/assets/screenshot-3.png",
-                "alt": "The Fresh panel grouped by author, with exact dates and times on each file",
-                "sha256": "178043fb0325c7cb248a2fc260d2e0c6c6f22c70251a4c75bd7336352f15f064",
+                "alt": "A file's old and new version side by side, next to the Fresh panel grouped by author",
+                "sha256": "052f7f03d9610062c5065b4a6bf100d93a896d823a181adc52b907d9044bfc55",
                 "width": 1280,
                 "height": 800
               }
             ]
           },
+          "license": "MIT",
+          "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
+          "homepage": "https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca"
+        },
+        {
+          "version": "1.22.1",
+          "commit": "81686b771f3f2737cb10cb8e84eb6a59d9aba543",
+          "contentHash": "6dd79f8203be2b3bcd2bd189d917829d7a2b76498ca6b4f3d82ab078c9952487",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.291",
+          "name": "Fresh File Explorer",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Fresh Files"
+            },
+            {
+              "kind": "customEditors",
+              "name": "File History",
+              "detail": ".ffehistory"
+            },
+            {
+              "kind": "customEditors",
+              "name": "Diff",
+              "detail": ".ffediff"
+            }
+          ],
+          "capabilities": [
+            "workspace:read",
+            "workspace:write",
+            "settings:own"
+          ],
+          "fileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
+          "editorFileTypes": [
+            "ffehistory",
+            "ffediff"
+          ],
           "license": "MIT",
           "repository": "https://github.com/FreHu/vscode-fresh-file-explorer",
           "homepage": "https://github.com/FreHu/vscode-fresh-file-explorer/tree/main/orca"
