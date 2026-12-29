@@ -13,6 +13,7 @@
 - **Diffs wrap long lines.** The button in the diff's header or Alt+Z turns it off, and the choice is kept. Tabs are 4 columns wide, not 8.
 - **Diffs and File History mark the words that changed** within an edited line.
 - **Side-by-side diffs.** A button in the diff's header puts the old version on the left and the new one on the right, and the choice is kept. A tab too narrow for it shows one column.
+- **Diffs colour C# files**, for now with C++ rules, so some C# keywords stay plain. XML files with other extensions (`.csproj`, `.config`, `.resx`, `.xaml`…) are coloured too.
 - **A file's icon has the colour of its change**, committed or not. The heatmap colours only the names, so both show at once.
 
 ### Fixes
