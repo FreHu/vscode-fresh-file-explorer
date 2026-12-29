@@ -62,6 +62,11 @@ export function repoKey(repo: RepoInfo): string {
   return repo.home?.name ?? normalizePath(repo.repoRelPath)
 }
 
+/** Pairs a repo's name with its path, which tells two repos of the same name apart. */
+export function repoPath(repo: RepoInfo): { name: string; path: string } {
+  return { name: repoKey(repo), path: repo.normalizedRepoPath }
+}
+
 function rowKey(repo: string, filePath: string): string {
   return `${repo}\u0000${filePath}`
 }

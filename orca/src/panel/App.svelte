@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BotProjects, FileRow, RepoFiles, RepoRefs } from 'orca'
+  import type { BotProjects, FileRow, RepoFiles, RepoPath, RepoRefs } from 'orca'
   import type { OrcaFrameApi } from 'orca/frame'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
@@ -10,6 +10,7 @@
   import RefField from './RefField.svelte'
   import WorkspacePicker from './WorkspacePicker.svelte'
   import ProjectPicker from './ProjectPicker.svelte'
+  import { onlyRemoved } from './projectChoice'
   import { filesUnder, folderOfKey, menuFor, subtreeKeys, type MenuAction, type MenuItem } from './menu'
   import { plural } from '../../../src/utils/plural'
   import { buildTree, heatLevel, spanDays, visibleRows, type VisibleRow } from './rows'
@@ -210,7 +211,8 @@
         set({ state: 'loading' })
       }
       try {
-        set({ state: 'done', repos: (await request()).repos })
+        const { repos } = await request()
+        set({ state: 'done', repos: repos.filter(r => !removedRepos.has(r.repo)) })
       } catch (error) {
         set({ state: 'failed', message: message(error) })
       }
@@ -246,6 +248,18 @@
     })(),
   }
 
+  /** Holds the workspace's repos as last read. */
+  let workspaceRepos: RepoPath[] = []
+  /** Names the repos taken out of the lists since, so a load already on its way doesn't bring them back. */
+  const removedRepos = new Set<string>()
+  /** Takes repos out of both tabs' lists without reading git. */
+  function dropRepos(names: readonly string[]): void {
+    for (const name of names) removedRepos.add(name)
+    const without = (load: Load): Load => (load.state === 'done' ? { state: 'done', repos: load.repos.filter(r => !removedRepos.has(r.repo)) } : load)
+    freshLoad = without(freshLoad)
+    compareLoads = Object.fromEntries(Object.entries(compareLoads).map(([id, load]) => [id, without(load)]))
+  }
+
   /** Holds the bot whose projects the open list shows, so its choice isn't saved to one focused since. */
   let choosingFor = ''
   async function loadProjects() {
@@ -263,17 +277,19 @@
       return
     }
     forgetRefs()
-    await loadWorkspace()
+    await loadWorkspace(true)
   }
 
-  async function loadWorkspace(): Promise<void> {
-    const answer = await orca.plugin.request('workspace.current').catch(error => ({ error: message(error) }))
+  /** Reads the workspace and the tab on screen. `reuse` keeps what is loaded when repos only left the view. */
+  async function loadWorkspace(reuse = false): Promise<void> {
+    const answer = await orca.plugin.request('workspace.current', { reuse }).catch(error => ({ error: message(error) }))
     if ('error' in answer) {
       // A workspace with no repo still names itself, so the picker stays to switch away from it.
       workspaceName = 'name' in answer ? answer.name ?? null : null
       workspaceBranch = undefined
       botProjects = undefined
       botEmpty = null
+      workspaceRepos = []
       const failed: Load = { state: 'failed', message: answer.error }
       freshLoad = failed
       compareLoads = Object.fromEntries(comparisons.map(c => [c.id, failed]))
@@ -285,6 +301,13 @@
     botEmpty = !botProjects || answer.repos.length ? null
       : botProjects.length ? 'No git repository in the chosen projects.'
       : "Choose the projects this bot works on to see their changes here."
+    const removed = reuse && answer.root === workspaceRoot ? onlyRemoved(workspaceRepos, answer.repos) : undefined
+    workspaceRepos = answer.repos
+    if (removed) {
+      dropRepos(removed)
+      return
+    }
+    removedRepos.clear()
     if (answer.root !== workspaceRoot) {
       // Another workspace: its own comparisons, read fresh; the old ones' files and loaders go.
       comparisons = comparisonsOf(answer.root, answer.base)

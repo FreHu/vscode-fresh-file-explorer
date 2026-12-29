@@ -24,6 +24,7 @@
 
 #### Orca plugin
 
+- **Taking a project out of a bot's view removes it at once**, without reading the other projects again.
 - **A row's menu and the workspace list close when you click elsewhere in Orca**, not only inside the panel.
 
 ## [1.22.1]

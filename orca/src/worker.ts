@@ -9,10 +9,10 @@ import { log, setLogSink } from '../../src/utils/log'
 import { AnswerPages } from './paging'
 import { packRepoFiles } from './wire'
 import { getCommitMessages, getCurrentBranch, getDefaultBranch } from '../../src/git/gitCommitQueries'
-import { botWorkspaces, findBotRepos, isBotHome, projectChoices, readBotProjects, writeBotProjects } from './botRepos'
+import { botWorkspaces, findBotRepos, type FoundRepos, isBotHome, projectChoices, readBotProjects, writeBotProjects } from './botRepos'
 import { isSameBranch, workspaceChoices, workspaceTitle, type OrcaWorkspaceRow } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
-import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCommitLines, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, type RepoInfo } from './repoData'
+import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCommitLines, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, repoPath, type RepoInfo } from './repoData'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
 import { displayOptions, showsLineChanges } from './displaySettings'
@@ -32,21 +32,25 @@ interface Workspace {
 /** Remembers the last discovery per workspace, so a compare or fresh load doesn't rescan folders. */
 const discovered = new Map<string, Workspace>()
 
+/** Remembers the repos found in the projects of the bot shown last, so a changed choice searches only new ones. */
+let foundForBot: FoundRepos = new Map()
+
 /** Holds the later parts of answers too large for one Orca message, until the page fetches them. */
 const pages = new AnswerPages()
 
 /**
  * Reads the focused workspace and its repos. A workspace with no repo to read answers its reason,
  * and its name so the header's picker stays; it isn't remembered, so a `git init` shows on Refresh.
+ * `read` says how much to look up again: nothing, only a bot's newly chosen projects, or everything.
  */
-async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promise<Workspace | { error: string; name?: string }> {
+async function focusedWorkspace(orca: OrcaWorkerApi, read: 'cached' | 'new' | 'all'): Promise<Workspace | { error: string; name?: string }> {
   const context = await orca.host.call('workspace.readContext')
   if (!context?.workspaceId) {
     return { error: 'No workspace is focused.' }
   }
   const cached = discovered.get(context.workspaceId)
-  if (cached && !rediscover) {
-    await ensureWatch(orca, cached, false)
+  if (cached && read === 'cached') {
+    await ensureWatch(orca, cached, 'keep')
     return cached
   }
   const { workspaces } = await orca.host.call('workspace.list')
@@ -59,6 +63,9 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
     return { error: 'This workspace is on another machine. The plugin reads repositories on this computer only.', name }
   }
   const root = asAbsolutePath(row.path)
+  if (read !== 'new') {
+    foundForBot = new Map()
+  }
   const { repos, error, bot }: Pick<Workspace, 'repos' | 'bot'> & { error?: string } = isBotHome(row)
     ? await chosenProjects(workspaces, await hiddenProjects(orca), root)
     : await findWorkspaceRepos(root, row.name)
@@ -69,7 +76,7 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
   }
   const workspace: Workspace = { id: context.workspaceId, name, root, repos, ...(bot ? { bot } : {}) }
   discovered.set(workspace.id, workspace)
-  await ensureWatch(orca, workspace, true)
+  await ensureWatch(orca, workspace, read === 'new' ? 'narrow' : 'restart')
   return workspace
 }
 
@@ -77,7 +84,7 @@ async function focusedWorkspace(orca: OrcaWorkerApi, rediscover: boolean): Promi
 async function chosenProjects(rows: readonly OrcaWorkspaceRow[], hidden: ReadonlySet<string>, home: string): Promise<Required<Pick<Workspace, 'repos' | 'bot'>>> {
   const chosen = await readBotProjects(home)
   const names = chosen === 'all' ? chosen : projectChoices(rows, hidden).filter(p => chosen.includes(p.id)).map(p => p.name)
-  return { repos: await findBotRepos(botWorkspaces(rows, hidden, chosen)), bot: { projects: names } }
+  return { repos: await findBotRepos(botWorkspaces(rows, hidden, chosen), foundForBot), bot: { projects: names } }
 }
 
 /** Finds a bot's workspace in Orca's list by its id, and refuses any other: the choice is written in its folder. */
@@ -127,9 +134,12 @@ let waitingCommit: { sha: string; label?: string; root: string; at: number } | u
 /** Watches only the focused workspace; the panel shows nothing else. */
 let watch: WorkspaceWatch | undefined
 
-/** Starts watching `ws` unless it already is; `restart` picks up repos a rediscovery found. */
-async function ensureWatch(orca: OrcaWorkerApi, ws: Workspace, restart: boolean): Promise<void> {
-  if (watch?.workspaceId === ws.id && !restart) {
+/**
+ * Starts watching `ws` unless it already is. `restart` picks up repos a rediscovery found; `narrow`
+ * drops the repos that left, and restarts only when one joined.
+ */
+async function ensureWatch(orca: OrcaWorkerApi, ws: Workspace, how: 'keep' | 'narrow' | 'restart'): Promise<void> {
+  if (watch?.workspaceId === ws.id && (how === 'keep' || (how === 'narrow' && watch.narrowTo(ws.repos)))) {
     return
   }
   watch?.dispose()
@@ -140,12 +150,12 @@ async function ensureWatch(orca: OrcaWorkerApi, ws: Workspace, restart: boolean)
       orca.panels.post('repos.changed', change)
       return
     }
-    void workspaceBranch(ws).then(branch => orca.panels.post('repos.changed', plainJson({ ...change, branch })))
+    void workspaceBranch(discovered.get(ws.id) ?? ws).then(branch => orca.panels.post('repos.changed', plainJson({ ...change, branch })))
   })
 }
 
 async function requireWorkspace(orca: OrcaWorkerApi): Promise<Workspace> {
-  const ws = await focusedWorkspace(orca, false)
+  const ws = await focusedWorkspace(orca, 'cached')
   if ('error' in ws) {
     throw Object.assign(new Error(ws.error), { code: 'unavailable' })
   }
@@ -166,13 +176,13 @@ export default function activate(orca: OrcaWorkerApi): void {
   setCoreSettings({ ...coreSettings(), showLineChanges: () => lineChanges })
   setLogSink((level, line) => orca.log(level === 'info' ? line : `[${level}] ${line}`))
 
-  orca.panels.handle('workspace.current', async () => {
-    const ws = await focusedWorkspace(orca, true)
+  orca.panels.handle('workspace.current', async input => {
+    const ws = await focusedWorkspace(orca, input?.reuse ? 'new' : 'all')
     if ('error' in ws) {
       return ws
     }
     const branch = await workspaceBranch(ws)
-    return plainJson({ name: ws.name, branch, base: await workspaceBase(ws, branch), root: ws.root, repos: ws.repos.map(repoKey), bot: ws.bot })
+    return plainJson({ name: ws.name, branch, base: await workspaceBase(ws, branch), root: ws.root, repos: ws.repos.map(repoPath), bot: ws.bot })
   })
 
   orca.panels.handle('bot.projects', async () => {
@@ -307,7 +317,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
 
   orca.panels.handle('commit.take', async () => {
-    const ws = await focusedWorkspace(orca, false)
+    const ws = await focusedWorkspace(orca, 'cached')
     const waiting = waitingCommit
     if (!waiting || 'error' in ws || waiting.root !== ws.root || Date.now() - waiting.at > COMMIT_WAIT_MS) {
       return {}
@@ -319,7 +329,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('answer.part', ({ id, index }) => ({ text: pages.part(id, index) }))
 
   orca.panels.handle('watch.ensure', async () => {
-    const ws = await focusedWorkspace(orca, false)
+    const ws = await focusedWorkspace(orca, 'cached')
     return { watching: !('error' in ws) }
   })
 

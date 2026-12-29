@@ -3,11 +3,11 @@
 import { coreSettings, setCoreSettings } from '../../src/config/coreSettings'
 import { asAbsolutePath } from '../../src/pathTypes'
 import { buildTimeWindows, DEFAULT_TIME_WINDOWS } from '../../src/fresh-files/timeWindowUtils'
-import { discoverRepos, loadCommitLines, loadCompare, loadDiff, loadFresh, loadHistory, HEAD_SOURCE, repoKey } from '../src/repoData'
+import { discoverRepos, loadCommitLines, loadCompare, loadDiff, loadFresh, loadHistory, HEAD_SOURCE, repoKey, repoPath } from '../src/repoData'
 import { WORKTREE, type DiffRequest } from '../src/diff/request'
 
 export interface ListingData {
-  workspace: { name: string; root: string; repos: string[] }
+  workspace: { name: string; root: string; repos: { name: string; path: string }[] }
   compare: { repos: unknown[] }
   /** A second comparison, against `opts.release`, for the shots that show several. */
   releaseCompare: { repos: unknown[] }
@@ -44,7 +44,7 @@ export async function collect(root: string, name: string, opts: { target: string
   const diff = { ...(await loadDiff(historyRepo, diffRequest)), request: diffRequest }
   const window = buildTimeWindows(DEFAULT_TIME_WINDOWS).find(w => w.type === 'historical' && w.days === opts.days)
   return {
-    workspace: { name, root, repos: repos.map(repoKey) },
+    workspace: { name, root, repos: repos.map(repoPath) },
     compare: { repos: compare },
     releaseCompare: { repos: releaseCompare },
     fresh: { repos: fresh },

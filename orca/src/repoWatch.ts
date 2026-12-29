@@ -29,7 +29,8 @@ function readBranch(gitDir: string): string | undefined {
 }
 
 export class WorkspaceWatch {
-  private readonly watchers: fs.FSWatcher[] = []
+  /** Holds the open watchers per repo root. */
+  private readonly watchers = new Map<string, fs.FSWatcher[]>()
   /** Kinds of change seen per repo root since the last flush. */
   private readonly changed = new Map<string, Set<RepoChangeKind>>()
   /** `git status` output per repo root at the last check, to tell real changes from ignored files. */
@@ -50,6 +51,7 @@ export class WorkspaceWatch {
       const probed = repo.gitDir && repo.commonDir ? undefined : await probeGitDirs(root)
       const gitDir = normalizePath(repo.gitDir ?? probed?.gitDir ?? `${root}/.git`)
       const commonDir = normalizePath(repo.commonDir ?? probed?.commonDir ?? gitDir)
+      watch.watchers.set(root, [])
       const dirs: WatchedRepoDirs = { root, gitDir, commonDir, branch: readBranch(gitDir) }
       const bases = [root, gitDir, commonDir].filter((base, i, all) =>
         all.indexOf(base) === i && !all.some(other => other !== base && base.startsWith(`${other}/`)))
@@ -84,7 +86,7 @@ export class WorkspaceWatch {
         }
       })
       watcher.on('error', error => log(`Watch on ${base} stopped: ${String(error)}`, 'warn'))
-      this.watchers.push(watcher)
+      this.watchers.get(dirs.root)?.push(watcher)
     } catch (error) {
       log(`Can't watch ${base}: ${String(error)}`, 'warn')
     }
@@ -118,10 +120,29 @@ export class WorkspaceWatch {
     }
   }
 
+  /** Stops watching every repo but `repos`. Says false, changing nothing, when one of those isn't watched yet. */
+  narrowTo(repos: readonly RepoInfo[]): boolean {
+    const keep = new Set(repos.map(r => normalizePath(r.repoFullPath)))
+    if ([...keep].some(root => !this.watchers.has(root))) {
+      return false
+    }
+    for (const root of [...this.watchers.keys()].filter(r => !keep.has(r))) {
+      this.close(root)
+    }
+    return true
+  }
+
+  private close(root: string): void {
+    this.watchers.get(root)?.forEach(w => w.close())
+    this.watchers.delete(root)
+    this.changed.delete(root)
+    this.lastStatus.delete(root)
+  }
+
   dispose(): void {
     clearTimeout(this.timer)
-    for (const watcher of this.watchers) {
-      watcher.close()
+    for (const root of [...this.watchers.keys()]) {
+      this.close(root)
     }
   }
 }

@@ -32,6 +32,13 @@ declare module 'orca' {
     lines?: [added: number, deleted: number]
   }
 
+  /** Names a repo of the workspace. */
+  interface RepoPath {
+    /** The name its rows carry as `repo`. In a bot's view it can change as projects come and go. */
+    name: string
+    path: string
+  }
+
   interface RepoFiles {
     repo: string
     files: FileRow[]
@@ -114,6 +121,8 @@ declare module 'orca' {
     'file.act': { input: FileAct; output: { ok: boolean; reason?: string; absolute?: string; relative?: string; url?: string; failed?: string[] } }
     /** The focused workspace and the git repos found in it. */
     'workspace.current': {
+      /** `reuse` keeps the repos already found in a bot's projects, and looks only in newly chosen ones. */
+      input: { reuse: boolean } | undefined
       /**
        * `branch` is the root repo's (or the only repo's) checked-out branch; unset when detached or
        * there's no one repo. `base` is the branch it most likely forked from (`origin/main`, `main`),
@@ -122,7 +131,7 @@ declare module 'orca' {
        * bot's workspace and names the projects chosen for it, whose repos it shows; none until
        * someone chooses.
        */
-      output: { name: string; branch?: string; base?: string; root: string; repos: string[]; bot?: { projects: 'all' | string[] } } | { error: string; name?: string }
+      output: { name: string; branch?: string; base?: string; root: string; repos: RepoPath[]; bot?: { projects: 'all' | string[] } } | { error: string; name?: string }
     }
     /** Lists the projects the focused bot's view can show, and its choice. `bot` is its workspace's id, for `bot.choose`. */
     'bot.projects': { output: { bot: string; chosen: BotProjects; projects: ProjectChoice[] } }

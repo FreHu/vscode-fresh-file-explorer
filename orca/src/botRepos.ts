@@ -4,7 +4,7 @@ import * as fsp from 'node:fs/promises'
 import type { BotProjects, ProjectChoice } from 'orca'
 import type { RepoInfo } from './repoData'
 import { workspaceTitle, type OrcaWorkspaceRow } from './workspaceList'
-import { DataCollector } from '../../src/fresh-files/dataCollector'
+import { DataCollector, type RepoInfo as CoreRepoInfo } from '../../src/fresh-files/dataCollector'
 import { asAbsolutePath, normalizePath } from '../../src/pathTypes'
 import { log } from '../../src/utils/log'
 
@@ -82,13 +82,24 @@ export function repoNames(repos: readonly { path: string; relPath: string }[]): 
   })
 }
 
-/** Finds the repos in the given workspaces, each one once, and records which workspace holds it. */
-export async function findBotRepos(workspaces: readonly OrcaWorkspaceRow[]): Promise<RepoInfo[]> {
+/** Holds the repos found in each workspace, by its id. */
+export type FoundRepos = Map<string, CoreRepoInfo[]>
+
+/**
+ * Finds the repos in the given workspaces, each one once, and records which workspace holds it.
+ * A workspace in `known` isn't searched again; the others are added to it.
+ */
+export async function findBotRepos(workspaces: readonly OrcaWorkspaceRow[], known: FoundRepos = new Map()): Promise<RepoInfo[]> {
   const found = await Promise.all(workspaces.map(async row => {
     const root = asAbsolutePath(row.path)
+    const here = (repos: CoreRepoInfo[]) => repos.map(repo => ({ repo, workspaceId: row.id, root }))
+    const before = known.get(row.id)
+    if (before) return here(before)
     try {
       const { repos } = await DataCollector.discoverAllRepos([{ path: root, name: row.name, gitRepos: [] }])
-      return repos.filter(r => !r.isUninitialized).map(repo => ({ repo, workspaceId: row.id, root }))
+      const readable = repos.filter(r => !r.isUninitialized)
+      known.set(row.id, readable)
+      return here(readable)
     } catch (error) {
       // One project whose folder is gone must not take the others down with it.
       log(`Can't look for repos in ${root}: ${String(error)}`, 'warn')

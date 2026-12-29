@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { buildFixtureRepo } from '../../scripts/demo/fixtureRepo.mjs'
 import { asAbsolutePath, normalizePath } from '../../src/pathTypes'
-import { botWorkspaces, findBotRepos, isBotHome, projectChoices, readBotProjects, repoNames, writeBotProjects } from './botRepos'
+import { type FoundRepos, botWorkspaces, findBotRepos, isBotHome, projectChoices, readBotProjects, repoNames, writeBotProjects } from './botRepos'
 import { loadFresh, repoKey } from './repoData'
 import { writeRequest } from './requestFiles'
 import type { OrcaWorkspaceRow } from './workspaceList'
@@ -88,6 +88,14 @@ test('a repo that is a workspace and also inside a folder one is listed once, in
   const fresh = await loadFresh(repos[1], 0)
   assert.equal(fresh.repo, 'shop')
   assert.ok(fresh.files.length > 0 && fresh.files.every(f => f.repo === 'shop'))
+})
+
+test('repos found before are kept without searching their folder again', async () => {
+  const known: FoundRepos = new Map()
+  await findBotRepos([shop, all], known)
+  const site = known.get('all')!
+  known.set('all', site.filter(r => r.repoRelPath === 'site'))
+  assert.deepEqual((await findBotRepos([all], known)).map(repoKey), ['code/site'], 'a new search would list shop too')
 })
 
 test("a bot's request files go in its own folder, not in the project's", async () => {
