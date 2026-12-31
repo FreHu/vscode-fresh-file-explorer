@@ -57,9 +57,13 @@ suite("renderStonksTooltip", () => {
   });
 
   test("disabled sections are left out; compare repos follow the file count", () => {
-    const withCompare = { ...frame, compareLines: [{ repoName: "other", repoPath: "/o", values: [12] }] };
+    const withCompare = { ...frame, compareLines: [{ repoName: "other", repoPath: "/o", values: { fileCount: [12], velocity: [7], churn: [1], commitSize: [undefined], aiShare: [80.4], testShare: [undefined] } }] };
     const out = renderStonksTooltip(withCompare, 0, { ...settings, mode: "day", sections: { ...ALL_SECTIONS, churn: false } });
-    assert.ok(out.includes("other: 12"));
+    const text = out.replaceAll("<br>", "\n").replace(/<[^>]+>/g, "");
+    assert.match(text, /other\n/);
+    for (const line of ["Files in repo:  12", "AI-assisted:  80%", "Tests:  –", "Commits/day:  7", "Avg size:  –"]) {
+      assert.ok(text.includes(`${line}\n`), `missing "${line}" in ${text}`);
+    }
     assert.ok(!out.includes("Churn"));
   });
 });

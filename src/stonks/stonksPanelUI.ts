@@ -316,6 +316,11 @@ export function getWebviewHtml(cspSource: string, scriptUri: string, codiconCssU
       width: 100%;
       display: block;
     }
+    .tooltip svg {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+    }
     .tooltip {
       display: none;
       position: absolute;
@@ -370,6 +375,23 @@ export function getWebviewHtml(cspSource: string, scriptUri: string, codiconCssU
       color: var(--vscode-descriptionForeground);
       padding: 40px 0;
       text-align: center;
+    }
+    .empty-title {
+      color: var(--vscode-foreground);
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    .empty-action {
+      margin-top: 14px;
+      padding: 4px 12px;
+      border: none;
+      border-radius: 2px;
+      cursor: pointer;
+      color: var(--vscode-button-foreground);
+      background: var(--vscode-button-background);
+    }
+    .empty-action:hover {
+      background: var(--vscode-button-hoverBackground);
     }
     .controls-help {
       color: var(--vscode-descriptionForeground);
@@ -461,7 +483,8 @@ ${raw(webviewHead({ cspSource, nonce, styles, codiconCssUri, inlineStyles: false
       </div>
       <div id="watchlistBody"></div>
       <div class="toggles">
-        <div class="section-toggle"><label title="Overlay selected repos on the Files in repo chart (time-based modes only)"><input type="checkbox" id="toggleCompareRepos"> Compare repos</label></div>
+        <div class="section-toggle"><label title="Draw several repos in one chart, per day, week or month: Files in repo, AI-assisted share, Tests' share, Commit velocity, Churn rate and Avg commit size. Tick the repos in the list above"><input type="checkbox" id="toggleCompareRepos"> Compare repos</label>
+          <div class="section-options" id="compareHint" style="white-space:normal">None of the ticked charts can compare. Tick Files in repo, AI-assisted share, Tests' share, Commit velocity, Churn rate or Avg commit size.</div></div>
         <div class="section-toggle"><label title="Cumulative number of files in the repository at each commit"><input type="checkbox" id="toggleFileCount" checked> Files in repo</label></div>
         <div class="section-toggle"><label title="Number of lines in the repository, without lockfiles and generated files. Per day, week or month it's a candlestick: the body runs from the first commit's start to the last one's end, the wick shows how far it went in between"><input type="checkbox" id="toggleRepoLines"> Lines in repo</label></div>
         <div class="section-toggle"><label title="Files added, modified, or deleted per commit. Green = net additions, red = net deletions"><input type="checkbox" id="toggleFilesChanged" checked> Files changed</label></div>

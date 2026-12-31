@@ -121,7 +121,9 @@ The heatmap reflects the currently visible data (respecting the time window and 
 
 ## Comparing repos
 
-Enable **Compare repos** in the sidebar, then check individual repos to overlay their "Files in repo" lines on the same chart. Each repo gets a distinct color shown as a swatch next to its name. This only works in time-based modes (per day/week/month) — not per-commit, since commits don't align across repos.
+Tick **Compare repos**, then the repos in the list above it. Each gets its own color, shown next to its name, and these charts draw a line per repo instead of the selected repo's own chart: *Files in repo*, *AI-assisted share*, *Tests' share*, *Commit velocity*, *Churn rate* and *Avg commit size*. The other charts keep showing the selected repo.
+
+It works per day, week or month, not per commit, because commits don't line up across repos. The time axis has every day, week or month in which any compared repo had commits. For the two shares, the commits of every ticked repo are counted, one repo after the other.
 
 ## Interactions
 

@@ -21,7 +21,8 @@ export function positionTooltip(
     tooltipX = clientX - cRect.left - tooltipW - 12;
   }
   tooltip.style.left = tooltipX + "px";
-  tooltip.style.top = (clientY - cRect.top - tooltip.offsetHeight - 8) + "px";
+  // Above the mouse, but never past the top of the page, where a tall one would be cut off.
+  tooltip.style.top = (Math.max(4, clientY - tooltip.offsetHeight - 8) - cRect.top) + "px";
 }
 
 /** Show a status message in `el`, coloured for info or error. */

@@ -5,7 +5,9 @@ import { committerLocalDayHour, DAY_LABELS, heatmapAuthorFilter, HeatmapOptions 
 import { PanController } from "./panController";
 import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
 import { aggregateStonksData as aggregateData } from "./stonksBucketing";
-import { alignCompareSeries, computeBands, CompareLine, LINE_SECTIONS, PADDING, SectionKey, TIMELESS_SECTIONS } from "./stonksLayout";
+import { alignCompareSeries, COMPARED_SECTIONS, fillBuckets } from "./stonksCompare";
+import { describeNoCommits, EmptyState } from "./stonksEmpty";
+import { computeBands, LINE_SECTIONS, PADDING, SectionKey, TIMELESS_SECTIONS } from "./stonksLayout";
 import { plural } from "../utils/plural";
 import { fillRepoLines } from "./stonksCandles";
 import { commitsBehind, findHotspots, Hotspot, renderHotspotTooltip } from "./stonksHotspots";
@@ -47,6 +49,33 @@ let maximized: SectionKey | null = null;
 let compareRepos = false;
 let compareSelectedPaths = new Set<string>();
 let compareData: StonksRepoSeries[] = [];
+/** Commits still to be counted in each compared repo. */
+const comparedLinesLeft = new Map<string, number>();
+
+/** Lists the ticked repos' data while comparing; the charted repo's is the one its own counts go to. */
+function comparedRepos(): StonksRepoSeries[] {
+  if (!compareRepos || xAxisMode === "commit") { return []; }
+  return compareData
+    .filter(c => compareSelectedPaths.has(c.repoPath))
+    .map(c => c.repoPath === selectedRepoPath ? { ...c, data: rawData } : c);
+}
+
+/**
+ * Rebuilds the points on the time axis: the charted repo's, and while comparing also the days, weeks
+ * or months when only another repo had commits. A zoom is by position, so it ends when the axis changes.
+ */
+function rebuildPoints(): void {
+  const own = aggregateData(rawData, xAxisMode);
+  const others = own.length === 0 ? [] : comparedRepos().flatMap(c => aggregateData(c.data, xAxisMode).map(d => d.date));
+  const points = others.length > 0 ? fillBuckets(own, others) : own;
+  if (points.length !== currentData.length) {
+    zoomStack.length = 0;
+    panCtrl.offset = Number.MAX_SAFE_INTEGER;
+  }
+  currentData = points;
+  derivedCache = null;
+  updateZoomSelect();
+}
 
 // Progress of counting lines, shown in the labels of the sections that need it
 let linesLeft = 0;
@@ -200,6 +229,7 @@ function renderWatchlist(): void {
       cb.addEventListener("change", () => {
         if (cb.checked) { compareSelectedPaths.add(repo.path); }
         else { compareSelectedPaths.delete(repo.path); }
+        renderWatchlist();
         postMessage({ command: "requestCompareData" });
       });
       nameEl.appendChild(cb);
@@ -283,6 +313,11 @@ const maxTicksInput = bindNumberInput("maxTicks", 100, 10000, v => { maxVisibleT
 
 // ── Message handling ──────────────────────────────────────────────────────────
 
+/** Ticks the charted repo when comparing starts with none ticked: an empty comparison would look broken. */
+function compareChartedRepo(): void {
+  if (compareRepos && compareSelectedPaths.size === 0 && selectedRepoPath) { compareSelectedPaths.add(selectedRepoPath); }
+}
+
 function handleSetRepos(repos: StonksRepoTicker[], selectedPath?: string): void {
   repoTickers = repos;
   // Adopt the host's selection — it survives webview recreation, ours doesn't.
@@ -292,6 +327,7 @@ function handleSetRepos(repos: StonksRepoTicker[], selectedPath?: string): void 
     // Auto-select first repo if nothing selected yet
     selectedRepoPath = repos[0].path;
   }
+  compareChartedRepo();
   renderWatchlist();
 }
 
@@ -308,11 +344,9 @@ function handleSetTimeWindows(options: { label: string; days: number | undefined
 
 function handleSetData(data: StonksDataPoint[]): void {
   rawData = data;
-  currentData = aggregateData(rawData, xAxisMode);
   zoomStack.length = 0;
   panCtrl.offset = Number.MAX_SAFE_INTEGER;
-  derivedCache = null;
-  updateZoomSelect();
+  rebuildPoints();
   rebuildHeatmapAuthorCheckboxes();
   // Update selected repo's ticker from latest data point
   if (data.length > 0 && selectedRepoPath) {
@@ -341,28 +375,36 @@ function requestLineCounts(): void {
   const on = [...LINE_SECTIONS].some(key => sections[key]);
   linesLeft = on ? rawData.length : 0;
   linesFailed = 0;
-  postMessage({ command: "countLines", on, repoSize: sections.repoLines, files: sections.hotspots });
+  comparedLinesLeft.clear();
+  const others = sections.aiShare || sections.testShare ? comparedRepos().filter(c => c.repoPath !== selectedRepoPath) : [];
+  for (const { repoPath, data } of others) { comparedLinesLeft.set(repoPath, data.length); }
+  postMessage({ command: "countLines", on, repoSize: sections.repoLines, files: sections.hotspots, compare: others.map(c => c.repoPath) });
 }
 
 /** Redraws after new counts. The points stay the same ones, so the zoom and pan still fit. */
 function applyLineCounts(): void {
   if (typeof repoLinesNow === "number") { fillRepoLines(rawData, repoLinesNow, linesLeft === 0); }
-  currentData = aggregateData(rawData, xAxisMode);
-  derivedCache = null;
+  rebuildPoints();
   render();
   showPointDetails();
 }
 
-function handleSetLineCounts({ lines, files, left, failed }: StonksLineCounts): void {
-  for (const [hash, ofCommit] of Object.entries(files ?? {})) { commitFiles.set(hash, ofCommit); }
-  for (const point of rawData) {
+function handleSetLineCounts(repoPath: string, { lines, files, left, failed }: StonksLineCounts): void {
+  const charted = repoPath === selectedRepoPath;
+  const points = charted ? rawData : compareData.find(c => c.repoPath === repoPath)?.data ?? [];
+  for (const point of points) {
     const counted = point.hash === undefined ? undefined : lines[point.hash];
     if (!counted) { continue; }
     [point.linesAdded, point.linesDeleted, point.codeLines, point.testLines] = counted;
     point.aiLines = point.aiCommits ? counted[0] + counted[1] : 0;
   }
-  linesLeft = left;
-  linesFailed = failed;
+  if (charted) {
+    for (const [hash, ofCommit] of Object.entries(files ?? {})) { commitFiles.set(hash, ofCommit); }
+    linesLeft = left;
+    linesFailed = failed;
+  } else {
+    comparedLinesLeft.set(repoPath, left);
+  }
   applyLineCounts();
 }
 
@@ -427,6 +469,8 @@ function handleSetConfig(c: StonksConfig): void {
 
 function handleSetCompareData(series: StonksRepoSeries[]): void {
   compareData = series;
+  rebuildPoints();
+  if (sections.aiShare || sections.testShare) { requestLineCounts(); }
   render();
 }
 
@@ -437,7 +481,7 @@ window.addEventListener("message", (event: MessageEvent<StonksToWebview>) => {
     case "setTimeWindows": handleSetTimeWindows(msg.options, msg.selectedDays); break;
     case "setData": handleSetData(msg.data); break;
     case "setCompareData": handleSetCompareData(msg.series); break;
-    case "setLineCounts": handleSetLineCounts(msg.counts); break;
+    case "setLineCounts": handleSetLineCounts(msg.repoPath, msg.counts); break;
     case "setRepoLines": handleSetRepoLines(msg.lines); break;
     case "setRepoFiles": handleSetRepoFiles(msg.paths); break;
     case "setLoading": handleSetLoading(msg.loading); break;
@@ -696,6 +740,7 @@ const compareReposCheckbox = document.getElementById("toggleCompareRepos") as HT
 if (compareReposCheckbox) {
   compareReposCheckbox.addEventListener("change", () => {
     compareRepos = compareReposCheckbox.checked;
+    compareChartedRepo();
     sendConfig();
     renderWatchlist();
     if (compareRepos) {
@@ -703,6 +748,7 @@ if (compareReposCheckbox) {
     } else {
       compareSelectedPaths.clear();
       compareData = [];
+      rebuildPoints();
       render();
     }
   });
@@ -750,12 +796,51 @@ function zoomCacheKey(): string {
   return `${zoomStack.length}:${t.start}:${t.end}`;
 }
 
+const compareHint = document.getElementById("compareHint");
+
+/** Says why there's nothing to draw, or returns undefined when there is. */
+function emptyState(points: StonksDataPoint[]): EmptyState | undefined {
+  if (points.length === 0) {
+    const windows = Array.from(timeWindowSelect.options, o => ({ label: o.textContent ?? "", days: Number(o.value) }));
+    return describeNoCommits(repoTickers.find(r => r.path === selectedRepoPath), windows, Number(timeWindowSelect.value), new Date());
+  }
+  const ticked = SECTION_TOGGLE_DEFS.filter(({ key }) => sections[key]);
+  if (ticked.length === 0) { return { title: "No chart is ticked", detail: "Pick one or more on the right." }; }
+  if (xAxisMode !== "commit" && ticked.every(({ key }) => COMMIT_ONLY_KEYS.has(key))) {
+    return { title: "Nothing to draw on this time axis", detail: "The ticked charts work per commit only." };
+  }
+  return undefined;
+}
+
+function showEmptyState({ title, detail, window }: EmptyState): void {
+  chartContainer.style.display = "none";
+  emptyDiv.style.display = "";
+  panCtrl.update(0);
+  const line = (className: string, text: string) => {
+    const el = document.createElement("div");
+    el.className = className;
+    el.textContent = text;
+    return el;
+  };
+  emptyDiv.replaceChildren(line("empty-title", title), line("empty-detail", detail));
+  if (window) {
+    const button = document.createElement("button");
+    button.className = "empty-action";
+    button.textContent = `Show ${window.label}`;
+    button.addEventListener("click", () => {
+      timeWindowSelect.value = String(window.days);
+      timeWindowSelect.dispatchEvent(new Event("change"));
+    });
+    emptyDiv.appendChild(button);
+  }
+}
+
 function render() {
+  compareHint?.classList.toggle("visible", compareRepos && !COMPARED_SECTIONS.some(key => sections[key]));
   const allVisible = getVisibleData();
-  if (allVisible.length === 0) {
-    chartContainer.style.display = "none";
-    emptyDiv.style.display = "";
-    panCtrl.update(0);
+  const empty = emptyState(allVisible);
+  if (empty) {
+    showEmptyState(empty);
     return;
   }
   emptyDiv.style.display = "none";
@@ -778,12 +863,8 @@ function render() {
   const volumes = visibleData.map(d => d.filesChanged);
   const series = sliceSeries(derivedCache.series, pageStart, pageEnd);
 
-  // ── Compare repos: align other repos' fileCount to visible date buckets ───
-  const isCompareActive = compareRepos && xAxisMode !== "commit" && compareData.length > 0;
-  let compareSeries: CompareLine[] = [];
-  if (isCompareActive) {
-    compareSeries = alignCompareSeries(visibleData, compareData.filter(c => compareSelectedPaths.has(c.repoPath)), xAxisMode);
-  }
+  // ── Compare repos: each one's values at the visible buckets ───────────────
+  const compareSeries = alignCompareSeries(visibleData, comparedRepos(), xAxisMode);
 
   // Available height: viewport minus header/toggles/padding above the chart container
   // Reserve space for body bottom padding (20px) and pan scrollbar (16px) so nothing overflows
@@ -792,7 +873,7 @@ function render() {
   const bodyPaddingBottom = 20;
   const availableH = window.innerHeight - containerTop - scrollbarReserve - bodyPaddingBottom;
 
-  const layout = (enabled: Record<SectionKey, boolean>) => computeBands(availableH, enabled, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed, repoSize: repoLinesNow === undefined ? "counting" : repoLinesNow === null ? "failed" : "known" });
+  const layout = (enabled: Record<SectionKey, boolean>) => computeBands(availableH, enabled, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed, comparedLinesLeft: [...comparedLinesLeft.values()].reduce((sum, left) => sum + left, 0), repoSize: repoLinesNow === undefined ? "counting" : repoLinesNow === null ? "failed" : "known" });
   let bands = layout(sections);
   const alone = bands.find(b => b.key === maximized);
   // Switched off, or not available on this time axis: the others come back.
@@ -1068,12 +1149,10 @@ svg.addEventListener("dragstart", (e: Event) => { e.preventDefault(); });
 function applyXAxisMode(mode: XAxisMode): void {
   xAxisMode = mode;
   xAxisSelect.value = mode;
-  currentData = aggregateData(rawData, mode);
+  updateCommitOnlyToggles();
   zoomStack.length = 0;
   panCtrl.offset = Number.MAX_SAFE_INTEGER;
-  derivedCache = null;
-  updateCommitOnlyToggles();
-  updateZoomSelect();
+  rebuildPoints();
   renderWatchlist();
   render();
 }

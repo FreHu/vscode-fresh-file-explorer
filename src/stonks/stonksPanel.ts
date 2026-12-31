@@ -31,6 +31,8 @@ export class StonksPanel {
   private _lineCountDone: Promise<void> = Promise.resolve();
   /** Each repo's lines at the HEAD they were counted for. */
   private readonly _repoLines = new Map<NormalizedRepoPath, { head: string; lines: Promise<number> }>();
+  /** What the last comparison was sent: each repo's commits, newest first, and their summary. */
+  private _compared: { commits: string; hashes: Map<string, string[]> } | undefined;
   private _refreshTimer: ReturnType<typeof setTimeout> | undefined;
   // False until the webview's "ready" handshake has configured the panel
   // (time window, persisted config). Data must not be pushed before that:
@@ -92,6 +94,8 @@ export class StonksPanel {
         // Most refreshes come from saved files. Reloading the same commits would undo the zoom and restart the line counts.
         if (this._selectedRepo && !this._showsCurrentCommits(this._selectedRepo)) {
           this._loadRepoData(this._selectedRepo);
+        } else if (this._compared && this._comparedCommits() !== this._compared.commits) {
+          void this._loadAllReposData();
         }
       }, 500);
     }, null, this._disposables);
@@ -112,6 +116,7 @@ export class StonksPanel {
         const latest = arr.reduce((a, b) => a.commit.date >= b.commit.date ? a : b);
         ticker.lastCommitHash = latest.commit.hash.substring(0, 7);
         ticker.lastCommitMessage = latest.commit.message;
+        ticker.lastCommitDate = latest.commit.date.toISOString();
         ticker.lastCommitFilesChanged = latest.added + latest.deleted + latest.modified;
         ticker.lastCommitFilesAdded = latest.added;
         ticker.lastCommitFilesDeleted = latest.deleted;
@@ -192,7 +197,7 @@ export class StonksPanel {
         break;
       case "countLines":
         this._lineCountRun++;
-        if (message.on) { this._countLines(message.files); }
+        if (message.on) { this._countLines(message.files, message.compare); }
         if (message.repoSize) { void this._sendRepoLines(); }
         if (message.files) { void this._sendRepoFiles(); }
         break;
@@ -255,15 +260,27 @@ export class StonksPanel {
   }
 
   /** Counts the charted commits' lines and sends them batch by batch, after an earlier count has stopped. */
-  private _countLines(perFile: boolean): void {
+  private _countLines(perFile: boolean, compare: readonly string[]): void {
     const run = this._lineCountRun;
     const charted = this._charted;
     if (!charted) { return; }
-    this._lineCountDone = this._lineCountDone.then(() => countCommitLines(
-      charted.repoPath, charted.hashes, counted, perFile,
+    const count = (repoPath: string, hashes: readonly string[], files: boolean) => countCommitLines(
+      repoPath, hashes, counted, files,
       () => run === this._lineCountRun,
-      counts => this._post({ command: "setLineCounts", counts }),
-    )).catch(error => log(`[Stonks] Counting lines failed: ${String(error)}`, "warn"));
+      counts => this._post({ command: "setLineCounts", repoPath, counts }),
+    );
+    this._lineCountDone = this._lineCountDone.then(async () => {
+      await count(charted.repoPath, charted.hashes, perFile);
+      for (const repoPath of compare) { await count(repoPath, this._compared?.hashes.get(repoPath) ?? [], false); }
+    }).catch(error => log(`[Stonks] Counting lines failed: ${String(error)}`, "warn"));
+  }
+
+  /** Sums up which commits a comparison would show, to tell when one changed. */
+  private _comparedCommits(): string {
+    return this._provider.getRepoList().map(({ path: repoPath }) => {
+      const range = commitsInWindow(this._provider.getCommitStats(repoPath)?.values() ?? [], this._selectedDays);
+      return [repoPath, ...(range?.stats.map(s => s.commit.hash) ?? [])].join(" ");
+    }).join("\n");
   }
 
   /** Says whether the chart already has exactly the commits a reload would give it. */
@@ -317,17 +334,13 @@ export class StonksPanel {
     const repos = this._provider.getRepoList();
     if (repos.length === 0) { return; }
 
-    const series: StonksRepoSeries[] = [];
-    await Promise.all(repos.map(async (repo) => {
-      const commitStatsMap = this._provider.getCommitStats(repo.path);
-      if (!commitStatsMap || commitStatsMap.size === 0) { return; }
+    const commits = this._comparedCommits();
+    const series = (await Promise.all(repos.map(async (repo): Promise<StonksRepoSeries[]> => {
+      const range = commitsInWindow(this._provider.getCommitStats(repo.path)?.values() ?? [], this._selectedDays);
+      return range ? [{ repoName: repo.name, repoPath: repo.path, data: await StonksPanel._seriesData(repo.path, range) }] : [];
+    }))).flat();
 
-      const range = commitsInWindow(commitStatsMap.values(), this._selectedDays);
-      if (!range) { return; }
-
-      series.push({ repoName: repo.name, repoPath: repo.path, data: await StonksPanel._seriesData(repo.path, range) });
-    }));
-
+    this._compared = { commits, hashes: new Map(series.map(s => [s.repoPath, s.data.flatMap(d => d.hash ?? []).reverse()])) };
     this._post({ command: "setCompareData", series });
   }
 

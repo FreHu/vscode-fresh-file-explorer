@@ -1,5 +1,4 @@
-import type { StonksDataPoint, StonksRepoSeries, XAxisMode } from "./messages";
-import { aggregateStonksData, bucketKey } from "./stonksBucketing";
+import type { XAxisMode } from "./messages";
 import { plural } from "../utils/plural";
 
 /** Holds the first section's title, the dates under it, and the arrows of bars that are cut off. */
@@ -57,6 +56,8 @@ export interface BandLabelOptions {
   /** Commits whose lines are still being counted, and those git couldn't count. */
   linesLeft: number;
   linesFailed: number;
+  /** Commits of the compared repos still being counted. */
+  comparedLinesLeft: number;
   /** Whether the repo's lines at HEAD are counted. */
   repoSize: "counting" | "known" | "failed";
 }
@@ -90,14 +91,15 @@ export function computeBands(
 ): Band[] {
   const modeLabel: Record<XAxisMode, string> = { commit: "day", day: "day", week: "week", month: "month" };
   const perCommit = mode === "commit";
+  const shares = { ...labels, linesLeft: labels.linesLeft + labels.comparedLinesLeft };
   const rolling = perCommit ? `, rolling ${SHARE_WINDOW} commits` : "";
   const defs: { key: SectionKey; label: string }[] = [
     { key: "fileCount", label: "Files in repo" },
     { key: "repoLines", label: repoLinesLabel(labels) },
     { key: "filesChanged", label: "Files changed" },
     { key: "linesChanged", label: linesLabel("Lines changed", labels) },
-    { key: "aiShare", label: linesLabel(`AI-assisted share of lines${rolling}`, labels) },
-    { key: "testShare", label: linesLabel(`Tests' share of code lines${rolling}`, labels) },
+    { key: "aiShare", label: linesLabel(`AI-assisted share of lines${rolling}`, shares) },
+    { key: "testShare", label: linesLabel(`Tests' share of code lines${rolling}`, shares) },
     ...(perCommit ? [{ key: "authors" as const, label: `Unique authors (rolling ${labels.authorWindow} commits)` }] : []),
     ...(perCommit ? [{ key: "authorConcentration" as const, label: `Author concentration (top ${labels.topX})` }] : []),
     { key: "velocity", label: `Commits per ${modeLabel[mode]}` },
@@ -122,29 +124,4 @@ export function computeBands(
     y += h + SECTION_GAP;
   }
   return bands;
-}
-
-export interface CompareLine {
-  repoName: string;
-  repoPath: string;
-  values: number[];
-}
-
-/**
- * Each compare repo's file count at the visible buckets. A bucket where a repo
- * has no data carries its last known value forward (0 before its first).
- */
-export function alignCompareSeries(visibleData: StonksDataPoint[], series: StonksRepoSeries[], mode: XAxisMode): CompareLine[] {
-  const visibleKeys = visibleData.map(d => bucketKey(d.date, mode));
-  return series.map(s => {
-    const lookup = new Map<string, number>();
-    for (const d of aggregateStonksData(s.data, mode)) { lookup.set(bucketKey(d.date, mode), d.cumulativeFileCount); }
-    const values: number[] = [];
-    let lastVal = 0;
-    for (const key of visibleKeys) {
-      if (lookup.has(key)) { lastVal = lookup.get(key)!; }
-      values.push(lastVal);
-    }
-    return { repoName: s.repoName, repoPath: s.repoPath, values };
-  });
 }

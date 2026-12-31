@@ -1,13 +1,8 @@
 import * as assert from "assert";
-import { alignCompareSeries, computeBands, PADDING, SECTION_GAP, SectionKey } from "../../webview/stonksLayout";
-import type { StonksDataPoint } from "../../webview/messages";
+import { computeBands, PADDING, SECTION_GAP, SectionKey } from "../../webview/stonksLayout";
 import { ALL_SECTIONS } from "../helpers/stonksSections";
 
-const LABELS = { authorWindow: 10, topX: 2, commitSizeWindow: 5, linesLeft: 0, linesFailed: 0, repoSize: "known" as const };
-
-function bucket(date: string, cumulativeFileCount: number): StonksDataPoint {
-  return { date, cumulativeFileCount, filesChanged: 0, filesAdded: 0, filesDeleted: 0, commitCount: 1 };
-}
+const LABELS = { authorWindow: 10, topX: 2, commitSizeWindow: 5, linesLeft: 0, linesFailed: 0, comparedLinesLeft: 0, repoSize: "known" as const };
 
 suite("computeBands", () => {
   test("author and heatmap sections exist only per commit", () => {
@@ -52,14 +47,5 @@ suite("computeBands", () => {
   test("no enabled sections, no bands", () => {
     const none = Object.fromEntries(Object.keys(ALL_SECTIONS).map(k => [k, false])) as Record<SectionKey, boolean>;
     assert.deepStrictEqual(computeBands(1000, none, "commit", LABELS), []);
-  });
-});
-
-suite("alignCompareSeries", () => {
-  test("carries the last known count into buckets where a repo has no data, 0 before its first", () => {
-    const visible = [bucket("2026-01-01", 5), bucket("2026-01-02", 6), bucket("2026-01-03", 7), bucket("2026-01-04", 8)];
-    const other = { repoName: "other", repoPath: "/other", data: [bucket("2026-01-02", 3), bucket("2026-01-04", 9)] };
-    assert.deepStrictEqual(alignCompareSeries(visible, [other], "day"),
-      [{ repoName: "other", repoPath: "/other", values: [0, 3, 3, 9] }]);
   });
 });

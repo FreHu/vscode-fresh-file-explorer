@@ -13,7 +13,8 @@ import {
   ADDED_FILL,
   DELETED_FILL,
 } from "./svgChartPrimitives";
-import { Band, CompareLine, DATES_Y, FIRST_TITLE_Y, PADDING, SECTION_GAP, SECTION_LABEL_OFFSET, TIMELESS_SECTIONS } from "./stonksLayout";
+import type { ComparedSection, CompareLine } from "./stonksCompare";
+import { Band, DATES_Y, FIRST_TITLE_Y, PADDING, SECTION_GAP, SECTION_LABEL_OFFSET, TIMELESS_SECTIONS } from "./stonksLayout";
 import type { DerivedSeries } from "./stonksDerivedSeries";
 import { Hotspot, renderHotspots } from "./stonksHotspots";
 import { HeatmapOptions, renderActivityHeatmap } from "./stonksHeatmap";
@@ -44,6 +45,19 @@ function renderShare(shares: (number | undefined)[], color: string, perCommit: b
   return `<path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/>`;
 }
 
+/** Draws a line per repo on one shared scale, through the buckets it has values for. */
+function renderCompared(section: ComparedSection, d: SectionInputs, { top, height }: Band, { n, xStep }: PlotGeometry, min: number, max: number): string {
+  return d.compareLines.map(({ repoPath, values }) => {
+    const points = values[section].flatMap((v, i) =>
+      v === undefined ? [] : [`${PADDING.left + i * xStep},${top + height - ((v - min) / (max - min || 1)) * height}`]);
+    if (points.length === 0) { return ""; }
+    const color = d.colorForRepo(repoPath);
+    // Dots tell a measured value from the line between two of them.
+    const dots = n > 80 ? "" : points.map(p => `<circle cx="${p.split(",")[0]}" cy="${p.split(",")[1]}" r="2.5" fill="${color}"/>`).join("");
+    return `<path class="compared" d="M${points.join("L")}" fill="none" stroke="${color}" stroke-width="1.5"/>${dots}`;
+  }).join("");
+}
+
 /** Finds the finest step that compact numbers with one decimal still print apart: 0.1K above a thousand, 0.1M above a million. */
 function compactStep(max: number): number {
   return max >= 1_000_000 ? 100_000 : max >= 1_000 ? 100 : 1;
@@ -58,7 +72,7 @@ export interface SectionInputs extends DerivedSeries {
   allVisible: StonksDataPoint[];
   counts: number[];
   volumes: number[];
-  /** Other repos drawn over the file-count band; empty when not comparing. */
+  /** The repos drawn instead of the charted one, in the sections that can compare; empty when not comparing. */
   compareLines: CompareLine[];
   colorForRepo: (repoPath: string) => string;
   heatmap: HeatmapOptions;
@@ -130,25 +144,19 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
   const axisRange = (min: number, max: number, count: number, format?: AxisFormat) =>
     renderYAxisFromRange(min, max, top, bandH, plotW, count, PADDING, format?.text, format?.minStep);
 
+  const comparing = d.compareLines.length > 0;
+  const compared = (section: ComparedSection, count: number, format?: AxisFormat, range?: { min?: number; max?: number }) => {
+    const values = d.compareLines.flatMap(l => l.values[section]).filter(v => v !== undefined);
+    const min = range?.min ?? Math.min(...values);
+    const max = range?.max ?? Math.max(...values, min + (format?.minStep ?? 1));
+    return renderCompared(section, d, band, { plotW, n, xStep }, min, max) + axisRange(min, max, count, format);
+  };
+
   switch (band.key) {
-    case "fileCount": {
-      if (d.compareLines.length === 0) {
-        return renderLineArea(d.counts, top, bandH, plotW, n, xStep, "var(--vscode-charts-blue, #339af0)", true, PADDING)
-          + axis(d.counts, 8);
-      }
-      // Every repo on one shared Y scale.
-      let min = Math.min(...d.counts);
-      let max = Math.max(...d.counts);
-      for (const s of d.compareLines) {
-        min = Math.min(min, ...s.values);
-        max = Math.max(max, ...s.values);
-      }
-      let out = "";
-      for (const s of d.compareLines) {
-        out += renderLinePathScaled(s.values, top, bandH, plotW, n, xStep, d.colorForRepo(s.repoPath), min, max, PADDING);
-      }
-      return out + axisRange(min, max, 8);
-    }
+    case "fileCount":
+      if (comparing) { return compared("fileCount", 8); }
+      return renderLineArea(d.counts, top, bandH, plotW, n, xStep, "var(--vscode-charts-blue, #339af0)", true, PADDING)
+        + axis(d.counts, 8);
     case "repoLines":
       return renderRepoLines(d.visibleData, d.perCommit, band, { plotW, n, xStep });
     case "filesChanged": {
@@ -167,8 +175,10 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
         + axisRange(0, max, 3, COMPACT);
     }
     case "aiShare":
+      if (comparing) { return compared("aiShare", 3, WHOLE_PERCENT, { min: 0, max: 100 }); }
       return renderShare(d.aiShare, "var(--vscode-charts-purple, #b197fc)", d.perCommit, band, { plotW, n, xStep }) + axisRange(0, 100, 3, WHOLE_PERCENT);
     case "testShare":
+      if (comparing) { return compared("testShare", 3, WHOLE_PERCENT, { min: 0, max: 100 }); }
       return renderShare(d.testShare, "var(--vscode-charts-blue, #339af0)", d.perCommit, band, { plotW, n, xStep }) + axisRange(0, 100, 3, WHOLE_PERCENT);
     case "authors":
       return line(d.authorCounts, "var(--vscode-charts-orange, #ffa94d)") + axis(d.authorCounts, 3);
@@ -176,11 +186,14 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
       return line(d.authorConcentration, "var(--vscode-charts-purple, #b197fc)")
         + axisRange(0, Math.max(...d.authorConcentration, 1), 3, WHOLE_PERCENT);
     case "velocity":
+      if (comparing) { return compared("velocity", 3, undefined, { min: 0 }); }
       return line(d.velocity, "var(--vscode-charts-green, #51cf66)") + axis(d.velocity, 3);
     case "churn":
+      if (comparing) { return compared("churn", 3, ONE_DECIMAL_PERCENT, { min: 0 }); }
       return line(d.churn, "var(--vscode-charts-red, #ff6b6b)")
         + axisRange(0, Math.max(...d.churn, 0.1), 3, ONE_DECIMAL_PERCENT);
     case "commitSize":
+      if (comparing) { return compared("commitSize", 3, ONE_DECIMAL, { min: 0 }); }
       return line(d.commitSize, "var(--vscode-charts-yellow, #ffd43b)") + axis(d.commitSize, 3, ONE_DECIMAL);
     case "hotspots":
       return renderHotspots(d.hotspots, top, bandH, plotW, PADDING);

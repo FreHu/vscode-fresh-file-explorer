@@ -277,6 +277,7 @@ export interface StonksRepoTicker {
   totalFiles?: number;
   lastCommitHash?: string;
   lastCommitMessage?: string;
+  lastCommitDate?: string; // ISO 8601
   lastCommitFilesChanged?: number;
   lastCommitFilesAdded?: number;
   lastCommitFilesDeleted?: number;
@@ -289,7 +290,7 @@ export type StonksToWebview =
   | { command: "setRepos"; repos: StonksRepoTicker[]; selectedPath?: string }
   | { command: "setData"; data: StonksDataPoint[] }
   | { command: "setCompareData"; series: StonksRepoSeries[] }
-  | { command: "setLineCounts"; counts: StonksLineCounts }
+  | { command: "setLineCounts"; repoPath: string; counts: StonksLineCounts }
   // The repo's lines at HEAD, lockfiles and generated files left out; undefined when git failed.
   | { command: "setRepoLines"; lines: number | undefined }
   // Every file at HEAD, to leave deleted ones out of the hotspots.
@@ -307,7 +308,8 @@ export type StonksFromWebview =
   | { command: "requestCompareData" }
   // Counting makes git diff every commit in the window, so it runs only while a section shows
   // that needs it. repoSize: also count the repo's lines at HEAD. files: also send each file's lines.
-  | { command: "countLines"; on: boolean; repoSize: boolean; files: boolean }
+  // compare: other repos to count after the charted one.
+  | { command: "countLines"; on: boolean; repoSize: boolean; files: boolean; compare: string[] }
   | { command: "openFileHistory"; path: string }
   | { command: "openHelp" }
   | { command: "exportSvg"; svg: string };
