@@ -2,7 +2,7 @@
 
 CodeStonks is a visual analytics panel that charts the evolution of your codebase over time. It turns your commit history into interactive, stacked time-series charts — giving you a high-level view of how the codebase is growing, who's contributing, and how activity patterns change.
 
-It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *Lines in repo* or *Hotspots* is on).
+It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *AI-assisted share*, *Lines in repo* or *Hotspots* is on).
 
 Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
 
@@ -50,6 +50,16 @@ Stacked bars of lines added (green) and deleted (red) per commit or bucket. Lock
 A few huge commits would flatten all the others, so the scale can stop below them: a bar with an arrow on top is taller than shown. Hover it for its numbers.
 
 Off by default: git has to diff every commit in the time window. Counting runs while the section shows, newest commits first, and the label says how many are left. Each commit is counted once per VS Code session.
+
+### AI-assisted share
+
+Percentage of the changed lines that came in commits with an AI agent as co-author. Per day, week or month it's a bar per bucket; per commit, a line over the last 50 commits. The scale is always 0–100%.
+
+It reads `Co-authored-by` trailers, so take it as a lower bound: an agent that leaves no trailer isn't counted, and neither is one whose trailer a squash merge dropped. Add in-house agents in `freshFileExplorer.aiCoAuthorEmails`. A commit counts whole, however much of it the agent wrote.
+
+To see how the share grew, the time window has to reach back far enough: add a longer one to `freshFileExplorer.timeWindows`.
+
+Off by default, because it needs the same line counts as *Lines changed*.
 
 ### Unique authors *(commit mode only)*
 

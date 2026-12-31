@@ -46,6 +46,7 @@ export function buildStonksData(stats: CommitStats[], baseline: number): StonksD
       filesDeleted: s.deleted,
       cumulativeFileCount: cumulative,
       commitCount: 1,
+      aiCommits: s.commit.aiCoAuthored ? 1 : 0,
     };
   });
 }

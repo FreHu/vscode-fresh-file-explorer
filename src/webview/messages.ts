@@ -213,6 +213,9 @@ export interface StonksDataPoint {
   /** Unset until the commit's lines are counted (see StonksLineCounts); a bucket sums its counted commits. */
   linesAdded?: number;
   linesDeleted?: number;
+  /** Commits with an AI agent among their co-authors, and the lines of the counted ones. */
+  aiCommits?: number;
+  aiLines?: number;
   /** Set by the webview once the repo's size and every newer commit's lines are known. */
   repoLines?: LineSpan;
   cumulativeFileCount: number;
@@ -226,7 +229,7 @@ export interface StonksTimeWindowOption {
 }
 
 export interface StonksConfig {
-  sections: { fileCount: boolean; repoLines: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean; hotspots: boolean };
+  sections: { fileCount: boolean; repoLines: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean; hotspots: boolean; aiShare: boolean };
   sectionOptions?: {
     authors?: { windowSize: number };
     authorConcentration?: { topX: number };

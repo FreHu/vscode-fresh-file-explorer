@@ -1,6 +1,6 @@
 import type { LineSpan, StonksDataPoint, XAxisMode } from "./messages";
 import { formatTooltipDate, renderCommitTooltipHeader } from "./svgChartPrimitives";
-import type { CompareLine, SectionKey } from "./stonksLayout";
+import { AI_SHARE_WINDOW, type CompareLine, type SectionKey } from "./stonksLayout";
 import { html } from "../utils/templateHelpers";
 import { formatExactDateTime } from "../utils/dateDisplay";
 import { plural } from "../utils/plural";
@@ -15,12 +15,13 @@ export interface RenderedFrame {
   velocity: number[];
   churn: number[];
   commitSize: number[];
+  aiShare: (number | undefined)[];
   compareLines: CompareLine[];
 }
 
 export const EMPTY_FRAME: RenderedFrame = {
   visibleData: [], allVisible: [], authorCounts: [], authorConcentration: [],
-  velocity: [], churn: [], commitSize: [], compareLines: [],
+  velocity: [], churn: [], commitSize: [], aiShare: [], compareLines: [],
 };
 
 export interface TooltipSettings {
@@ -68,6 +69,13 @@ export function renderStonksTooltip(frame: RenderedFrame, idx: number, s: Toolti
     out += d.linesAdded === undefined
       ? "Lines: not counted<br>"
       : `Lines: <span class="added">+${d.linesAdded}</span> <span class="deleted">-${d.linesDeleted ?? 0}</span><br>`;
+  }
+  if (s.sections.aiShare) {
+    const share = frame.aiShare[idx];
+    const percent = share === undefined ? "not counted" : `${share.toFixed(0)}% of lines`;
+    out += perCommit
+      ? `AI-assisted: ${d.aiCommits ? "yes" : "no"} (last ${AI_SHARE_WINDOW} commits: ${percent})<br>`
+      : `AI-assisted: ${percent}, ${d.aiCommits ?? 0} of ${plural(d.commitCount, "commit")}<br>`;
   }
   if (s.sections.authors && perCommit) { out += `Authors (${s.authorWindow}): ${frame.authorCounts[idx]}<br>`; }
   if (s.sections.authorConcentration && perCommit) { out += `Top-${s.topX}: ${frame.authorConcentration[idx].toFixed(0)}%<br>`; }

@@ -1,4 +1,5 @@
 import type { StonksDataPoint, XAxisMode } from "./messages";
+import { AI_SHARE_WINDOW } from "./stonksLayout";
 
 export interface DerivedSeriesOptions {
   /** Commits in the rolling window for unique authors and author concentration. */
@@ -21,6 +22,11 @@ export interface DerivedSeries {
   churn: number[];
   /** Commit mode: rolling average of files changed. Aggregated modes: average per commit in the bucket. */
   commitSize: number[];
+  /**
+   * Percent of the changed lines that came in commits with an AI co-author: of the last
+   * `AI_SHARE_WINDOW` commits in commit mode, of the bucket otherwise. Undefined without counted lines.
+   */
+  aiShare: (number | undefined)[];
 }
 
 /** The derived CodeStonks series for `data`. Rolling windows end at each point and shrink at the start. */
@@ -70,5 +76,14 @@ export function computeDerivedSeries(data: StonksDataPoint[], mode: XAxisMode, o
     commitSize = data.map(d => d.commitCount > 0 ? d.filesChanged / d.commitCount : 0);
   }
 
-  return { authorCounts, authorConcentration, velocity, churn, commitSize };
+  const aiShare = data.map((_, i) => {
+    let ai = 0, all = 0;
+    for (let j = perCommit ? Math.max(0, i - AI_SHARE_WINDOW + 1) : i; j <= i; j++) {
+      ai += data[j].aiLines ?? 0;
+      all += (data[j].linesAdded ?? 0) + (data[j].linesDeleted ?? 0);
+    }
+    return all > 0 ? (ai / all) * 100 : undefined;
+  });
+
+  return { authorCounts, authorConcentration, velocity, churn, commitSize, aiShare };
 }

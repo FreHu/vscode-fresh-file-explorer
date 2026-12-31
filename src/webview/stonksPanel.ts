@@ -5,7 +5,7 @@ import { committerLocalDayHour, DAY_LABELS, heatmapAuthorFilter, HeatmapOptions 
 import { PanController } from "./panController";
 import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
 import { aggregateStonksData as aggregateData } from "./stonksBucketing";
-import { alignCompareSeries, computeBands, CompareLine, PADDING, SectionKey, TIMELESS_SECTIONS } from "./stonksLayout";
+import { alignCompareSeries, computeBands, CompareLine, LINE_SECTIONS, PADDING, SectionKey, TIMELESS_SECTIONS } from "./stonksLayout";
 import { plural } from "../utils/plural";
 import { fillRepoLines } from "./stonksCandles";
 import { commitsBehind, findHotspots, Hotspot, renderHotspotTooltip } from "./stonksHotspots";
@@ -338,7 +338,7 @@ function handleSetData(data: StonksDataPoint[]): void {
 
 /** Counts the lines of the charted commits while a section needs them; the counts arrive in batches. */
 function requestLineCounts(): void {
-  const on = sections.linesChanged || sections.repoLines || sections.hotspots;
+  const on = [...LINE_SECTIONS].some(key => sections[key]);
   linesLeft = on ? rawData.length : 0;
   linesFailed = 0;
   postMessage({ command: "countLines", on, repoSize: sections.repoLines, files: sections.hotspots });
@@ -348,6 +348,7 @@ function requestLineCounts(): void {
 function applyLineCounts(): void {
   if (typeof repoLinesNow === "number") { fillRepoLines(rawData, repoLinesNow, linesLeft === 0); }
   currentData = aggregateData(rawData, xAxisMode);
+  derivedCache = null;
   render();
   showPointDetails();
 }
@@ -356,7 +357,9 @@ function handleSetLineCounts({ lines, files, left, failed }: StonksLineCounts): 
   for (const [hash, ofCommit] of Object.entries(files ?? {})) { commitFiles.set(hash, ofCommit); }
   for (const point of rawData) {
     const counted = point.hash === undefined ? undefined : lines[point.hash];
-    if (counted) { [point.linesAdded, point.linesDeleted] = counted; }
+    if (!counted) { continue; }
+    [point.linesAdded, point.linesDeleted] = counted;
+    point.aiLines = point.aiCommits ? counted[0] + counted[1] : 0;
   }
   linesLeft = left;
   linesFailed = failed;
@@ -493,6 +496,7 @@ const SECTION_DEFAULTS: Record<SectionKey, boolean> = {
   repoLines: false,
   filesChanged: true,
   linesChanged: false,
+  aiShare: false,
   authors: false,
   authorConcentration: false,
   velocity: false,
@@ -531,6 +535,7 @@ const SECTION_TOGGLE_DEFS: { key: SectionKey; toggleId: string; sectionId?: stri
   { key: "repoLines", toggleId: "toggleRepoLines" },
   { key: "filesChanged", toggleId: "toggleFilesChanged" },
   { key: "linesChanged", toggleId: "toggleLinesChanged" },
+  { key: "aiShare", toggleId: "toggleAiShare" },
   { key: "authors", toggleId: "toggleAuthors", sectionId: "sectionAuthors" },
   { key: "authorConcentration", toggleId: "toggleAuthorConcentration", sectionId: "sectionAuthorConcentration" },
   { key: "velocity", toggleId: "toggleVelocity" },
@@ -576,7 +581,7 @@ for (const { key, toggleId } of SECTION_TOGGLE_DEFS) {
       const optionsEl = document.getElementById(`options${key.charAt(0).toUpperCase() + key.slice(1)}`);
       if (optionsEl) { optionsEl.classList.toggle("visible", cb.checked); }
       sendConfig();
-      if (key === "linesChanged" || key === "repoLines" || key === "hotspots") { requestLineCounts(); }
+      if (LINE_SECTIONS.has(key)) { requestLineCounts(); }
       render();
     });
   }
@@ -775,6 +780,7 @@ function render() {
   const velocity = derived.velocity.slice(pageStart, pageEnd);
   const churn = derived.churn.slice(pageStart, pageEnd);
   const commitSize = derived.commitSize.slice(pageStart, pageEnd);
+  const aiShare = derived.aiShare.slice(pageStart, pageEnd);
 
   // ── Compare repos: align other repos' fileCount to visible date buckets ───
   const isCompareActive = compareRepos && xAxisMode !== "commit" && compareData.length > 0;
@@ -832,7 +838,7 @@ function render() {
   const seriesBands = bands.filter(b => !TIMELESS_SECTIONS.has(b.key));
   if (seriesBands.length > 0) { svgContent += renderXAxis(visibleData, geometry); }
   svgContent += renderBands(bands, {
-    perCommit: xAxisMode === "commit", visibleData, allVisible, counts, volumes, authorCounts, authorConcentration, velocity, churn, commitSize,
+    perCommit: xAxisMode === "commit", visibleData, allVisible, counts, volumes, authorCounts, authorConcentration, velocity, churn, commitSize, aiShare,
     compareLines: compareSeries, colorForRepo: compareColorForRepo, heatmap: heatmapOptions(), hotspots: spots,
   }, geometry);
 
@@ -869,7 +875,7 @@ function render() {
   svg.innerHTML = svgContent;
 
   // Update module-level data for mouse handlers (registered once, outside render)
-  frame = { visibleData, allVisible, authorCounts, authorConcentration, velocity, churn, commitSize, compareLines: compareSeries };
+  frame = { visibleData, allVisible, authorCounts, authorConcentration, velocity, churn, commitSize, aiShare, compareLines: compareSeries };
 
   // ── Update pan scrollbar ────────────────────────────────────────────────────
 }

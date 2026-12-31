@@ -57,6 +57,8 @@ export function aggregateStonksData(data: StonksDataPoint[], mode: XAxisMode): S
         existing.linesAdded = (existing.linesAdded ?? 0) + d.linesAdded;
         existing.linesDeleted = (existing.linesDeleted ?? 0) + (d.linesDeleted ?? 0);
       }
+      existing.aiCommits = (existing.aiCommits ?? 0) + (d.aiCommits ?? 0);
+      if (d.aiLines !== undefined) { existing.aiLines = (existing.aiLines ?? 0) + d.aiLines; }
       existing.repoLines = joinSpans(existing.repoLines, d.repoLines);
       existing.cumulativeFileCount = d.cumulativeFileCount; // last value wins (running total)
       existing.commitCount += d.commitCount;
@@ -68,6 +70,8 @@ export function aggregateStonksData(data: StonksDataPoint[], mode: XAxisMode): S
         filesDeleted: d.filesDeleted,
         linesAdded: d.linesAdded,
         linesDeleted: d.linesDeleted,
+        aiCommits: d.aiCommits,
+        aiLines: d.aiLines,
         repoLines: d.repoLines,
         cumulativeFileCount: d.cumulativeFileCount,
         commitCount: d.commitCount,

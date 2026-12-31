@@ -14,11 +14,17 @@ export const DATES_Y = 30;
 const MIN_BAND_HEIGHT = 60;
 
 export type SectionKey =
-  | "fileCount" | "repoLines" | "filesChanged" | "linesChanged" | "authors" | "authorConcentration"
+  | "fileCount" | "repoLines" | "filesChanged" | "linesChanged" | "aiShare" | "authors" | "authorConcentration"
   | "velocity" | "churn" | "commitSize" | "activityHeatmap" | "hotspots";
 
 /** Sections that don't share the time axis: no crosshair, no drag to zoom. */
 export const TIMELESS_SECTIONS: ReadonlySet<SectionKey> = new Set(["activityHeatmap", "hotspots"]);
+
+/** Sections that need every commit's lines counted. */
+export const LINE_SECTIONS: ReadonlySet<SectionKey> = new Set(["linesChanged", "aiShare", "repoLines", "hotspots"]);
+
+/** Commits the per-commit AI share looks back over: on its own, a commit is all or nothing. */
+export const AI_SHARE_WINDOW = 50;
 
 /** Share of the height each section gets, relative to the others shown. */
 const SECTION_WEIGHTS: Record<SectionKey, number> = {
@@ -26,6 +32,7 @@ const SECTION_WEIGHTS: Record<SectionKey, number> = {
   repoLines: 3,
   filesChanged: 1.5,
   linesChanged: 1.5,
+  aiShare: 1.5,
   authors: 1.5,
   authorConcentration: 1.5,
   velocity: 1.5,
@@ -87,6 +94,7 @@ export function computeBands(
     { key: "repoLines", label: repoLinesLabel(labels) },
     { key: "filesChanged", label: "Files changed" },
     { key: "linesChanged", label: linesLabel("Lines changed", labels) },
+    { key: "aiShare", label: linesLabel(`AI-assisted share of lines${perCommit ? `, rolling ${AI_SHARE_WINDOW} commits` : ""}`, labels) },
     ...(perCommit ? [{ key: "authors" as const, label: `Unique authors (rolling ${labels.authorWindow} commits)` }] : []),
     ...(perCommit ? [{ key: "authorConcentration" as const, label: `Author concentration (top ${labels.topX})` }] : []),
     { key: "velocity", label: `Commits per ${modeLabel[mode]}` },

@@ -31,6 +31,19 @@ function renderRepoLines(data: StonksDataPoint[], perCommit: boolean, { top, hei
   return renderLinePathScaled(known.map(s => s.close), top, height, plotW, known.length, xStep, "var(--vscode-charts-blue, #339af0)", min, max, pad) + axis;
 }
 
+/** Draws percentages on a full 0–100 scale: bars per bucket, a line per commit that breaks where a value is missing. */
+function renderShare(shares: (number | undefined)[], perCommit: boolean, { top, height }: Band, { xStep }: PlotGeometry): string {
+  const color = "var(--vscode-charts-purple, #b197fc)";
+  if (!perCommit) {
+    // The full-height track tells 0% from no lines at all.
+    const bar = (i: number, share: number, fill: string) => renderBar(i, xStep, PADDING, top + height, (share / 100) * height, fill);
+    return shares.map((s, i) => s === undefined ? "" : bar(i, 100, "var(--vscode-editorWidget-border, #444)") + bar(i, s, color)).join("");
+  }
+  const path = shares.map((s, i) => s === undefined ? ""
+    : `${shares[i - 1] === undefined ? "M" : "L"}${PADDING.left + i * xStep},${top + height - (s / 100) * height}`).join("");
+  return `<path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/>`;
+}
+
 /** Finds the finest step that compact numbers with one decimal still print apart: 0.1K above a thousand, 0.1M above a million. */
 function compactStep(max: number): number {
   return max >= 1_000_000 ? 100_000 : max >= 1_000 ? 100 : 1;
@@ -50,6 +63,7 @@ export interface SectionInputs {
   velocity: number[];
   churn: number[];
   commitSize: number[];
+  aiShare: (number | undefined)[];
   /** Other repos drawn over the file-count band; empty when not comparing. */
   compareLines: CompareLine[];
   colorForRepo: (repoPath: string) => string;
@@ -158,6 +172,8 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
       return renderAddedRemovedBars(lines, top, bandH, plotW, n, xStep, PADDING, max)
         + axisRange(0, max, 3, COMPACT);
     }
+    case "aiShare":
+      return renderShare(d.aiShare, d.perCommit, band, { plotW, n, xStep }) + axisRange(0, 100, 3, WHOLE_PERCENT);
     case "authors":
       return line(d.authorCounts, "var(--vscode-charts-orange, #ffa94d)") + axis(d.authorCounts, 3);
     case "authorConcentration":

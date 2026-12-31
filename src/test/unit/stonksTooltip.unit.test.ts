@@ -36,6 +36,13 @@ suite("renderStonksTooltip", () => {
     assert.ok(at(undefined, "day").includes("Lines in repo: not counted"));
   });
 
+  test("AI share: a commit's own answer with the recent share, a bucket's lines and commits", () => {
+    const ai = { ...frame, aiShare: [61.7], visibleData: [{ ...point, aiCommits: 1 }] };
+    assert.ok(renderStonksTooltip(ai, 0, settings).includes("AI-assisted: yes (last 50 commits: 62% of lines)"));
+    assert.ok(renderStonksTooltip(ai, 0, { ...settings, mode: "month" }).includes("AI-assisted: 62% of lines, 1 of 2 commits"));
+    assert.ok(renderStonksTooltip({ ...ai, aiShare: [undefined] }, 0, { ...settings, mode: "month" }).includes("AI-assisted: not counted"));
+  });
+
   test("per bucket: commit count header, no author lines", () => {
     const out = renderStonksTooltip(frame, 0, { ...settings, mode: "week" });
     assert.ok(out.includes("2 commits"));

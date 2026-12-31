@@ -16,7 +16,7 @@ test("S1: the lines-changed section fills in when switched on, without lockfiles
       writeFileSync(join(repo, "audit", "tally.txt"), "row\n".repeat(37));
       writeFileSync(join(repo, "audit", "yarn.lock"), "dep\n".repeat(900));
       git(repo, "add", "audit");
-      git(repo, "-c", "user.name=Ada Okafor", "-c", "user.email=ada@example.com", "commit", "-q", "-m", "Start the tally");
+      git(repo, "-c", "user.name=Ada Okafor", "-c", "user.email=ada@example.com", "commit", "-q", "-m", "Start the tally", "-m", "Co-Authored-By: Claude <noreply@anthropic.com>");
       return repo;
     },
   }, async page => {
@@ -42,6 +42,9 @@ test("S1: the lines-changed section fills in when switched on, without lockfiles
     await frame.locator("#toggleLinesChanged").check({ force: true });
     await label.waitFor({ timeout: 15000 });
     await newestTooltip();
+
+    await frame.locator("#toggleAiShare").check({ force: true });
+    await newestTooltip(/AI-assisted: yes \(last 50 commits: \d+% of lines\)/);
 
     // Candles need the repo's size as well, and a time-based axis.
     await frame.locator("#toggleRepoLines").check({ force: true });
