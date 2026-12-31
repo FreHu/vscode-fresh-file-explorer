@@ -244,6 +244,9 @@ export class GroupingViewBuilder {
         GroupingViewBuilder.groupsExpandByDefault(),
       );
 
+      // Calculate total line changes for this commit
+      const totals = calculateTotalLineChanges(group);
+
       // The header carries hash / author / time / message for the whole group;
       // the file rows below intentionally omit them (see buildCommitHashFiles)
       // since every file in a commit shares the same values — repeating is noise.
@@ -251,6 +254,8 @@ export class GroupingViewBuilder {
         {
           hash: commitHash,
           fileCount,
+          linesAdded: totals?.added,
+          linesDeleted: totals?.deleted,
           author: firstFile.metadata.author,
           date: commitDate,
           aiCoAuthored: firstFile.metadata.aiCoAuthored,
@@ -260,9 +265,6 @@ export class GroupingViewBuilder {
       );
       commitItem.label = header.label;
       commitItem.description = header.description;
-      
-      // Calculate total line changes for this commit
-      const totals = calculateTotalLineChanges(group);
 
       deferCommitTooltip(commitItem, {
         hash: commitHash,
@@ -495,16 +497,17 @@ export class GroupingViewBuilder {
     openChangesMode: boolean,
     results: FreshFilesTreeItem[],
   ): void {
-    let count = 0;
-    for (const [, metadata] of freshFiles) {
-      if (metadata.isPending && filterPredicate(metadata)) { count++; }
-    }
+    const pending = [...freshFiles]
+      .filter(([, metadata]) => metadata.isPending && filterPredicate(metadata))
+      .map(([filePath, metadata]) => ({ filePath, metadata }));
+    const count = pending.length;
     if (count === 0) { return; }
+    const totals = calculateTotalLineChanges(pending);
 
     const pendingUri = vscode.Uri.from({ scheme: "freshfiles", authority: "pending", path: "/" });
     const item = FreshFileItem.forDirectory(pendingUri, openChangesMode, count, GroupingViewBuilder.groupsExpandByDefault());
     item.label = "(Pending)"; // matches Branch Compare's pending bucket label
-    item.description = plural(count, "file");
+    item.description = formatGroupDescription(count, totals?.added, totals?.deleted);
     item.tooltip = `Uncommitted changes\n${plural(count, "file")}`;
     item.iconPath = new vscode.ThemeIcon("edit");
     item.contextValue = TreeItemContextValues.PENDING_GROUP;

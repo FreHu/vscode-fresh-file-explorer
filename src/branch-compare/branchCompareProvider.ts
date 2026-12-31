@@ -965,6 +965,8 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
       case "Author":
       case "Commit Hash":
       case "Moon Phase":
+        // For the commit rows' sums, collapsed ones included.
+        groupedFiles.forEach(f => this.fillLineCounts(f));
         return buildGroupedItems(
           cmp.id, cmp.repoFullPath, this.visibleFiles(cmp, groupedFiles), cmp.groupingMode, this.sortOrder,
           ConfigService.getDescriptionFormat(), this.collapseEpochs.get(cmp.id),
@@ -1029,14 +1031,17 @@ export class BranchCompareProvider implements vscode.TreeDataProvider<BranchComp
     return this.nestedFileItems(cmp, group.files, groupDiffRefs(cmp.groupingMode, group.groupKey, comparisonDiffRefs(cmp)));
   }
 
+  /** Sets the lines of a commit's own change, which the comparison's diff doesn't have; unknown ones are counted and the tree drawn again. */
+  private fillLineCounts(file: ChangedFile): void {
+    if (!file.touch || !file.commit || file.isPending || file.linesAdded !== undefined) { return; }
+    const counts = this.lineCounts.read(normalizePath(file.repoFullPath), file.commit.hash, file.pathInRepo, true);
+    file.linesAdded = counts?.added;
+    file.linesDeleted = counts?.deleted;
+  }
+
   /** One file's row, diffing `refs`: the whole comparison unless a group narrows it. */
   private fileItem(cmp: ResolvedComparison, file: ChangedFile, refs: DiffRefs, nested: BranchCompareFileItem[] = []): BranchCompareFileItem {
-    // A commit's own change isn't in the comparison's diff, so its lines are counted once it shows.
-    if (file.touch && file.commit && !file.isPending && file.linesAdded === undefined) {
-      const counts = this.lineCounts.read(normalizePath(file.repoFullPath), file.commit.hash, file.pathInRepo, true);
-      file.linesAdded = counts?.added;
-      file.linesDeleted = counts?.deleted;
-    }
+    this.fillLineCounts(file);
     return new BranchCompareFileItem(
       file, refs.sourceRef, refs.baseRef, cmp.id, refs.diffMode, this.openChangesMode,
       this.isReviewed(cmp.id, file), ConfigService.getBranchCompareFileIcons(),

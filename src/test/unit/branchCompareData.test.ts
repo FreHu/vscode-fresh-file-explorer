@@ -5,7 +5,9 @@ import {
   buildChangedFiles,
   buildFolderTree,
   countFilesIn,
+  sumLineChanges,
   ChangeStatus,
+  ChangedFile,
 } from "../../branch-compare/branchCompareData";
 import { asAbsolutePath } from "../../pathTypes";
 
@@ -190,6 +192,18 @@ suite("branchCompareData", () => {
       ];
       const out = buildChangedFiles(repo, committed, []);
       assert.deepStrictEqual(out.map(f => f.pathInRepo), ["a.ts", "m.ts", "z.ts"]);
+    });
+  });
+
+  suite("sumLineChanges", () => {
+    const file = (isPending: boolean, linesAdded?: number, linesDeleted?: number) => ({ isPending, linesAdded, linesDeleted }) as ChangedFile;
+
+    test("no sum while a commit's file isn't counted", () => {
+      assert.strictEqual(sumLineChanges([file(false, 3, 1), file(false)]), undefined);
+    });
+
+    test("a pending file without counts (binary) adds nothing", () => {
+      assert.deepStrictEqual(sumLineChanges([file(true, 3, 1), file(true), file(true, 2, 0)]), { added: 5, deleted: 1 });
     });
   });
 

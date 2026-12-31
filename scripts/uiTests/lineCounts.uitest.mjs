@@ -41,6 +41,9 @@ test("L1: files and commits' files show their own line counts, in Branch Compare
     await runContextMenu(page, section, ["Group By", "Commit Hash"]);
     await rowIn(page, "Branch Compare", "tally.txt").filter({ hasText: /\+4(?!\d)/ }).waitFor({ timeout: 20000 });
     await pane(page, "Branch Compare").locator(".monaco-list-row", { hasText: /tally\.txt.*\+30/ }).waitFor({ timeout: 20000 });
+    // A commit's row sums its files: the first one also has the fixture's staged server.ts.
+    await rowIn(page, "Branch Compare", "Extend the tally").filter({ hasText: /\+4(?!\d)/ }).waitFor({ timeout: 10000 });
+    await rowIn(page, "Branch Compare", "Start the tally").filter({ hasText: "+33 -1" }).waitFor({ timeout: 10000 });
     if (process.env.LINES_SHOT) await page.screenshot({ path: process.env.LINES_SHOT });
   });
 });

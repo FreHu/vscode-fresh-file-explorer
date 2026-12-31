@@ -1,10 +1,10 @@
 import * as vscode from "vscode";
 
-import { ChangedFile, changeDate } from "./branchCompareData";
+import { ChangedFile, changeDate, sumLineChanges } from "./branchCompareData";
 import { DescriptionFormat, SortOrder } from "../types";
 import { GroupingMode } from "../fresh-files/groupingMode";
 import { getMoonPhase, MOON_PHASE_ORDER, type MoonPhase } from "../fresh-files/moonPhase";
-import { formatRelativeDate, formatCommitTooltip, formatCommitGroupHeader } from "../utils/formatUtils";
+import { formatRelativeDate, formatCommitTooltip, formatCommitGroupHeader, formatGroupDescription, formatTooltipLineChanges } from "../utils/formatUtils";
 import { deferCommitTooltip } from "../utils/lazyCommitTooltip";
 import { BranchCompareContextValues, PENDING_GROUP_KEY } from "./branchCompareConstants";
 import { collapseEpochSuffix } from "./branchCompareTreeItems";
@@ -134,20 +134,22 @@ export function buildGroupedItems(
       // Commit hash groups carry rich metadata when the first file's commit
       // is known. Pending bucket falls back to a count-only description.
       const firstCommit = group.files.find(f => f.commit)?.commit;
+      const lines = sumLineChanges(group.files);
       if (firstCommit) {
         // The file rows carry only name + status; the header carries the rest.
-        ({ label, description } = formatCommitGroupHeader({ fileCount, ...firstCommit }, descriptionFormat));
+        ({ label, description } = formatCommitGroupHeader({ fileCount, linesAdded: lines?.added, linesDeleted: lines?.deleted, ...firstCommit }, descriptionFormat));
         commitTooltip = {
           hash: firstCommit.hash,
           author: firstCommit.author,
           date: firstCommit.date,
           fileCount,
+          lineChanges: formatTooltipLineChanges(lines?.added, lines?.deleted),
           aiCoAuthored: firstCommit.aiCoAuthored,
           aiTools: firstCommit.aiTools,
           message: firstCommit.message,
         };
       } else {
-        description = plural(fileCount, "file");
+        description = formatGroupDescription(fileCount, lines?.added, lines?.deleted);
         tooltip = `Pending changes\n${plural(fileCount, "file")}`;
       }
     } else {

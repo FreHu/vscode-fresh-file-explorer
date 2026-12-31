@@ -52,6 +52,11 @@ suite("Format Utils", () => {
       assert.deepStrictEqual(header, { label: "abc1234", description: `2 files • ${AI_COAUTHOR_BADGE}` });
     });
 
+    test("line changes lead the description", () => {
+      const { description } = formatCommitGroupHeader({ ...commit, linesAdded: 12, linesDeleted: 3 }, all);
+      assert.deepStrictEqual(description.split(" • ").slice(0, 3), ["+12 -3", "abc1234", "2 files"]);
+    });
+
     test("no message: hash is the label, singular file count", () => {
       assert.deepStrictEqual(
         formatCommitGroupHeader({ hash: "abc1234", fileCount: 1, date: new Date() }, { ...all, showDate: false }),

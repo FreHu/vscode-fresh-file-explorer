@@ -184,9 +184,8 @@ export function formatAiCoAuthorTooltip(
 /**
  * Tooltip for a commit-group header, shared by the Fresh Files tree and the
  * Branch Compare tree so the two can't drift. Both render
- * `Commit / Author / Date / Files / [+X -Y] / [🤖 co-authored] / Message`;
- * the only structural difference is that Fresh Files knows per-commit line
- * totals (pass `lineChanges`) while Branch Compare does not (omit it).
+ * `Commit / Author / Date / Files / [+X -Y] / [🤖 co-authored] / Message`.
+ * Omit `lineChanges` while the commit's lines aren't counted yet.
  */
 export function formatCommitTooltip(commit: {
   hash: string;
@@ -357,14 +356,19 @@ export function commitMetaParts(
  * Compare). The commit subject is the label, since that is what people
  * recognize; the hash moves into the description. With `showCommitMessage`
  * off, or no message, the hash stays the label. Author / date honor the same
- * toggles as file rows.
+ * toggles as file rows. Line changes come first: in a narrow view the end of the
+ * description is cut off.
  */
 export function formatCommitGroupHeader(
-  commit: { hash: string; fileCount: number; author?: string; date: Date; aiCoAuthored?: boolean; message?: string },
+  commit: { hash: string; fileCount: number; linesAdded?: number; linesDeleted?: number; author?: string; date: Date; aiCoAuthored?: boolean; message?: string },
   format: Pick<DescriptionFormat, "showAuthor" | "showDate" | "showCommitMessage" | "dateFormat">,
 ): { label: string; description: string } {
   const subject = format.showCommitMessage ? commit.message?.split("\n")[0].trim() : undefined;
   const parts: string[] = [];
+  const lineChanges = formatLineChanges(commit.linesAdded, commit.linesDeleted);
+  if (lineChanges) {
+    parts.push(lineChanges);
+  }
   if (subject) {
     parts.push(commit.hash);
   }

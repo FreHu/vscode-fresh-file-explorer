@@ -291,6 +291,16 @@ export function newestCommits(touches: readonly RangeTouch[]): Map<string, Commi
   return out;
 }
 
+/** Sums the files' line changes; undefined while some commit's aren't counted yet. */
+export function sumLineChanges(files: readonly ChangedFile[]): LineCounts | undefined {
+  // A pending file without counts is binary: nothing will count it later.
+  if (files.some(f => !f.isPending && f.linesAdded === undefined)) { return undefined; }
+  return {
+    added: files.reduce((sum, f) => sum + (f.linesAdded ?? 0), 0),
+    deleted: files.reduce((sum, f) => sum + (f.linesDeleted ?? 0), 0),
+  };
+}
+
 /**
  * Lists the rows of the Commit Hash grouping: every file under every commit that changed it, and the
  * uncommitted changes of `files`, with their lines against HEAD (`uncommittedLines`): their group's
