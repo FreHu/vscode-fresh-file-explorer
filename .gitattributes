@@ -14,4 +14,5 @@
 *.ttf binary
 
 # The released Orca plugin is committed byte for byte: Orca checks its content hash on install.
-orca/plugin/** -text
+# Built files: collapsed in GitHub's diffs, left out of its language stats and of CodeStonks' line counts.
+orca/plugin/** -text linguist-generated=true
