@@ -4,6 +4,8 @@ CodeStonks is a visual analytics panel that charts the evolution of your codebas
 
 It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *AI-assisted share*, *Tests' share*, *Commit size* in lines, *Lines in repo* or *Hotspots* is on).
 
+![One repo compared with two others: AI-assisted share, tests' share and commits per month](img/codestonks-compare.png)
+
 Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
 
 ## Watchlist
@@ -32,6 +34,10 @@ Cumulative file count at each point in time. A steadily rising line means the co
 
 ### Lines in repo
 
+![Weekly candlesticks of a repo's size, above the lines changed each week](img/codestonks-lines.png)
+
+An experiment added one week and removed the next shows as a tall green and a tall red candle. Later in the year another one came and went within a week, so only the wick shows it.
+
 Number of lines in the repository, without lockfiles and generated files. Per commit it's a line. Per day, week or month it's a candlestick:
 
 - **Body**: from the size before the first commit to the size after the last. Green grew or stayed level, red shrank.
@@ -52,6 +58,8 @@ A few huge commits would flatten all the others, so the scale can stop below the
 Off by default: git has to diff every commit in the time window. Counting runs while the section shows, newest commits first, and the label says how many are left. Each commit is counted once per VS Code session.
 
 ### AI-assisted share
+
+![AI-assisted share, tests' share and commit size per month](img/codestonks-shares.png)
 
 Percentage of the changed lines that came in commits with an AI agent as co-author. Per day, week or month it's a bar per bucket; per commit, a line over the last 50 commits. The scale is always 0–100%.
 
@@ -100,6 +108,8 @@ Size of the typical commit, in lines or files. Per day, week or month it's the m
 
 ### Hotspots
 
+![Files as dots, by commits and lines changed; the hottest are red and named](img/codestonks-hotspots.png)
+
 The files that keep being rewritten. One dot per file changed at least twice: further right the more commits changed it, higher the more lines they added and deleted. Both axes are logarithmic. The hottest files (commits × lines) are red and named. Hover a dot for its numbers, click it for its File History.
 
 It covers the range on the time axis, so zooming into a period shows that period's hotspots. A renamed file counts under its current name. Lockfiles, generated files and files that no longer exist are left out.
@@ -107,6 +117,8 @@ It covers the range on the time axis, so zooming into a period shows that period
 Off by default, because it needs the same line counts as *Lines changed*.
 
 ### Activity heatmap *(commit mode only)*
+
+![Commits by weekday and hour, with the workday outlined](img/activity-heatmap-chart.png)
 
 A 7×24 grid showing when commits land, broken down by day of week (rows) and hour of day (columns), in each committer's local time. Stronger cells = more commits at that time.
 

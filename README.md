@@ -169,7 +169,7 @@ Routine file operations (copy / cut / paste / rename / create / delete, and path
 
 ![CodeStonks](docs/img/codeStonks.gif)
 
-How your repository evolved over time, as a chart: files, churn, commit velocity, author concentration. Open it from the `...` menu in the Fresh Files view or the command palette (`Fresh File Explorer: CodeStonks`).
+How your repository evolved over time, as charts: its size as candlesticks, lines changed, the share of AI-assisted lines and of tests, commit size, and the files that keep being rewritten. Compare several repos in one chart. Open it from the `...` menu in the Fresh Files view or the command palette (`Fresh File Explorer: CodeStonks`).
 
 You can keep this open if you want your boss to think you are daytrading when you're really vibecoding.
 

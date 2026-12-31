@@ -884,7 +884,8 @@ function render() {
 
   // Available height: viewport minus header/toggles/padding above the chart container
   // Reserve space for body bottom padding (20px) and pan scrollbar (16px) so nothing overflows
-  const containerTop = chartContainer.getBoundingClientRect().top;
+  // From the page's top, not the window's: a scrolled page would get taller charts.
+  const containerTop = chartContainer.getBoundingClientRect().top + window.scrollY;
   const scrollbarReserve = allVisible.length > maxVisibleTicks ? 16 : 0;
   const bodyPaddingBottom = 20;
   const availableH = window.innerHeight - containerTop - scrollbarReserve - bodyPaddingBottom;

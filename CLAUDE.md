@@ -220,7 +220,8 @@ When a command is triggered via keybinding, `item` and `selectedItems` arguments
 - A failed scene prints its window screenshot path, the scene's own `diagnose(page)` output if it has one, and the extension log's tail (full copy saved as `<scene>.failure.log`). The run ends by listing the failed scenes again and exits 1. Multi-step scenes log each step with `stepLogger`.
 - Each scene reports its wall-clock time by phase (fixture, launch, capture, encode, verify, report on failure, close); a run of several ends with a table, slowest first.
 - A scene returning a list of `{ png, holdMs, fadeMs? }` frames becomes a GIF (`scripts/demo/annotated-screenshots/gif.mjs`; GIF is the one animated format GitHub, the Marketplace and Open VSX all play). Each frame is also saved under `.scratch/claude/demo/frames/<scene>/`: reading a GIF shows only its first frame.
-- `node scripts/demo/annotated-screenshots/shrink-gif.mjs <in> <out> --width 900 --every 3` shrinks a GIF no scene can regenerate (e.g. `codeStonks.gif`, recorded on a real repo).
+- `node scripts/demo/annotated-screenshots/shrink-gif.mjs <in> <out> --width 900 --every 3` shrinks a GIF no scene can regenerate.
+- The CodeStonks scenes (`codeStonks`, `stonks*`) use `scripts/demo/generatedHistory.mjs`: made-up repos with a year of history, each described by a seed and a few curves. Never publish a screenshot of a real repo: commits show people's names.
 - Annotations (`scripts/demo/annotate.mjs`, the library plus VS Code editor targets) are positioned from live elements (editor lines, gutter, locators), so they follow UI changes on rerun.
 - `scripts/demo/annotated-screenshots/` is a copy of the library from https://github.com/FreHu/annotated-screenshots (version line at the top of each file). Fix bugs there first, then copy the files back here.
 - The fixture sets its own git identity: pending changes show the current `user.name`, which must never be the real user's in a published image.

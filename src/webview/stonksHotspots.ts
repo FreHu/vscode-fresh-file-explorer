@@ -108,19 +108,25 @@ export function renderHotspots(spots: readonly Hotspot[], top: number, bandH: nu
   // What a name may not cover: the other hot dots, then the names placed before it.
   const taken = shown.slice(0, LABELLED).map(s => {
     const cx = x.at(s.commits);
-    return { left: cx - 5, right: cx + 5, y: y.at(lineTotal(s)) + 3 };
+    return { left: cx - 5, right: cx + 5, y: y.at(lineTotal(s)) + 3, path: s.path };
   });
   const names = shown.map(s => s.path.slice(s.path.lastIndexOf("/") + 1));
   for (const [i, spot] of shown.slice(0, LABELLED).entries()) {
     // A name several files have (index.ts) needs its folder.
     const name = names.indexOf(names[i]) !== names.lastIndexOf(names[i]) ? spot.path.split("/").slice(-2).join("/") : names[i];
-    const dotX = x.at(spot.commits), labelY = y.at(lineTotal(spot)) + 3, width = name.length * CHAR_WIDTH;
-    const spotFor = [{ left: dotX + 8, anchor: "start" }, { left: dotX - 8 - width, anchor: "end" }].find(({ left }) =>
+    const dotX = x.at(spot.commits), dotY = y.at(lineTotal(spot)), width = name.length * CHAR_WIDTH;
+    // Right of the dot, left of it, above, below: the first place where the name fits.
+    const place = [
+      { x: dotX + 8, y: dotY + 3, left: dotX + 8, anchor: "start" },
+      { x: dotX - 8, y: dotY + 3, left: dotX - 8 - width, anchor: "end" },
+      { x: dotX, y: dotY - 9, left: dotX - width / 2, anchor: "middle" },
+      { x: dotX, y: dotY + 16, left: dotX - width / 2, anchor: "middle" },
+    ].find(({ left, y: labelY }) =>
       left >= pad.left && left + width <= pad.left + plotW
-      && taken.every(p => left > p.right || left + width < p.left || Math.abs(p.y - labelY) >= LABEL_HEIGHT));
-    if (!spotFor) { continue; }
-    taken.push({ left: spotFor.left, right: spotFor.left + width, y: labelY });
-    out += html`<text x="${(dotX + (spotFor.anchor === "start" ? 8 : -8)).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${spotFor.anchor}" fill="var(--vscode-foreground)" font-size="10" pointer-events="none">${name}</text>`;
+      && taken.every(p => p.path === spot.path || left > p.right || left + width < p.left || Math.abs(p.y - labelY) >= LABEL_HEIGHT));
+    if (!place) { continue; }
+    taken.push({ left: place.left, right: place.left + width, y: place.y, path: "" });
+    out += html`<text x="${place.x.toFixed(1)}" y="${place.y.toFixed(1)}" text-anchor="${place.anchor}" fill="var(--vscode-foreground)" font-size="10" pointer-events="none">${name}</text>`;
   }
   return out;
 }

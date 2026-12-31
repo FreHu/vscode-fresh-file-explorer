@@ -8,6 +8,7 @@
 - **CodeStonks measures commit size in lines**, and by the median instead of the average, which a single huge commit could make ten times larger than most commits are. Files are still there as a unit.
 - CodeStonks says when the time window has no commits, and offers the shortest one that does.
 - **Maximize a CodeStonks section** by clicking its title. Click again or press Esc for all of them.
+- [CodeStonks' docs](docs/codestonks.md) have pictures of the new charts.
 - **CodeStonks shows hotspots**: the files that keep being rewritten, by commits and lines changed, renames followed. Zoom into a period to see its own, click a dot for the file's history. Off by default.
 - **CodeStonks charts the AI-assisted share**: how much of the changed lines came in commits with an AI co-author. Off by default.
 - **CodeStonks charts tests against source**: how much of the changed code was in tests. Off by default.

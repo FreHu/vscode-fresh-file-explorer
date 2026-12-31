@@ -49,12 +49,12 @@ suite("CodeStonks hotspots", () => {
     assert.deepStrictEqual(logTicks(1.7, 60), [2, 5, 10, 20, 50]);
   });
 
-  test("a name never covers another hot dot: it moves to the other side, or is left out", () => {
+  test("a name never covers another hot dot: it moves to the other side, above or below, or is left out", () => {
     const spot = (path: string, commits: number) => ({ path, commits, added: 1000, deleted: 0 });
-    // b sits right of a, c right of b, all on one line: only the outer two have a free side.
-    const svg = renderHotspots([spot("aaaaaaaa.ts", 30), spot("bbbbbbbb.ts", 31), spot("cccccccc.ts", 32), spot("far.ts", 2), spot("edge.ts", 500)], 0, 300, 800, { top: 0, right: 0, bottom: 0, left: 40 });
+    // b sits right of a, c right of b, all on one line: only b has no free side, and goes above.
+    const svg = renderHotspots([spot("aaaaaaaa.ts", 300), spot("bbbbbbbb.ts", 352), spot("cccccccc.ts", 413), spot("far.ts", 2), spot("edge.ts", 5000)], 0, 300, 800, { top: 0, right: 0, bottom: 0, left: 40 });
     assert.deepStrictEqual([...svg.matchAll(/text-anchor="(\w+)"[^>]+pointer-events="none">([^<]+)</g)].map(m => [m[1], m[2]]),
-      [["end", "aaaaaaaa.ts"], ["start", "cccccccc.ts"], ["start", "far.ts"], ["end", "edge.ts"]]);
+      [["end", "aaaaaaaa.ts"], ["middle", "bbbbbbbb.ts"], ["start", "cccccccc.ts"], ["start", "far.ts"], ["end", "edge.ts"]]);
   });
 
   test("files sharing a name are labelled with their folder, and paths are escaped", () => {
