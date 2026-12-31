@@ -6,7 +6,9 @@ import {
   renderYAxis,
   renderYAxisFromRange,
   renderDateXAxis,
+  barScaleMax,
   renderBar,
+  renderAddedRemovedBars,
   ADDED_FILL,
   DELETED_FILL,
 } from "./svgChartPrimitives";
@@ -66,6 +68,8 @@ interface AxisFormat {
 }
 const WHOLE_PERCENT: AxisFormat = { text: v => `${v.toFixed(0)}%`, minStep: 1 };
 const ONE_DECIMAL_PERCENT: AxisFormat = { text: v => `${v.toFixed(1)}%`, minStep: 0.1 };
+const COMPACT_NUMBER = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const COMPACT: AxisFormat = { text: v => COMPACT_NUMBER.format(v), minStep: 1 };
 const ONE_DECIMAL: AxisFormat = { text: v => v.toFixed(1), minStep: 0.1 };
 
 function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGeometry): string {
@@ -103,6 +107,12 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
         bars += renderBar(i, xStep, PADDING, top + bandH, (d.volumes[i] / maxVol) * bandH, netAdd >= 0 ? ADDED_FILL : DELETED_FILL);
       }
       return bars + axisRange(0, maxVol, 3);
+    }
+    case "linesChanged": {
+      const lines = d.visibleData.map(p => ({ added: p.linesAdded ?? 0, removed: p.linesDeleted ?? 0 }));
+      const max = barScaleMax(lines.map(l => l.added + l.removed));
+      return renderAddedRemovedBars(lines, top, bandH, plotW, n, xStep, PADDING, max)
+        + axisRange(0, max, 3, COMPACT);
     }
     case "authors":
       return line(d.authorCounts, "var(--vscode-charts-orange, #ffa94d)") + axis(d.authorCounts, 3);

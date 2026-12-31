@@ -1,3 +1,6 @@
+import { coreSettings } from "../config/coreSettings";
+import { execGitWithArgs } from "./gitOperations";
+
 /** Attributes that mark a file as generated: GitHub's (Linguist) and GitLab's. */
 export const GENERATED_ATTRIBUTES = ["linguist-generated", "gitlab-generated"] as const;
 
@@ -14,4 +17,14 @@ export function parseGeneratedAttributes(output: string): Set<string> {
     if (value === "set" || value === "true") { generated.add(path); }
   }
   return generated;
+}
+
+/** Asks git which of the paths (relative to the repo) .gitattributes marks generated. */
+export async function findGenerated(repoRoot: string, relPaths: readonly string[]): Promise<Set<string>> {
+  if (relPaths.length === 0) { return new Set(); }
+  return parseGeneratedAttributes(await execGitWithArgs(
+    ["check-attr", "-z", "--stdin", ...GENERATED_ATTRIBUTES],
+    repoRoot,
+    { stdin: relPaths.join("\0") + "\0", timeout: coreSettings().gitTimeoutMs() },
+  ));
 }

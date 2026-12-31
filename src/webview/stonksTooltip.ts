@@ -51,6 +51,11 @@ export function renderStonksTooltip(frame: RenderedFrame, idx: number, s: Toolti
   if (s.sections.filesChanged) {
     out += `Changed: ${d.filesChanged} (<span class="added">+${d.filesAdded}</span> <span class="deleted">-${d.filesDeleted}</span>)<br>`;
   }
+  if (s.sections.linesChanged) {
+    out += d.linesAdded === undefined
+      ? "Lines: not counted<br>"
+      : `Lines: <span class="added">+${d.linesAdded}</span> <span class="deleted">-${d.linesDeleted ?? 0}</span><br>`;
+  }
   if (s.sections.authors && perCommit) { out += `Authors (${s.authorWindow}): ${frame.authorCounts[idx]}<br>`; }
   if (s.sections.authorConcentration && perCommit) { out += `Top-${s.topX}: ${frame.authorConcentration[idx].toFixed(0)}%<br>`; }
   if (s.sections.velocity) { out += `Commits/${perCommit ? "day" : s.mode}: ${frame.velocity[idx]}<br>`; }

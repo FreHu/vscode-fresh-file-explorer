@@ -1,9 +1,7 @@
 import * as vscode from "vscode";
 
-import { ConfigService } from "../config/configService";
 import { log } from "../extension/logger";
-import { GENERATED_ATTRIBUTES, parseGeneratedAttributes } from "../git/generatedFiles";
-import { execGitWithArgs } from "../git/gitOperations";
+import { findGenerated } from "../git/generatedFiles";
 
 /**
  * Which files a repo marks generated (`linguist-generated` / `gitlab-generated`
@@ -85,12 +83,7 @@ export class GeneratedFilesStore implements vscode.Disposable {
     todo.forEach(p => this.inFlight.add(p));
     try {
       const relPaths = todo.map(p => p.slice(repoRoot.length + 1));
-      const out = await execGitWithArgs(
-        ["check-attr", "-z", "--stdin", ...GENERATED_ATTRIBUTES],
-        repoRoot,
-        { stdin: relPaths.join("\0") + "\0", timeout: ConfigService.getGitTimeoutMs() },
-      );
-      const generated = parseGeneratedAttributes(out);
+      const generated = await findGenerated(repoRoot, relPaths);
       let changed = 0;
       relPaths.forEach((rel, i) => {
         const isGenerated = generated.has(rel);

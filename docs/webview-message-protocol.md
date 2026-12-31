@@ -21,7 +21,7 @@ state. After that, messages flow on demand. (Branch Compare settings is a webvie
 
 | Webview | Host file | Webview file | To-webview (host sends) | From-webview (webview sends) |
 |---|---|---|---|---|
-| Stonks | `src/stonks/stonksPanel.ts` | `src/webview/stonksPanel.ts` | `setRepos`, `setData`, `setCompareData`, `setLoading`, `setTimeWindows`, `setConfig` | `ready`, `selectRepo`, `openCommit`, `selectTimeWindow`, `updateConfig`, `requestCompareData`, `openHelp`, `exportSvg` |
+| Stonks | `src/stonks/stonksPanel.ts` | `src/webview/stonksPanel.ts` | `setRepos`, `setData`, `setCompareData`, `setLineCounts`, `setLoading`, `setTimeWindows`, `setConfig` | `ready`, `selectRepo`, `openCommit`, `selectTimeWindow`, `updateConfig`, `requestCompareData`, `countLines`, `openHelp`, `exportSvg` |
 | Diff Search | `src/diff-search/diffSearchPanel.ts` | `src/webview/diffSearchPanel.ts` | `prefill`, `prefillParams`, `setHistory`, `reposStarted`, `repoProgress`, `repoComplete`, `searchComplete` | `ready`, `clearHistory`, `search` |
 | Git Log -L | `src/logL/gitLogLPanel.ts` | `src/webview/gitLogLPanel.ts` | `setCommits` | `ready`, `compare`, `openCommit`, `openFileDiff`, `openSingle` |
 | Branch Compare settings | `src/branch-compare/branchCompareSettingsPanel.ts` | `src/webview/branchCompareSettings.ts` | `state`, `refs`, `refValidation`, `heatmapState` | `ready`, `add`, `addCommit`, `update`, `delete`, `move`, `moveTo`, `setHeatmapBaseline`, `setAllGroupingMode`, `setFileIcons`, `keepAutoFollow`, `showTree`, `requestRefs`, `validateRef`, `refreshRefs`, `updateHeatmap`, `setAutoFollow`, `openHeatmapHelp` |

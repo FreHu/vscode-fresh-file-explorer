@@ -7,7 +7,7 @@ import type { FileMetadata } from "../types";
 const COMMITS_PER_CALL = 100;
 
 /** Shared by the views, so a commit shown in both is counted once. */
-const counted = new CommitLineCounts();
+export const counted = new CommitLineCounts();
 
 const holding = new Set<Promise<unknown>>();
 

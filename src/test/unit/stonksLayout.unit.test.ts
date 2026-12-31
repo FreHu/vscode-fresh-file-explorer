@@ -1,12 +1,9 @@
 import * as assert from "assert";
 import { alignCompareSeries, computeBands, PADDING, SECTION_GAP, SectionKey } from "../../webview/stonksLayout";
 import type { StonksDataPoint } from "../../webview/messages";
+import { ALL_SECTIONS } from "../helpers/stonksSections";
 
-const LABELS = { authorWindow: 10, topX: 2, commitSizeWindow: 5 };
-const ALL: Record<SectionKey, boolean> = {
-  fileCount: true, filesChanged: true, authors: true, authorConcentration: true,
-  velocity: true, churn: true, commitSize: true, activityHeatmap: true,
-};
+const LABELS = { authorWindow: 10, topX: 2, commitSizeWindow: 5, linesLeft: 0, linesFailed: 0 };
 
 function bucket(date: string, cumulativeFileCount: number): StonksDataPoint {
   return { date, cumulativeFileCount, filesChanged: 0, filesAdded: 0, filesDeleted: 0, commitCount: 1 };
@@ -14,21 +11,29 @@ function bucket(date: string, cumulativeFileCount: number): StonksDataPoint {
 
 suite("computeBands", () => {
   test("author and heatmap sections exist only per commit", () => {
-    assert.deepStrictEqual(computeBands(2000, ALL, "commit", LABELS).map(b => b.key),
-      ["fileCount", "filesChanged", "authors", "authorConcentration", "velocity", "churn", "commitSize", "activityHeatmap"]);
-    assert.deepStrictEqual(computeBands(2000, ALL, "week", LABELS).map(b => b.key),
-      ["fileCount", "filesChanged", "velocity", "churn", "commitSize"]);
+    assert.deepStrictEqual(computeBands(2000, ALL_SECTIONS, "commit", LABELS).map(b => b.key),
+      ["fileCount", "filesChanged", "linesChanged", "authors", "authorConcentration", "velocity", "churn", "commitSize", "activityHeatmap"]);
+    assert.deepStrictEqual(computeBands(2000, ALL_SECTIONS, "week", LABELS).map(b => b.key),
+      ["fileCount", "filesChanged", "linesChanged", "velocity", "churn", "commitSize"]);
   });
 
   test("labels carry the window settings and the bucket size", () => {
-    const labels = computeBands(2000, ALL, "commit", LABELS).map(b => b.label);
+    const labels = computeBands(2000, ALL_SECTIONS, "commit", LABELS).map(b => b.label);
     assert.ok(labels.includes("Unique authors (rolling 10 commits)"));
     assert.ok(labels.includes("Author concentration (top 2)"));
-    assert.ok(computeBands(2000, ALL, "month", LABELS).some(b => b.label === "Avg commit size (files/month)"));
+    assert.ok(computeBands(2000, ALL_SECTIONS, "month", LABELS).some(b => b.label === "Avg commit size (files/month)"));
+  });
+
+  test("the lines label says what isn't counted", () => {
+    const label = (left: number, failed: number) =>
+      computeBands(2000, ALL_SECTIONS, "commit", { ...LABELS, linesLeft: left, linesFailed: failed }).find(b => b.key === "linesChanged")!.label;
+    assert.strictEqual(label(0, 0), "Lines changed");
+    assert.strictEqual(label(200, 0), "Lines changed (counting, 200 commits left)");
+    assert.strictEqual(label(0, 1), "Lines changed (1 commit couldn't be counted)");
   });
 
   test("bands stack from the top padding with a gap between them, heavier sections taller", () => {
-    const bands = computeBands(1000, { ...ALL, authors: false, authorConcentration: false, activityHeatmap: false }, "commit", LABELS);
+    const bands = computeBands(1000, { ...ALL_SECTIONS, authors: false, authorConcentration: false, activityHeatmap: false }, "commit", LABELS);
     assert.strictEqual(bands[0].top, PADDING.top);
     for (let i = 1; i < bands.length; i++) {
       assert.strictEqual(bands[i].top, bands[i - 1].top + bands[i - 1].height + SECTION_GAP);
@@ -37,11 +42,11 @@ suite("computeBands", () => {
   });
 
   test("a short viewport keeps the minimum band height instead of squashing", () => {
-    assert.ok(computeBands(100, ALL, "commit", LABELS).every(b => b.height >= 60));
+    assert.ok(computeBands(100, ALL_SECTIONS, "commit", LABELS).every(b => b.height >= 60));
   });
 
   test("no enabled sections, no bands", () => {
-    const none = Object.fromEntries(Object.keys(ALL).map(k => [k, false])) as Record<SectionKey, boolean>;
+    const none = Object.fromEntries(Object.keys(ALL_SECTIONS).map(k => [k, false])) as Record<SectionKey, boolean>;
     assert.deepStrictEqual(computeBands(1000, none, "commit", LABELS), []);
   });
 });

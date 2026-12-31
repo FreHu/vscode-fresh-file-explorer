@@ -1,4 +1,4 @@
-import type { StonksToWebview, StonksFromWebview, StonksDataPoint, StonksConfig, XAxisMode, StonksRepoSeries, StonksRepoTicker } from "./messages";
+import type { StonksToWebview, StonksFromWebview, StonksDataPoint, StonksConfig, XAxisMode, StonksLineCounts, StonksRepoSeries, StonksRepoTicker } from "./messages";
 import { EMPTY_FRAME, RenderedFrame, renderStonksTooltip } from "./stonksTooltip";
 import { renderBands, renderXAxis } from "./stonksSections";
 import { committerLocalDayHour, DAY_LABELS, heatmapAuthorFilter, HeatmapOptions } from "./stonksHeatmap";
@@ -41,6 +41,10 @@ let frame: RenderedFrame = EMPTY_FRAME;
 let compareRepos = false;
 let compareSelectedPaths = new Set<string>();
 let compareData: StonksRepoSeries[] = [];
+
+// Progress of the lines-changed section, shown in its label
+let linesLeft = 0;
+let linesFailed = 0;
 
 function getVisibleData(): StonksDataPoint[] {
   if (zoomStack.length > 0) {
@@ -311,6 +315,26 @@ function handleSetData(data: StonksDataPoint[]): void {
     }
   }
   if (compareRepos) { postMessage({ command: "requestCompareData" }); }
+  if (sections.linesChanged) { requestLineCounts(true); }
+  render();
+}
+
+/** Starts or stops counting the lines of the charted commits; the counts arrive in batches. */
+function requestLineCounts(on: boolean): void {
+  linesLeft = on ? rawData.length : 0;
+  linesFailed = 0;
+  postMessage({ command: "countLines", on });
+}
+
+function handleSetLineCounts({ lines, left, failed }: StonksLineCounts): void {
+  for (const point of rawData) {
+    const counted = point.hash === undefined ? undefined : lines[point.hash];
+    if (counted) { [point.linesAdded, point.linesDeleted] = counted; }
+  }
+  linesLeft = left;
+  linesFailed = failed;
+  // The points stay the same ones, so the zoom and pan still fit.
+  currentData = aggregateData(rawData, xAxisMode);
   render();
 }
 
@@ -375,6 +399,7 @@ window.addEventListener("message", (event: MessageEvent<StonksToWebview>) => {
     case "setTimeWindows": handleSetTimeWindows(msg.options, msg.selectedDays); break;
     case "setData": handleSetData(msg.data); break;
     case "setCompareData": handleSetCompareData(msg.series); break;
+    case "setLineCounts": handleSetLineCounts(msg.counts); break;
     case "setLoading": handleSetLoading(msg.loading); break;
     case "setConfig": handleSetConfig(msg.config); break;
   }
@@ -427,6 +452,7 @@ document.getElementById("exportBtn")?.addEventListener("click", () => {
 const SECTION_DEFAULTS: Record<SectionKey, boolean> = {
   fileCount: true,
   filesChanged: true,
+  linesChanged: false,
   authors: false,
   authorConcentration: false,
   velocity: false,
@@ -462,6 +488,7 @@ let heatmapHoverAuthor: string | undefined = undefined;
 const SECTION_TOGGLE_DEFS: { key: SectionKey; toggleId: string; sectionId?: string }[] = [
   { key: "fileCount", toggleId: "toggleFileCount" },
   { key: "filesChanged", toggleId: "toggleFilesChanged" },
+  { key: "linesChanged", toggleId: "toggleLinesChanged" },
   { key: "authors", toggleId: "toggleAuthors", sectionId: "sectionAuthors" },
   { key: "authorConcentration", toggleId: "toggleAuthorConcentration", sectionId: "sectionAuthorConcentration" },
   { key: "velocity", toggleId: "toggleVelocity" },
@@ -504,6 +531,7 @@ for (const { key, toggleId } of SECTION_TOGGLE_DEFS) {
       const optionsEl = document.getElementById(`options${key.charAt(0).toUpperCase() + key.slice(1)}`);
       if (optionsEl) { optionsEl.classList.toggle("visible", cb.checked); }
       sendConfig();
+      if (key === "linesChanged") { requestLineCounts(cb.checked); }
       render();
     });
   }
@@ -717,7 +745,7 @@ function render() {
   const bodyPaddingBottom = 20;
   const availableH = window.innerHeight - containerTop - scrollbarReserve - bodyPaddingBottom;
 
-  const bands = computeBands(availableH, sections, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize });
+  const bands = computeBands(availableH, sections, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed });
   if (bands.length === 0) { return; }
 
   const containerRect = chartContainer.getBoundingClientRect();

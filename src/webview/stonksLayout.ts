@@ -1,5 +1,6 @@
 import type { StonksDataPoint, StonksRepoSeries, XAxisMode } from "./messages";
 import { aggregateStonksData, bucketKey } from "./stonksBucketing";
+import { plural } from "../utils/plural";
 
 export const PADDING = { top: 36, right: 48, bottom: 32, left: 48 };
 /** Gap between sections, label space included. */
@@ -9,13 +10,14 @@ export const SECTION_LABEL_OFFSET = -6;
 const MIN_BAND_HEIGHT = 60;
 
 export type SectionKey =
-  | "fileCount" | "filesChanged" | "authors" | "authorConcentration"
+  | "fileCount" | "filesChanged" | "linesChanged" | "authors" | "authorConcentration"
   | "velocity" | "churn" | "commitSize" | "activityHeatmap";
 
 /** Share of the height each section gets, relative to the others shown. */
 const SECTION_WEIGHTS: Record<SectionKey, number> = {
   fileCount: 3,
   filesChanged: 1.5,
+  linesChanged: 1.5,
   authors: 1.5,
   authorConcentration: 1.5,
   velocity: 1.5,
@@ -35,6 +37,17 @@ export interface BandLabelOptions {
   authorWindow: number;
   topX: number;
   commitSizeWindow: number;
+  /** Commits whose lines are still being counted, and those git couldn't count. */
+  linesLeft: number;
+  linesFailed: number;
+}
+
+function linesLabel({ linesLeft, linesFailed }: BandLabelOptions): string {
+  const notes = [
+    ...(linesLeft > 0 ? [`counting, ${plural(linesLeft, "commit")} left`] : []),
+    ...(linesFailed > 0 ? [`${plural(linesFailed, "commit")} couldn't be counted`] : []),
+  ];
+  return `Lines changed${notes.length > 0 ? ` (${notes.join("; ")})` : ""}`;
 }
 
 /**
@@ -53,6 +66,7 @@ export function computeBands(
   const defs: { key: SectionKey; label: string }[] = [
     { key: "fileCount", label: "Files in repo" },
     { key: "filesChanged", label: "Files changed" },
+    { key: "linesChanged", label: linesLabel(labels) },
     ...(perCommit ? [{ key: "authors" as const, label: `Unique authors (rolling ${labels.authorWindow} commits)` }] : []),
     ...(perCommit ? [{ key: "authorConcentration" as const, label: `Author concentration (top ${labels.topX})` }] : []),
     { key: "velocity", label: `Commits per ${modeLabel[mode]}` },

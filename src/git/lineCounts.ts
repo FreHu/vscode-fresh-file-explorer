@@ -83,6 +83,11 @@ export class CommitLineCounts {
     return commit && (commit.get(pathInRepo) ?? NO_LINES);
   }
 
+  /** Returns a counted commit's lines by path in the repo (binary files left out), or undefined while the commit isn't counted. */
+  files(repoFullPath: string, hash: string): ReadonlyMap<string, LineCounts> | undefined {
+    return this.byCommit.get(`${repoFullPath}\0${hash}`);
+  }
+
   /** Says whether `load` would ask git about the commit. */
   isMissing(repoFullPath: string, hash: string): boolean {
     const key = `${repoFullPath}\0${hash}`;

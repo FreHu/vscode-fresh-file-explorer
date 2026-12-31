@@ -2,7 +2,7 @@
 
 CodeStonks is a visual analytics panel that charts the evolution of your codebase over time. It turns your commit history into interactive, stacked time-series charts — giving you a high-level view of how the codebase is growing, who's contributing, and how activity patterns change.
 
-It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count).
+It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed* is on).
 
 Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
 
@@ -33,6 +33,14 @@ Cumulative file count at each point in time. A steadily rising line means the co
 ### Files changed
 
 Bar chart of files touched per commit (or per bucket in aggregated modes). Green bars = net additions (or only modifications), red bars = net deletions.
+
+### Lines changed
+
+Stacked bars of lines added (green) and deleted (red) per commit or bucket. Lockfiles and files marked `linguist-generated` or `gitlab-generated` in `.gitattributes` are left out, and merge commits count as zero.
+
+A few huge commits would flatten all the others, so the scale can stop below them: a bar with an arrow on top is taller than shown. Hover it for its numbers.
+
+Off by default: git has to diff every commit in the time window. Counting runs while the section shows, newest commits first, and the label says how many are left. Each commit is counted once per VS Code session.
 
 ### Unique authors *(commit mode only)*
 

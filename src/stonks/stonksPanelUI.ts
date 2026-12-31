@@ -464,6 +464,7 @@ ${raw(webviewHead({ cspSource, nonce, styles, codiconCssUri, inlineStyles: false
         <div class="section-toggle"><label title="Overlay selected repos on the Files in repo chart (time-based modes only)"><input type="checkbox" id="toggleCompareRepos"> Compare repos</label></div>
         <div class="section-toggle"><label title="Cumulative number of files in the repository at each commit"><input type="checkbox" id="toggleFileCount" checked> Files in repo</label></div>
         <div class="section-toggle"><label title="Files added, modified, or deleted per commit. Green = net additions, red = net deletions"><input type="checkbox" id="toggleFilesChanged" checked> Files changed</label></div>
+        <div class="section-toggle"><label title="Lines added (green) and deleted (red) per commit, without lockfiles and generated files. Counted while shown, newest commits first: a long history takes a while"><input type="checkbox" id="toggleLinesChanged"> Lines changed</label></div>
         <div class="section-toggle" id="sectionAuthors">
           <label title="Distinct commit authors in a rolling window (commit mode only)"><input type="checkbox" id="toggleAuthors"> Unique authors</label>
           <div class="section-options" id="optionsAuthors">Window: <input type="number" id="authorWindowSize" value="10" min="2" max="100" style="width: 50px"> commits</div>

@@ -1,0 +1,6 @@
+import type { SectionKey } from "../../webview/stonksLayout";
+
+export const ALL_SECTIONS: Record<SectionKey, boolean> = {
+  fileCount: true, filesChanged: true, linesChanged: true, authors: true, authorConcentration: true,
+  velocity: true, churn: true, commitSize: true, activityHeatmap: true,
+};

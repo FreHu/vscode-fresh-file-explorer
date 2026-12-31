@@ -48,6 +48,16 @@ suite("aggregateStonksData", () => {
     assert.strictEqual(result[1].cumulativeFileCount, 106);
   });
 
+  test("a bucket sums the lines of its counted commits, and has none before the first", () => {
+    const lines = (linesAdded: number, linesDeleted: number) => ({ linesAdded, linesDeleted });
+    const [some, none] = aggregateStonksData([
+      pt("2025-03-10T08:00:00Z"), pt("2025-03-10T09:00:00Z", lines(5, 1)), pt("2025-03-10T10:00:00Z", lines(2, 3)),
+      pt("2025-03-11T08:00:00Z"),
+    ], "day");
+    assert.deepStrictEqual([some.linesAdded, some.linesDeleted], [7, 4]);
+    assert.strictEqual(none.linesAdded, undefined);
+  });
+
   test("week mode buckets by ISO week (Monday start)", () => {
     // 2025-03-10 is a Monday, 2025-03-16 is a Sunday (same week)
     // 2025-03-17 is a Monday (next week)

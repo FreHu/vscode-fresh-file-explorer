@@ -202,6 +202,9 @@ export interface StonksDataPoint {
   filesChanged: number;
   filesAdded: number;
   filesDeleted: number;
+  /** Unset until the commit's lines are counted (see StonksLineCounts); a bucket sums its counted commits. */
+  linesAdded?: number;
+  linesDeleted?: number;
   cumulativeFileCount: number;
   commitCount: number;
 }
@@ -213,7 +216,7 @@ export interface StonksTimeWindowOption {
 }
 
 export interface StonksConfig {
-  sections: { fileCount: boolean; filesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean };
+  sections: { fileCount: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean };
   sectionOptions?: {
     authors?: { windowSize: number };
     authorConcentration?: { topX: number };
@@ -229,6 +232,16 @@ export interface StonksConfig {
   maxVisibleTicks: number;
   selectedDays: number;
   xAxisMode: XAxisMode;
+}
+
+/** Carries one batch of commits' line counts, lockfiles and generated files left out. */
+export interface StonksLineCounts {
+  /** Lines added and deleted, by commit hash. */
+  lines: Record<string, [added: number, deleted: number]>;
+  /** Commits still to be counted. */
+  left: number;
+  /** Commits git couldn't count. */
+  failed: number;
 }
 
 export interface StonksRepoSeries {
@@ -255,6 +268,7 @@ export type StonksToWebview =
   | { command: "setRepos"; repos: StonksRepoTicker[]; selectedPath?: string }
   | { command: "setData"; data: StonksDataPoint[] }
   | { command: "setCompareData"; series: StonksRepoSeries[] }
+  | { command: "setLineCounts"; counts: StonksLineCounts }
   | { command: "setLoading"; loading: boolean }
   | { command: "setTimeWindows"; options: StonksTimeWindowOption[]; selectedDays: number | undefined }
   | { command: "setConfig"; config: StonksConfig };
@@ -266,6 +280,8 @@ export type StonksFromWebview =
   | { command: "selectTimeWindow"; days: number | undefined }
   | { command: "updateConfig"; config: StonksConfig }
   | { command: "requestCompareData" }
+  // Counting makes git diff every commit in the window, so it runs only while the section shows.
+  | { command: "countLines"; on: boolean }
   | { command: "openHelp" }
   | { command: "exportSvg"; svg: string };
 

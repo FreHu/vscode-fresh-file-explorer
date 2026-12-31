@@ -3,6 +3,8 @@ import * as path from "path";
 import { execGitWithArgs } from "../git/gitOperations";
 import { openCommitByHash } from "../commands/openCommitCommand";
 import { buildStonksData, commitsInWindow } from "./stonksDataCollector";
+import { countCommitLines } from "./stonksLineCounts";
+import { counted } from "../fresh-files/lazyLineCounts";
 import { getWebviewHtml } from "./stonksPanelUI";
 import { log } from "../extension/logger";
 import { ConfigService } from "../config/configService";
@@ -20,6 +22,12 @@ export class StonksPanel {
   private _disposables: vscode.Disposable[] = [];
   private _selectedRepo: NormalizedRepoPath | undefined;
   private _selectedDays: number | undefined; // undefined = pending; decoupled from provider
+  /** The commits on the chart, newest first. */
+  private _charted: { repoPath: NormalizedRepoPath; hashes: string[] } | undefined;
+  /** Changes when the chart's commits do or the lines section is hidden, which ends the count in progress. */
+  private _lineCountRun = 0;
+  /** Settles when the last count has stopped: one git call at a time. */
+  private _lineCountDone: Promise<void> = Promise.resolve();
   private _refreshTimer: ReturnType<typeof setTimeout> | undefined;
   // False until the webview's "ready" handshake has configured the panel
   // (time window, persisted config). Data must not be pushed before that:
@@ -177,6 +185,10 @@ export class StonksPanel {
       case "requestCompareData":
         void this._loadAllReposData();
         break;
+      case "countLines":
+        this._lineCountRun++;
+        if (message.on) { this._countLines(); }
+        break;
       case "openHelp": {
         const docPath = vscode.Uri.joinPath(this._extensionUri, "docs", "codestonks.md");
         vscode.commands.executeCommand("markdown.showPreview", docPath);
@@ -196,7 +208,21 @@ export class StonksPanel {
     }
   }
 
+  /** Counts the charted commits' lines and sends them batch by batch, after an earlier count has stopped. */
+  private _countLines(): void {
+    const run = this._lineCountRun;
+    const charted = this._charted;
+    if (!charted) { return; }
+    this._lineCountDone = this._lineCountDone.then(() => countCommitLines(
+      charted.repoPath, charted.hashes, counted,
+      () => run === this._lineCountRun,
+      counts => this._post({ command: "setLineCounts", counts }),
+    )).catch(error => log(`[Stonks] Counting lines failed: ${String(error)}`, "warn"));
+  }
+
   private _loadRepoData(repoPath: NormalizedRepoPath) {
+    this._lineCountRun++;
+    this._charted = undefined;
     const commitStatsMap = this._provider.getCommitStats(repoPath);
     if (!commitStatsMap || commitStatsMap.size === 0) {
       log(`[Stonks] No cached commit stats for ${repoPath}`, "warn");
@@ -214,6 +240,7 @@ export class StonksPanel {
     }
 
     void StonksPanel._seriesData(repoPath, range).then(data => {
+      this._charted = { repoPath, hashes: data.flatMap(d => d.hash ?? []).reverse() };
       this._post({ command: "setData", data });
       this._post({ command: "setLoading", loading: false });
     });
@@ -258,6 +285,7 @@ export class StonksPanel {
 
   public dispose() {
     StonksPanel.currentPanel = undefined;
+    this._lineCountRun++;
     clearTimeout(this._refreshTimer);
     this._panel.dispose();
     while (this._disposables.length) {

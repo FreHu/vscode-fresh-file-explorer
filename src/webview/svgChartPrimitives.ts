@@ -143,24 +143,38 @@ export function renderBar(
 }
 
 /**
- * Render stacked bars: green (added) grows up from baseline,
- * red (removed) also grows up stacked behind it (total height = added + removed).
+ * Picks the top of a bar chart's scale: the tallest bar, unless a few would flatten 20 or more others.
+ * Then it's twice the 95th percentile, and the bars above it are cut off.
+ */
+export function barScaleMax(totals: readonly number[]): number {
+  const nonZero = totals.filter(t => t > 0).sort((a, b) => a - b);
+  const tallest = nonZero.at(-1) ?? 1;
+  const limit = 2 * (nonZero[Math.ceil((nonZero.length - 1) * 0.95)] ?? 1);
+  // A bar only slightly over the limit isn't worth cutting.
+  return tallest > limit * 1.5 ? limit : tallest;
+}
+
+/**
+ * Renders stacked bars: green (added) stands on the baseline, red (removed) on top of it. A bar taller
+ * than `maxTotal` fills the band, keeps its proportions and gets an arrow above.
  */
 export function renderAddedRemovedBars(
   data: AddedRemovedPoint[], top: number, bandH: number,
   _plotW: number, n: number, xStep: number, pad: ChartPadding,
+  maxTotal = Math.max(...data.map(d => d.added + d.removed), 1),
 ): string {
-  const maxTotal = Math.max(...data.map(d => d.added + d.removed), 1);
+  const baseY = top + bandH;
   let bars = "";
   for (let i = 0; i < n; i++) {
-    const total = data[i].added + data[i].removed;
-    // Total bar (removed = red behind)
-    if (data[i].removed > 0) {
-      bars += renderBar(i, xStep, pad, top + bandH, (total / maxTotal) * bandH, DELETED_FILL);
-    }
-    // Added bar (green in front, stacked from bottom)
-    if (data[i].added > 0) {
-      bars += renderBar(i, xStep, pad, top + bandH, (data[i].added / maxTotal) * bandH, ADDED_FILL);
+    const { added, removed } = data[i];
+    const total = added + removed;
+    const scale = bandH / Math.max(maxTotal, total);
+    // Not one behind the other: the bars are translucent, and the colours would mix.
+    if (added > 0) { bars += renderBar(i, xStep, pad, baseY, added * scale, ADDED_FILL); }
+    if (removed > 0) { bars += renderBar(i, xStep, pad, baseY - added * scale, removed * scale, DELETED_FILL); }
+    if (total > maxTotal) {
+      const x = pad.left + i * xStep;
+      bars += `<path class="cut-off" d="M${x - 4},${top - 2}L${x + 4},${top - 2}L${x},${top - 8}Z" fill="var(--vscode-foreground)"/>`;
     }
   }
   return bars;
