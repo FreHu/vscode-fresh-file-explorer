@@ -1,5 +1,5 @@
 // What the Compare fields' dropdown offers: recent commits on HEAD and the workspace's branches and
-// tags, narrowed by what was typed. The comparison runs in every repo, so a branch is listed once
+// tags, narrowed by what was typed. A comparison can run in every repo, so a branch is listed once
 // with how many repos have it.
 import type { RepoRefs } from 'orca'
 import { searchTerms } from './search'
@@ -47,13 +47,19 @@ export function refChoices(repos: readonly RepoRefs[], text: string, limit = 50)
   const several = repos.length > 1
 
   const commits: CommitChoice[] = []
+  // Worktrees of one repository list the same commits: the first one's row stands for all.
+  const listed = new Set<string>()
   for (const r of repos) {
     for (const c of r.commits) {
+      if (listed.has(c.hash)) continue
       if (holds(c.subject, c.hash, c.author, `HEAD~${c.back}`, ...c.tags)) {
-        commits.push({ kind: 'commit', value: c.hash.slice(0, 12), hash: c.hash, back: c.back, subject: c.subject, author: c.author, date: c.date, tags: c.tags, ...(several ? { repo: r.repo || '(root)' } : {}) })
+        listed.add(c.hash)
+        commits.push({ kind: 'commit', value: c.hash.slice(0, 12), hash: c.hash, back: c.back, subject: c.subject, author: c.author, date: c.date, tags: c.tags, ...(several ? { repo: r.repo } : {}) })
       }
     }
   }
+  // Several repos' commits are merged by date, so the limit cuts off the oldest, not the last repos.
+  if (several) commits.sort((a, b) => b.date - a.date)
 
   const byName = new Map<string, RefChoice & { count: number }>()
   for (const r of repos) {

@@ -57,6 +57,21 @@ declare module 'orca' {
     source?: string
   }
 
+  /** Names a repo a comparison leaves out, and the ref it doesn't have. */
+  interface MissingRef {
+    repo: string
+    ref: string
+  }
+
+  /** What one comparison found, before packing. */
+  interface CompareAnswer {
+    /** The repos that have both refs. */
+    repos: RepoFiles[]
+    missing: MissingRef[]
+    /** Names the worktrees left out because another one of the same repository gives the same files. */
+    same: string[]
+  }
+
   /** What the Compare fields' picker offers for one repo. */
   interface RepoRefs {
     repo: string
@@ -100,7 +115,7 @@ declare module 'orca' {
    * so they travel as text in parts (paging.ts). Read one with `requestPaged`.
    */
   interface PagedAnswers {
-    'compare.load': { repos: WireRepoFiles[] }
+    'compare.load': Omit<CompareAnswer, 'repos'> & { repos: WireRepoFiles[] }
     'fresh.load': { repos: WireRepoFiles[] }
     'history.load': { commits: CommitData[]; label: string; gitCommand: string; mode: 'fileHistory'; display: CommitDisplayOptions; paths: Record<string, string> }
     'diff.load': { request: DiffRequest; oldText: string | null; newText: string | null; diff: string; binary: boolean; display: CommitDisplayOptions }
@@ -141,9 +156,12 @@ declare module 'orca' {
     'workspace.list': { output: { workspaces: WorkspaceChoice[] } }
     /** Shows another workspace in Orca, as clicking it in the sidebar does; the panel follows. */
     'workspace.open': { input: { id: string }; output: { opened: boolean; reason?: string } }
-    /** Files changed between `target` and HEAD, plus pending changes, per repo; paged (PagedAnswers). */
-    /** `source` defaults to HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. */
-    'compare.load': { input: { source?: string; target: string }; output: PagedText }
+    /**
+     * Files changed between `target` and `source`, per repo; paged (PagedAnswers). `source` defaults to
+     * HEAD; only HEAD adds pending changes, since another ref's files aren't on disk. `repo` is the path
+     * of the one repo to read; without it, every repo that has both refs.
+     */
+    'compare.load': { input: { source?: string; target: string; repo?: string }; output: PagedText }
     /** Full messages (body and trailers) of commits in one repo, keyed by the hash asked for, for tooltips. */
     'commit.messages': { input: { repo: string; commits: string[] }; output: { messages: Record<string, string> } }
     /**
@@ -173,9 +191,9 @@ declare module 'orca' {
      * Asks the panel to show one commit's own change as a comparison: File History's hash. The
      * worker holds it until a panel takes it, since Orca can't open the panel, and nudges open ones.
      */
-    'commit.show': { input: { sha: string; label?: string }; output: { held: true } }
+    'commit.show': { input: { sha: string; label?: string; repo?: string }; output: { held: true } }
     /** Hands the panel the commit File History asked to show, if one is waiting for its workspace. */
-    'commit.take': { output: { commit?: { sha: string; label?: string } } }
+    'commit.take': { output: { commit?: { sha: string; label?: string; repo?: string } } }
   }
 
   interface PluginPanelEvents {

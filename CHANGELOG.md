@@ -1,5 +1,19 @@
 # Change Log
 
+## [Unreleased]
+
+- **Commits show their total line counts** when Branch Compare or Fresh Files is grouped by commit, e.g. `+120 -45` before the hash. The pending group has one too. In Fresh Files a commit's total appears once its files have been shown.
+- **CodeStonks charts lines changed**: added and deleted lines per commit, day, week or month, without lockfiles and generated files. Off by default. Commits are counted while the chart shows, newest first.
+- The bars in File History's chart are green and red: the green part was drawn over the red one and came out olive.
+
+#### Orca plugin
+
+- **Comparisons work across several repositories.** Pick a commit and the comparison runs in its repository only, with the other field offering that repository's refs. A ref you type that only one repository has does the same. The name below the refs shows the repository, and you can choose another or all of them there.
+- A repository without the compared branch or commit is no longer listed as an error. One line says which repositories have it.
+- Worktrees of one repository no longer repeat the same files when you compare two commits or branches.
+- The commit list mixes the commits of all repositories, newest first. Before, the first repository could fill it until you typed.
+- In a new comparison you can fill in the left side first. Clicking it used to remove the row.
+
 ## [1.23.0]
 
 ### New

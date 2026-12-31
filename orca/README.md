@@ -14,6 +14,12 @@ Each comparison is a row of two refs, with the files changed between them below 
 - Tagged commits wear their tags, and the list reaches back to your latest tag, so "everything since the last release" is one pick.
 - ⇄ swaps the two sides.
 
+With several repositories in the workspace, a comparison runs in every one that has both refs:
+
+- Pick a commit, and the comparison is tied to that commit's repository. So is a ref you type that only one repository has.
+- The repository's name below the refs shows where it runs. Click it to choose another, or **All repos**.
+- Worktrees of one repository are listed once when they would show the same files.
+
 Keep several comparisons side by side, such as a rolling `HEAD~10`, "since the last release" and "against main":
 
 - **Add comparison** adds a row; × removes one.

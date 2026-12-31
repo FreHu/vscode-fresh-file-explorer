@@ -23,8 +23,8 @@
     display: CommitDisplayOptions
     /** Asks for the refs when the list opens. */
     onwant: () => void
-    /** Applies the field after a pick, as Enter would. */
-    onpick: () => void
+    /** Applies the field after a pick, as Enter would; `repo` names the one a picked commit is in, when there are several. */
+    onpick: (repo?: string) => void
   } = $props()
 
   const uid = $props.id()
@@ -56,10 +56,15 @@
     onwant()
   }
 
-  function pick(text: string): void {
+  function pick(text: string, repo?: string): void {
     value = text
     open = false
-    onpick()
+    onpick(repo)
+  }
+
+  /** Picks a row. Only a commit's hash belongs to one repo: `HEAD~N` or a tag can mean something in each. */
+  function choose(choice: Choice): void {
+    pick(choice.value, choice.kind === 'commit' ? choice.repo : undefined)
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -82,7 +87,7 @@
     }
     if (event.key === 'Enter' && open && active >= 0 && flat[active]) {
       event.preventDefault()
-      pick(flat[active].value)
+      choose(flat[active])
     }
   }
 </script>
@@ -116,7 +121,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div class={["choice", { active: active === i, current: isCurrent(c) }]} role="option" tabindex="-1" aria-selected={active === i}
           title="{c.subject}\n{c.hash}\n{c.author} · {formatExactDateTime(new Date(c.date))}"
-          onclick={() => pick(c.value)}>
+          onclick={() => choose(c)}>
           <button type="button" class="back" title="Use HEAD~{c.back}: it moves along with each new commit, where the hash stays on this one"
             onclick={event => { event.stopPropagation(); pick(c.back === 0 ? 'HEAD' : `HEAD~${c.back}`) }}>{c.back === 0 ? 'HEAD' : `~${c.back}`}</button>
           {#each c.tags as tag (tag)}
@@ -124,7 +129,7 @@
               onclick={event => { event.stopPropagation(); pick(tag) }}><i class="codicon codicon-tag"></i>{tag}</button>
           {/each}
           <span class="name">{c.subject}</span>
-          {#if c.repo}<span class="meta">{c.repo}</span>{/if}
+          {#if c.repo !== undefined}<span class="meta">{c.repo || '(root)'}</span>{/if}
           <span class="meta hash">{c.hash.slice(0, 7)}</span>
           {#if display.showDate}<span class="meta">{date(c.date)}</span>{/if}
         </div>
@@ -137,7 +142,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div class={["choice", { active: active === i, current: isCurrent(r) }]} role="option" tabindex="-1" aria-selected={active === i}
           title={r.inRepos ? `${r.value}: only in ${r.inRepos} of ${refs?.length} repos` : r.value}
-          onclick={() => pick(r.value)}>
+          onclick={() => choose(r)}>
           <i class="codicon {r.tag ? 'codicon-tag' : 'codicon-git-branch'}"></i>
           <span class="name">{r.value}</span>
           {#if r.inRepos}<span class="meta">{r.inRepos} of {refs?.length} repos</span>{/if}

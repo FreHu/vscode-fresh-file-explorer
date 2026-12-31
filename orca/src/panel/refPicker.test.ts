@@ -50,3 +50,14 @@ test('several repos: a ref is listed once, newest date, marked when only some re
   assert.deepEqual(refs.map(r => [r.value, r.date, r.inRepos]), [['main', 400, undefined], ['feature/search', 200, 1], ['v1.0', 100, 1]])
   assert.equal(commits[0].repo, 'product')
 })
+
+test("several repos' commits are merged by date, so a long first repo doesn't hide the others", () => {
+  const commitsOf = (letter: string, from: number) => Array.from({ length: 40 }, (_, back) => ({ hash: `${back}`.padStart(16, letter), date: from - back * 10, author: 'A', subject: 'change', back, tags: [] }))
+  const { commits } = refChoices([{ ...product, commits: commitsOf('a', 1000) }, { ...docs, commits: commitsOf('b', 995) }], '')
+  assert.equal(commits.length, UNFILTERED_COMMITS)
+  assert.deepEqual(commits.slice(0, 4).map(c => c.repo), ['product', 'docs', 'product', 'docs'])
+})
+
+test('a commit that worktrees share is listed once', () => {
+  assert.deepEqual(refChoices([product, { ...product, repo: 'product-feature' }], '').commits.map(c => [c.back, c.repo]), [[0, 'product'], [1, 'product']])
+})

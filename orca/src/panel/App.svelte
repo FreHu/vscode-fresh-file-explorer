@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BotProjects, FileRow, RepoFiles, RepoPath, RepoRefs } from 'orca'
+  import type { BotProjects, CompareAnswer, FileRow, RepoFiles, RepoPath, RepoRefs } from 'orca'
   import type { OrcaFrameApi } from 'orca/frame'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import type { TimeWindow } from '../../../src/fresh-files/timeWindowUtils'
@@ -21,10 +21,10 @@
   import { requestPaged } from '../pagedRequest'
   import { unpackRepoFiles, type WireRepoFiles } from '../wire'
   import { filterRepos, searchTerms } from './search'
-  import { commitComparison, comparisonsKey, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
+  import { commitComparison, comparisonsKey, comparisonTree, leftOut, newComparisonId, onlyRepoOf, readComparisons, splitScope, type Comparison } from './comparisons'
 
   type TabName = 'compare' | 'fresh'
-  type Load = { state: 'idle' } | { state: 'loading' } | { state: 'done'; repos: RepoFiles[] } | { state: 'failed'; message: string }
+  type Load = { state: 'idle' } | { state: 'loading' } | ({ state: 'done'; repos: RepoFiles[] } & Partial<CompareAnswer>) | { state: 'failed'; message: string }
 
   const orca = (window as unknown as { orca: OrcaFrameApi }).orca
 
@@ -134,7 +134,7 @@
   /** Lists each comparison's rows on screen: none while it's folded or still loading. */
   const sections = $derived(comparisons.map(c => {
     const load = compareLoads[c.id]
-    const shown = load?.state === 'done' ? { state: 'done' as const, repos: filterRepos(load.repos, terms) } : load
+    const shown = load?.state === 'done' ? { ...load, repos: filterRepos(load.repos, terms) } : load
     const tree = foldedNow.has(`c:${c.id}`) ? [] : comparisonTree(c.id, shown, grouping.compare, nesting)
     return { comparison: c, load, tree, rows: visibleRows(tree, foldedNow) }
   }))
@@ -198,25 +198,46 @@
   }
 
   /** Rebuilds the full rows of a Fresh or Compare answer, which travels packed (wire.ts). */
-  const unpacked = (answer: { repos: WireRepoFiles[] }): { repos: RepoFiles[] } => ({ repos: answer.repos.map(unpackRepoFiles) })
+  const unpacked = <T extends { repos: WireRepoFiles[] }>(answer: T): Omit<T, 'repos'> & { repos: RepoFiles[] } => ({ ...answer, repos: answer.repos.map(unpackRepoFiles) })
 
   function message(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
   }
 
   /** Runs `request` into the load `get` reads and `set` writes; quiet keeps the old list on screen meanwhile. */
-  function loader(get: () => Load | undefined, set: (load: Load) => void, request: () => Promise<{ repos: RepoFiles[] }>) {
+  function loader(get: () => Load | undefined, set: (load: Load) => void, request: () => Promise<{ repos: RepoFiles[] } & Partial<CompareAnswer>>) {
     return singleFlight<boolean>(async quiet => {
       if (!quiet || get()?.state !== 'done') {
         set({ state: 'loading' })
       }
       try {
-        const { repos } = await request()
-        set({ state: 'done', repos: repos.filter(r => !removedRepos.has(r.repo)) })
+        const answer = await request()
+        set({ ...answer, state: 'done', repos: answer.repos.filter(r => !removedRepos.has(r.repo)) })
       } catch (error) {
         set({ state: 'failed', message: message(error) })
       }
     })
+  }
+
+  const repoNamed = (name: string | undefined): string | undefined => workspaceRepos.find(r => r.name === name)?.path
+  /** Says whether a comparison's repo has left the workspace, as when its project is taken out of a bot's view. */
+  const repoGone = (c: Comparison): boolean => c.repo !== undefined && !workspaceRepos.some(r => r.path === c.repo)
+  /** Marks comparisons whose refs were just typed or picked: if only one repo has them, they are tied to it. */
+  const justEdited = new Set<string>()
+
+  /** Reads one comparison's files as its refs are now, so a queued rerun picks up edited ones. */
+  async function readComparison(id: string): Promise<CompareAnswer> {
+    const c = comparisons.find(c => c.id === id)
+    if (!c?.target || repoGone(c)) return { repos: [], missing: [], same: [] }
+    const { source, target, repo } = c
+    const answer = unpacked(await requestPaged(orca, 'compare.load', { source, target, ...(repo ? { repo } : {}) }))
+    const now = comparisons.find(c => c.id === id)
+    // Edited again meanwhile: the reload that follows settles it.
+    if (now?.source !== source || now.target !== target || now.repo !== repo || !justEdited.delete(id) || repo) return answer
+    const only = repoNamed(onlyRepoOf(answer))
+    if (!only) return answer
+    comparisons = comparisons.map(c => (c.id === id ? { ...c, repo: only } : c))
+    return { ...answer, missing: [], same: [] }
   }
 
   /** Holds one single-flight loader per comparison, made on first use. */
@@ -226,11 +247,7 @@
     if (!load) {
       // Two workspaces can both have a comparison `main`: an answer that arrives after a switch is dropped.
       const root = workspaceRoot
-      load = loader(() => compareLoads[id], l => { if (workspaceRoot === root && comparisons.some(c => c.id === id)) compareLoads[id] = l }, () => {
-        // Reads the comparison when the load starts, so a queued rerun picks up edited refs.
-        const c = comparisons.find(c => c.id === id)
-        return c?.target ? requestPaged(orca, 'compare.load', { source: c.source, target: c.target }).then(unpacked) : Promise.resolve({ repos: [] })
-      })
+      load = loader(() => compareLoads[id], l => { if (workspaceRoot === root && comparisons.some(c => c.id === id)) compareLoads[id] = l }, () => readComparison(id))
       comparisonLoaders.set(id, load)
     }
     return load(quiet)
@@ -249,13 +266,13 @@
   }
 
   /** Holds the workspace's repos as last read. */
-  let workspaceRepos: RepoPath[] = []
+  let workspaceRepos = $state.raw<RepoPath[]>([])
   /** Names the repos taken out of the lists since, so a load already on its way doesn't bring them back. */
   const removedRepos = new Set<string>()
   /** Takes repos out of both tabs' lists without reading git. */
   function dropRepos(names: readonly string[]): void {
     for (const name of names) removedRepos.add(name)
-    const without = (load: Load): Load => (load.state === 'done' ? { state: 'done', repos: load.repos.filter(r => !removedRepos.has(r.repo)) } : load)
+    const without = (load: Load): Load => (load.state === 'done' ? { ...load, repos: load.repos.filter(r => !removedRepos.has(r.repo)) } : load)
     freshLoad = without(freshLoad)
     compareLoads = Object.fromEntries(Object.entries(compareLoads).map(([id, load]) => [id, without(load)]))
   }
@@ -331,7 +348,7 @@
     const { commit } = await orca.plugin.request('commit.take').catch(() => ({ commit: undefined }))
     if (!commit) return false
     showTab('compare')
-    addComparison(commit.sha, `${commit.sha}^`, commit.label)
+    addComparison(commit.sha, `${commit.sha}^`, commit.label, commit.repo)
     return true
   }
 
@@ -367,9 +384,14 @@
     refList = null
   }
 
-  /** Gives one comparison new refs and reloads it alone; its label no longer fits, so it goes. */
-  function changeComparison(id: string, source: string, target: string): void {
-    comparisons = comparisons.map(c => (c.id === id ? { id, source, target } : c))
+  /** Gives one comparison new refs or another repo and reloads it alone; with new refs its label no longer fits, so it goes. */
+  function changeComparison(id: string, source: string, target: string, repo: string | undefined): void {
+    const before = comparisons.find(c => c.id === id)
+    const label = before?.source === source && before.target === target ? before.label : undefined
+    // "All repos" chosen by hand stays chosen.
+    if (before?.repo !== repo) justEdited.delete(id)
+    else justEdited.add(id)
+    comparisons = comparisons.map(c => (c.id === id ? { id, source, target, ...(label ? { label } : {}), ...(repo ? { repo } : {}) } : c))
     void loadComparison(id, false)
   }
 
@@ -385,16 +407,19 @@
 
   /**
    * Adds a comparison below the others. An empty target leaves a blank row for you to fill in;
-   * a filled one loads at once, or shows the existing comparison with the same refs.
+   * a filled one loads at once, or shows the existing comparison with the same refs. `inRepo` is the
+   * path of the repo to run in.
    */
-  function addComparison(source: string, target: string, label?: string): void {
-    const same = target && comparisons.find(c => c.source === source && c.target === target)
+  function addComparison(source: string, target: string, label?: string, inRepo?: string): void {
+    const repo = workspaceRepos.length > 1 ? inRepo : undefined
+    const same = target && comparisons.find(c => c.source === source && c.target === target && c.repo === repo)
     if (same) {
       showComparison(same.id, false)
       return
     }
     const id = newComparisonId(comparisons)
-    comparisons = [...comparisons, { id, source, target, ...(label ? { label } : {}) }]
+    comparisons = [...comparisons, { id, source, target, ...(label ? { label } : {}), ...(repo ? { repo } : {}) }]
+    justEdited.add(id)
     if (target) void loadComparison(id, false)
     showComparison(id, !target)
   }
@@ -408,14 +433,14 @@
     queueMicrotask(() => document.querySelector<HTMLInputElement>('.add-commit input')?.focus())
   }
   /** Adds the picked or typed commit as its own change; nothing picked closes the picker. */
-  function addPickedCommit(): void {
+  function addPickedCommit(repo?: string): void {
     if (!pickingCommit) return
     const picked = commitDraft.trim()
     pickingCommit = false
     if (!picked) return
-    const recent = (refList ?? []).flatMap(r => r.commits)
+    const recent = (refList ?? []).flatMap(r => r.commits.map(c => ({ ...c, repo: repoNamed(r.repo) })))
     const c = commitComparison(picked, recent)
-    addComparison(c.source, c.target, c.label)
+    addComparison(c.source, c.target, c.label, repoNamed(repo) ?? c.repo)
   }
 
   /** Removes a comparison; the last one always stays, so the tab has something to compare. */
@@ -564,7 +589,7 @@
           // The commit's own change, as a comparison of its own beside the others: one diff per file, a click away.
           const sha = file.commit.slice(0, 12)
           showTab('compare')
-          addComparison(sha, `${sha}^`, file.message?.split('\n')[0].trim())
+          addComparison(sha, `${sha}^`, file.message?.split('\n')[0].trim(), repoNamed(file.repo))
         }
         return
       case 'copyRelative':
@@ -810,11 +835,11 @@
       {#each sections as s (s.comparison.id)}
         {const folded = $derived(foldedNow.has(`c:${s.comparison.id}`))}
         <section class="comparison-section" data-comparison={s.comparison.id}>
-          <ComparisonRow comparison={s.comparison} expanded={!folded} removable={comparisons.length > 1} refs={refList} {display}
+          <ComparisonRow comparison={s.comparison} expanded={!folded} removable={comparisons.length > 1} repos={workspaceRepos} refs={refList} {display}
             status={!s.comparison.target || !s.load || s.load.state === 'idle' || s.load.state === 'loading' ? { loading: true }
               : s.load.state === 'failed' ? { error: s.load.message } : { files: fileCount(s.load.repos) }}
             onwant={loadRefs}
-            onchange={(source, target) => changeComparison(s.comparison.id, source, target)}
+            onchange={(source, target, repo) => changeComparison(s.comparison.id, source, target, repo)}
             onremove={() => removeComparison(s.comparison.id)}
             ontoggle={() => toggle(`c:${s.comparison.id}`)} />
           {#if !folded && s.comparison.target}
@@ -823,7 +848,15 @@
                 <div class="notice">{repo.repo || '(root)'}: {repo.error}</div>
               {/each}
             {/if}
-            {@render loadState(s.load, s.rows.length, 'No changes in this range.')}
+            {const out = $derived(s.load?.state === 'done' ? leftOut(s.load) : {})}
+            {#if workspaceRepos.length && repoGone(s.comparison)}
+              <div class="notice">{s.comparison.repo} isn't in this workspace now.</div>
+            {:else if out.problem}
+              <div class="notice">{out.problem}</div>
+            {:else}
+              {#if out.note}<div class="left-out" title={out.detail}>{out.note}</div>{/if}
+              {@render loadState(s.load, s.rows.length, 'No changes in this range.')}
+            {/if}
             {#if s.load?.state === 'done' && s.rows.length}{@render fileTree(s.rows, `Changed files: ${s.comparison.source || 'HEAD'} against ${s.comparison.target}`, NESTED_INDENT)}{/if}
           {/if}
         </section>
@@ -991,6 +1024,14 @@
   /* A comparison's messages sit one level in, under its refs, as its files do. */
   .comparison-section > .empty {
     padding-left: 44px;
+  }
+  .comparison-section > .left-out {
+    margin: 0 8px 2px 40px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--vscode-descriptionForeground);
+    font-size: 12px;
   }
   .comparison-section > .notice {
     margin-left: 36px;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RepoRefs } from 'orca'
+  import type { RepoPath, RepoRefs } from 'orca'
   import type { CommitDisplayOptions } from '../../../src/webview/messages'
   import RefField from './RefField.svelte'
   import type { Comparison } from './comparisons'
@@ -9,6 +9,7 @@
     status,
     expanded,
     removable,
+    repos,
     refs,
     display,
     onwant,
@@ -21,11 +22,13 @@
     status: { files: number } | { loading: true } | { error: string }
     expanded: boolean
     removable: boolean
+    /** The workspace's repos, to choose one from. */
+    repos: RepoPath[]
     refs: RepoRefs[] | null
     display: CommitDisplayOptions
     onwant: () => void
-    /** Applies new refs to this comparison only. */
-    onchange: (source: string, target: string) => void
+    /** Applies new refs, and the path of the repo to run in, to this comparison only. */
+    onchange: (source: string, target: string, repo: string | undefined) => void
     onremove: () => void
     ontoggle: () => void
   } = $props()
@@ -33,23 +36,37 @@
   // Each row keeps its own drafts, so typing in one never touches another comparison.
   let sourceDraft = $state('')
   let targetDraft = $state('')
-  $effect.pre(() => {
-    sourceDraft = comparison.source
-    targetDraft = comparison.target
-  })
+  /** Holds the chosen repo's path, '' for all. */
+  let repoDraft = $state('')
+  // One by one, so tying the comparison to a repo leaves what is being typed alone.
+  const source = $derived(comparison.source)
+  const target = $derived(comparison.target)
+  const repo = $derived(comparison.repo ?? '')
+  $effect.pre(() => { sourceDraft = source })
+  $effect.pre(() => { targetDraft = target })
+  $effect.pre(() => { repoDraft = repo })
+  const repoName = $derived(repos.find(r => r.path === repoDraft)?.name)
+  /** Offers the chosen repo's refs only. */
+  const shownRefs = $derived(repoDraft && refs ? refs.filter(r => r.repo === repoName) : refs)
 
-  /** Applies both fields when either changed; a new row left without a target goes away. */
-  function submit(): void {
-    const target = targetDraft.trim()
-    const source = sourceDraft.trim() === 'HEAD' ? '' : sourceDraft.trim()
-    if (!target) {
-      if (!comparison.target) onremove()
-      else targetDraft = comparison.target
+  /** Applies what changed; a new row waits for its target. A commit picked from several repos' ties the comparison to its own. */
+  function submit(pickedRepo?: string): void {
+    const picked = pickedRepo === undefined ? undefined : repos.find(r => r.name === pickedRepo)?.path
+    if (picked) repoDraft = picked
+    const nextTarget = targetDraft.trim()
+    const nextSource = sourceDraft.trim() === 'HEAD' ? '' : sourceDraft.trim()
+    if (!nextTarget) {
+      targetDraft = target
       return
     }
-    sourceDraft = source
-    targetDraft = target
-    if (target !== comparison.target || source !== comparison.source) onchange(source, target)
+    sourceDraft = nextSource
+    targetDraft = nextTarget
+    if (nextTarget !== target || nextSource !== source || repoDraft !== repo) onchange(nextSource, nextTarget, repoDraft || undefined)
+  }
+
+  /** Removes a new row once focus leaves it altogether without a target. */
+  function onfocusout(event: FocusEvent & { currentTarget: HTMLFormElement }): void {
+    if (!target && !targetDraft.trim() && !event.currentTarget.contains(event.relatedTarget as Node | null)) onremove()
   }
 
   /** Swaps the sides: the target becomes the left side, and the left side (or HEAD) the target. */
@@ -61,18 +78,19 @@
   }
 </script>
 
-<form class="comparison" onsubmit={event => { event.preventDefault(); submit() }}>
+<form {onfocusout} onsubmit={event => { event.preventDefault(); submit() }}>
+<div class="refs">
   <button type="button" class="icon-button twistie" title={expanded ? 'Fold its files' : 'Show its files'} aria-label={expanded ? 'Fold' : 'Unfold'}
     aria-expanded={expanded} onclick={ontoggle}>
     <i class="codicon {expanded ? 'codicon-chevron-down' : 'codicon-chevron-right'}"></i>
   </button>
   <RefField label="Compare" title="Compare: empty for HEAD and your pending changes" placeholder="HEAD"
-    bind:value={sourceDraft} {refs} {display} {onwant} onpick={submit} />
+    bind:value={sourceDraft} refs={shownRefs} {display} {onwant} onpick={submit} />
   <button type="button" class="icon-button swap" title="Swap sides" aria-label="Swap sides" onclick={swap}>
     <i class="codicon codicon-arrow-swap"></i>
   </button>
   <RefField label="Against" title="Against: a branch, HEAD~10, a commit, or SHA^ for one commit" placeholder="HEAD~10, main, a commit"
-    bind:value={targetDraft} {refs} {display} {onwant} onpick={submit} />
+    bind:value={targetDraft} refs={shownRefs} {display} {onwant} onpick={submit} />
   {#if 'loading' in status}
     <span class="status" title="Reading git"><i class="codicon codicon-loading codicon-modifier-spin"></i></span>
   {:else if 'error' in status}
@@ -86,20 +104,33 @@
     </button>
   {/if}
   <button type="submit" hidden aria-hidden="true"></button>
-</form>
-{#if comparison.label}
-  <div class="label" title={comparison.label}><i class="codicon codicon-git-commit"></i><span class="subject">{comparison.label}</span></div>
+</div>
+{#if repos.length > 1 || repoDraft || comparison.label}
+  <div class="label">
+    {#if repos.length > 1 || repoDraft}
+      <select class="repo" aria-label="Repository" bind:value={repoDraft} onchange={() => submit()}
+        title={repoDraft ? `Compares in this repository only: ${repoDraft}` : 'Compares in every repository that has both refs. Picking a commit chooses its repository.'}>
+        <option value="">All repos</option>
+        {#each repos as r (r.path)}<option value={r.path}>{r.name || '(root)'}</option>{/each}
+        {#if repoDraft && repoName === undefined}<option value={repoDraft}>{repoDraft.slice(repoDraft.lastIndexOf('/') + 1)}</option>{/if}
+      </select>
+    {/if}
+    {#if comparison.label}
+      <i class="codicon codicon-git-commit"></i><span class="subject" title={comparison.label}>{comparison.label}</span>
+    {/if}
+  </div>
 {/if}
+</form>
 
 <style>
-  .comparison {
+  .refs {
     position: relative;
     display: flex;
     align-items: center;
     gap: 4px;
     padding: 4px 8px;
   }
-  .comparison :global(input) {
+  .refs :global(input) {
     flex: 1;
     min-width: 0;
     height: 24px;
@@ -110,11 +141,11 @@
     border: 1px solid var(--vscode-input-border);
     border-radius: 4px;
   }
-  .comparison :global(input:focus) {
+  .refs :global(input:focus) {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;
   }
-  /* A one-commit comparison's subject, lined up under the fields (row padding plus the chevron). */
+  /* The repo it runs in and a one-commit comparison's subject, lined up under the fields (row padding plus the chevron). */
   .label {
     display: flex;
     align-items: center;
@@ -123,6 +154,26 @@
     color: var(--vscode-descriptionForeground);
     font-size: 12px;
     white-space: nowrap;
+  }
+  .repo {
+    flex: 0 1 auto;
+    field-sizing: content;
+    min-width: 0;
+    max-width: 60%;
+    height: 20px;
+    padding: 0 2px;
+    font: inherit;
+    color: inherit;
+    background: var(--vscode-editor-background);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .repo:hover,
+  .repo:focus {
+    color: var(--vscode-foreground);
+    border-color: var(--vscode-input-border);
   }
   .label .subject {
     min-width: 0;

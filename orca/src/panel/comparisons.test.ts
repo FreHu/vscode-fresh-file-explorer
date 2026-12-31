@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { FileRow, RepoFiles } from 'orca'
-import { commitComparison, comparisonTree, newComparisonId, readComparisons, splitScope, type Comparison } from './comparisons'
+import { commitComparison, comparisonTree, leftOut, newComparisonId, onlyRepoOf, readComparisons, splitScope, type Comparison } from './comparisons'
 import { folderOfKey } from './menu'
 import { visibleRows } from './rows'
 
@@ -68,4 +68,34 @@ test('a new id differs from every taken one', () => {
   const values = [0.123456789, 0.123456789, 0.987654321]
   const id = newComparisonId([{ id: (0.123456789).toString(36).slice(2, 8), source: '', target: 'x' }], () => values.shift()!)
   assert.equal(id, (0.987654321).toString(36).slice(2, 8))
+})
+
+test('a known commit brings its repo; a prefix that fits two commits brings nothing', () => {
+  const commits = [{ hash: 'abcd111111', subject: 'Search box', repo: 'd:/api' }, { hash: 'abcd222222', subject: 'Other', repo: 'd:/ui' }]
+  assert.deepEqual(commitComparison('abcd1111', commits), { source: 'abcd1111', target: 'abcd1111^', label: 'Search box', repo: 'd:/api' })
+  assert.deepEqual(commitComparison('abcd', commits), { source: 'abcd', target: 'abcd^' })
+})
+
+test("a comparison's repo is kept when saved", () => {
+  assert.deepEqual(readComparisons(JSON.stringify([{ ...branch, repo: 'd:/api' }, { ...rolling, repo: 3 }]), { source: '', target: '' }), [{ ...branch, repo: 'd:/api' }, rolling])
+})
+
+const found = (repo: string): RepoFiles => ({ repo, files: [] })
+const lacks = (...names: string[]) => names.map(repo => ({ repo, ref: 'v2' }))
+
+test('refs only one repo has tie the comparison to it', () => {
+  assert.equal(onlyRepoOf({ repos: [found('api')], missing: lacks('ui') }), 'api')
+  assert.equal(onlyRepoOf({ repos: [found('api')], missing: [] }), undefined)
+  assert.equal(onlyRepoOf({ repos: [found('api'), found('ui')], missing: lacks('docs') }), undefined)
+  assert.equal(onlyRepoOf({ repos: [], missing: lacks('ui') }), undefined)
+})
+
+test('what a comparison leaves out is one line, and a problem only when no repo has the ref', () => {
+  assert.deepEqual(leftOut({ repos: [found('api')], missing: [], same: [] }), {})
+  assert.equal(leftOut({ repos: [found('api')], missing: lacks('ui', 'docs') }).note, 'Only in api')
+  assert.equal(leftOut({ repos: [found('api'), found('web')], missing: lacks('ui', 'docs'), same: ['api-2'] }).note, 'Not in ui, docs · Same in api-2')
+  assert.equal(leftOut({ repos: [found('api'), found('web')], missing: lacks('a', 'b', 'c', 'd') }).note, 'Not in 4 other repos')
+  assert.equal(leftOut({ repos: [], missing: lacks('ui', 'docs') }).problem, 'No repo here has “v2”.')
+  assert.equal(leftOut({ repos: [], missing: lacks('api') }).problem, 'api has no “v2”.')
+  assert.equal(leftOut({ repos: [], missing: lacks('') }).problem, 'This repo has no “v2”.')
 })

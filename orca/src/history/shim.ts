@@ -77,7 +77,7 @@ const api = {
       case 'openCommit': {
         // The whole commit: its files as a comparison in the panel, the nearest Orca has to a multi-diff editor.
         const label = shown?.subjects[msg.hash]
-        void orcaFrame.plugin.request('commit.show', { sha: msg.hash.slice(0, 12), ...(label ? { label } : {}) })
+        void orcaFrame.plugin.request('commit.show', { sha: msg.hash.slice(0, 12), ...(label ? { label } : {}), ...(shown ? { repo: shown.repo } : {}) })
         return
       }
       case 'openFileDiff':

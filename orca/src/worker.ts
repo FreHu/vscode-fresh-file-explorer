@@ -12,7 +12,8 @@ import { getCommitMessages, getCurrentBranch, getDefaultBranch } from '../../src
 import { botWorkspaces, findBotRepos, type FoundRepos, isBotHome, projectChoices, readBotProjects, writeBotProjects } from './botRepos'
 import { isSameBranch, workspaceChoices, workspaceTitle, type OrcaWorkspaceRow } from './workspaceList'
 import { AbsolutePath, asAbsolutePath, normalizePath } from '../../src/pathTypes'
-import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCommitLines, loadCompare, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, repoPath, type RepoInfo } from './repoData'
+import { errorText, findWorkspaceRepos, HEAD_SOURCE, loadCommitLines, loadDiff, loadFresh, loadHistory, loadRefs, plainJson, repoKey, repoPath, type RepoInfo } from './repoData'
+import { compareRepos } from './compareRepos'
 import { DIFF_SUFFIX, HISTORY_SUFFIX, writeRequest } from './requestFiles'
 import { WorkspaceWatch } from './repoWatch'
 import { displayOptions, showsLineChanges } from './displaySettings'
@@ -129,7 +130,7 @@ async function workspaceBase(ws: Workspace, branch: string | undefined): Promise
 const COMMIT_WAIT_MS = 10 * 60_000
 
 /** Holds the commit File History asked the panel to show, until a panel of its workspace takes it. */
-let waitingCommit: { sha: string; label?: string; root: string; at: number } | undefined
+let waitingCommit: { sha: string; label?: string; repo?: string; root: string; at: number } | undefined
 
 /** Watches only the focused workspace; the panel shows nothing else. */
 let watch: WorkspaceWatch | undefined
@@ -309,9 +310,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   })
 
-  orca.panels.handle('commit.show', async ({ sha, label }) => {
+  orca.panels.handle('commit.show', async ({ sha, label, repo }) => {
     const ws = await requireWorkspace(orca)
-    waitingCommit = { sha, ...(label ? { label } : {}), root: ws.root, at: Date.now() }
+    const repoFolder = ws.repos.find(r => repoKey(r) === repo)?.normalizedRepoPath
+    waitingCommit = { sha, ...(label ? { label } : {}), ...(repoFolder ? { repo: repoFolder } : {}), root: ws.root, at: Date.now() }
     orca.panels.post('commit.waiting', {})
     return { held: true as const }
   })
@@ -323,7 +325,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       return {}
     }
     waitingCommit = undefined
-    return plainJson({ commit: { sha: waiting.sha, label: waiting.label } })
+    return plainJson({ commit: { sha: waiting.sha, label: waiting.label, repo: waiting.repo } })
   })
 
   orca.panels.handle('answer.part', ({ id, index }) => ({ text: pages.part(id, index) }))
@@ -333,10 +335,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { watching: !('error' in ws) }
   })
 
-  orca.panels.handle('compare.load', async ({ source, target }) => {
+  orca.panels.handle('compare.load', async ({ source, target, repo }) => {
     const ws = await requireWorkspace(orca)
     const from = source?.trim() || HEAD_SOURCE
-    return pages.page({ repos: (await Promise.all(ws.repos.map(r => loadCompare(r, from, target.trim() || 'HEAD~10')))).map(packRepoFiles) })
+    const repos = repo ? ws.repos.filter(r => r.normalizedRepoPath === repo) : ws.repos
+    const answer = await compareRepos(repos, from, target.trim() || 'HEAD~10')
+    return pages.page({ ...answer, repos: answer.repos.map(packRepoFiles) })
   })
 
   orca.panels.handle('commit.messages', async ({ repo, commits }) => {
