@@ -3,7 +3,7 @@ import { alignCompareSeries, computeBands, PADDING, SECTION_GAP, SectionKey } fr
 import type { StonksDataPoint } from "../../webview/messages";
 import { ALL_SECTIONS } from "../helpers/stonksSections";
 
-const LABELS = { authorWindow: 10, topX: 2, commitSizeWindow: 5, linesLeft: 0, linesFailed: 0 };
+const LABELS = { authorWindow: 10, topX: 2, commitSizeWindow: 5, linesLeft: 0, linesFailed: 0, repoSize: "known" as const };
 
 function bucket(date: string, cumulativeFileCount: number): StonksDataPoint {
   return { date, cumulativeFileCount, filesChanged: 0, filesAdded: 0, filesDeleted: 0, commitCount: 1 };
@@ -12,9 +12,9 @@ function bucket(date: string, cumulativeFileCount: number): StonksDataPoint {
 suite("computeBands", () => {
   test("author and heatmap sections exist only per commit", () => {
     assert.deepStrictEqual(computeBands(2000, ALL_SECTIONS, "commit", LABELS).map(b => b.key),
-      ["fileCount", "filesChanged", "linesChanged", "authors", "authorConcentration", "velocity", "churn", "commitSize", "activityHeatmap"]);
+      ["fileCount", "repoLines", "filesChanged", "linesChanged", "authors", "authorConcentration", "velocity", "churn", "commitSize", "activityHeatmap"]);
     assert.deepStrictEqual(computeBands(2000, ALL_SECTIONS, "week", LABELS).map(b => b.key),
-      ["fileCount", "filesChanged", "linesChanged", "velocity", "churn", "commitSize"]);
+      ["fileCount", "repoLines", "filesChanged", "linesChanged", "velocity", "churn", "commitSize"]);
   });
 
   test("labels carry the window settings and the bucket size", () => {
@@ -30,6 +30,10 @@ suite("computeBands", () => {
     assert.strictEqual(label(0, 0), "Lines changed");
     assert.strictEqual(label(200, 0), "Lines changed (counting, 200 commits left)");
     assert.strictEqual(label(0, 1), "Lines changed (1 commit couldn't be counted)");
+    const sizeLabel = (repoSize: "counting" | "known" | "failed") =>
+      computeBands(2000, ALL_SECTIONS, "day", { ...LABELS, repoSize }).find(b => b.key === "repoLines")!.label;
+    assert.deepStrictEqual((["known", "counting", "failed"] as const).map(sizeLabel),
+      ["Lines in repo", "Lines in repo (counting)", "Lines in repo (git couldn't count them)"]);
   });
 
   test("bands stack from the top padding with a gap between them, heavier sections taller", () => {
@@ -38,7 +42,7 @@ suite("computeBands", () => {
     for (let i = 1; i < bands.length; i++) {
       assert.strictEqual(bands[i].top, bands[i - 1].top + bands[i - 1].height + SECTION_GAP);
     }
-    assert.ok(bands[0].height > bands[1].height, "file count weighs double");
+    assert.ok(bands[0].height > bands[2].height, "file count weighs double");
   });
 
   test("a short viewport keeps the minimum band height instead of squashing", () => {

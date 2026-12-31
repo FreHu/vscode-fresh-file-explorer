@@ -1,4 +1,5 @@
 import type { StonksDataPoint, XAxisMode } from "./messages";
+import { joinSpans } from "./stonksCandles";
 
 /**
  * Time-bucket helpers for stonks data. Lives in the webview/ tree because both
@@ -56,6 +57,7 @@ export function aggregateStonksData(data: StonksDataPoint[], mode: XAxisMode): S
         existing.linesAdded = (existing.linesAdded ?? 0) + d.linesAdded;
         existing.linesDeleted = (existing.linesDeleted ?? 0) + (d.linesDeleted ?? 0);
       }
+      existing.repoLines = joinSpans(existing.repoLines, d.repoLines);
       existing.cumulativeFileCount = d.cumulativeFileCount; // last value wins (running total)
       existing.commitCount += d.commitCount;
     } else {
@@ -66,6 +68,7 @@ export function aggregateStonksData(data: StonksDataPoint[], mode: XAxisMode): S
         filesDeleted: d.filesDeleted,
         linesAdded: d.linesAdded,
         linesDeleted: d.linesDeleted,
+        repoLines: d.repoLines,
         cumulativeFileCount: d.cumulativeFileCount,
         commitCount: d.commitCount,
       });

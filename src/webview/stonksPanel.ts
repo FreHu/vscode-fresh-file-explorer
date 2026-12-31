@@ -7,6 +7,7 @@ import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
 import { aggregateStonksData as aggregateData } from "./stonksBucketing";
 import { alignCompareSeries, computeBands, CompareLine, PADDING, SectionKey } from "./stonksLayout";
 import { plural } from "../utils/plural";
+import { fillRepoLines } from "./stonksCandles";
 import { computeDerivedSeries, DerivedSeries } from "./stonksDerivedSeries";
 
 const vscode = acquireVsCodeApi();
@@ -36,15 +37,19 @@ let isDragging = false;
 
 // What the last render drew (set in render, read by the module-level mouse handlers)
 let frame: RenderedFrame = EMPTY_FRAME;
+/** The mouse's place while it shows a point's tooltip. */
+let hovered: { x: number; y: number } | null = null;
 
 // Compare repos state
 let compareRepos = false;
 let compareSelectedPaths = new Set<string>();
 let compareData: StonksRepoSeries[] = [];
 
-// Progress of the lines-changed section, shown in its label
+// Progress of counting lines, shown in the labels of the sections that need it
 let linesLeft = 0;
 let linesFailed = 0;
+/** The repo's lines at HEAD: unset until counted, null when git failed. */
+let repoLinesNow: number | null | undefined;
 
 function getVisibleData(): StonksDataPoint[] {
   if (zoomStack.length > 0) {
@@ -315,15 +320,25 @@ function handleSetData(data: StonksDataPoint[]): void {
     }
   }
   if (compareRepos) { postMessage({ command: "requestCompareData" }); }
-  if (sections.linesChanged) { requestLineCounts(true); }
+  repoLinesNow = undefined;
+  requestLineCounts();
   render();
 }
 
-/** Starts or stops counting the lines of the charted commits; the counts arrive in batches. */
-function requestLineCounts(on: boolean): void {
+/** Counts the lines of the charted commits while a section needs them; the counts arrive in batches. */
+function requestLineCounts(): void {
+  const on = sections.linesChanged || sections.repoLines;
   linesLeft = on ? rawData.length : 0;
   linesFailed = 0;
-  postMessage({ command: "countLines", on });
+  postMessage({ command: "countLines", on, repoSize: sections.repoLines });
+}
+
+/** Redraws after new counts. The points stay the same ones, so the zoom and pan still fit. */
+function applyLineCounts(): void {
+  if (typeof repoLinesNow === "number") { fillRepoLines(rawData, repoLinesNow, linesLeft === 0); }
+  currentData = aggregateData(rawData, xAxisMode);
+  render();
+  showPointDetails();
 }
 
 function handleSetLineCounts({ lines, left, failed }: StonksLineCounts): void {
@@ -333,9 +348,12 @@ function handleSetLineCounts({ lines, left, failed }: StonksLineCounts): void {
   }
   linesLeft = left;
   linesFailed = failed;
-  // The points stay the same ones, so the zoom and pan still fit.
-  currentData = aggregateData(rawData, xAxisMode);
-  render();
+  applyLineCounts();
+}
+
+function handleSetRepoLines(lines: number | undefined): void {
+  repoLinesNow = lines ?? null;
+  applyLineCounts();
 }
 
 function handleSetLoading(loading: boolean): void {
@@ -400,6 +418,7 @@ window.addEventListener("message", (event: MessageEvent<StonksToWebview>) => {
     case "setData": handleSetData(msg.data); break;
     case "setCompareData": handleSetCompareData(msg.series); break;
     case "setLineCounts": handleSetLineCounts(msg.counts); break;
+    case "setRepoLines": handleSetRepoLines(msg.lines); break;
     case "setLoading": handleSetLoading(msg.loading); break;
     case "setConfig": handleSetConfig(msg.config); break;
   }
@@ -451,6 +470,7 @@ document.getElementById("exportBtn")?.addEventListener("click", () => {
 /** Sections shown until the user picks their own; the rest are opt-in. Also drives the checkboxes on load. */
 const SECTION_DEFAULTS: Record<SectionKey, boolean> = {
   fileCount: true,
+  repoLines: false,
   filesChanged: true,
   linesChanged: false,
   authors: false,
@@ -487,6 +507,7 @@ let heatmapHoverAuthor: string | undefined = undefined;
 // Section toggle definitions — single source of truth for key ↔ DOM id mapping
 const SECTION_TOGGLE_DEFS: { key: SectionKey; toggleId: string; sectionId?: string }[] = [
   { key: "fileCount", toggleId: "toggleFileCount" },
+  { key: "repoLines", toggleId: "toggleRepoLines" },
   { key: "filesChanged", toggleId: "toggleFilesChanged" },
   { key: "linesChanged", toggleId: "toggleLinesChanged" },
   { key: "authors", toggleId: "toggleAuthors", sectionId: "sectionAuthors" },
@@ -531,7 +552,7 @@ for (const { key, toggleId } of SECTION_TOGGLE_DEFS) {
       const optionsEl = document.getElementById(`options${key.charAt(0).toUpperCase() + key.slice(1)}`);
       if (optionsEl) { optionsEl.classList.toggle("visible", cb.checked); }
       sendConfig();
-      if (key === "linesChanged") { requestLineCounts(cb.checked); }
+      if (key === "linesChanged" || key === "repoLines") { requestLineCounts(); }
       render();
     });
   }
@@ -745,7 +766,7 @@ function render() {
   const bodyPaddingBottom = 20;
   const availableH = window.innerHeight - containerTop - scrollbarReserve - bodyPaddingBottom;
 
-  const bands = computeBands(availableH, sections, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed });
+  const bands = computeBands(availableH, sections, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed, repoSize: repoLinesNow === undefined ? "counting" : repoLinesNow === null ? "failed" : "known" });
   if (bands.length === 0) { return; }
 
   const containerRect = chartContainer.getBoundingClientRect();
@@ -776,7 +797,7 @@ function render() {
   const geometry = { plotW, n, xStep };
   svgContent += renderXAxis(visibleData, geometry);
   svgContent += renderBands(bands, {
-    visibleData, allVisible, counts, volumes, authorCounts, authorConcentration, velocity, churn, commitSize,
+    perCommit: xAxisMode === "commit", visibleData, allVisible, counts, volumes, authorCounts, authorConcentration, velocity, churn, commitSize,
     compareLines: compareSeries, colorForRepo: compareColorForRepo, heatmap: heatmapOptions(),
   }, geometry);
 
@@ -934,7 +955,14 @@ svg.addEventListener("mousemove", (e: Event) => {
     return;
   }
 
-  const idx = xToIdx(me.clientX);
+  hovered = { x: me.clientX, y: me.clientY };
+  showPointDetails();
+});
+
+/** Draws the crosshair and tooltip of the point under the mouse. */
+function showPointDetails(): void {
+  if (!hovered) { return; }
+  const idx = xToIdx(hovered.x);
   if (idx < 0 || idx >= frame.visibleData.length) { return; }
   const x = PADDING.left + idx * chartXStep;
 
@@ -942,10 +970,11 @@ svg.addEventListener("mousemove", (e: Event) => {
   tooltip.innerHTML = renderStonksTooltip(frame, idx, {
     mode: xAxisMode, sections, authorWindow: authorWindowSize, topX: authorTopX, colorForRepo: compareColorForRepo,
   });
-  positionTooltip(tooltip, chartContainer, me.clientX, me.clientY);
-});
+  positionTooltip(tooltip, chartContainer, hovered.x, hovered.y);
+}
 
 svg.addEventListener("mouseleave", () => {
+  hovered = null;
   if (!isDragging) {
     hideCrosshair("crosshair");
     tooltip.style.display = "none";

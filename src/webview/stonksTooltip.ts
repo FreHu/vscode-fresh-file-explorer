@@ -1,4 +1,4 @@
-import type { StonksDataPoint, XAxisMode } from "./messages";
+import type { LineSpan, StonksDataPoint, XAxisMode } from "./messages";
 import { formatTooltipDate, renderCommitTooltipHeader } from "./svgChartPrimitives";
 import type { CompareLine, SectionKey } from "./stonksLayout";
 import { html } from "../utils/templateHelpers";
@@ -31,6 +31,18 @@ export interface TooltipSettings {
   colorForRepo: (repoPath: string) => string;
 }
 
+/** Writes a commit's resulting size, or a bucket's start and end, with the extremes it didn't start or end at. */
+function describeSpan(span: LineSpan | undefined, perCommit: boolean): string {
+  if (!span) { return "not counted"; }
+  const n = (v: number) => v.toLocaleString("en");
+  if (perCommit) { return n(span.close); }
+  const extremes = [
+    ...(span.high > Math.max(span.open, span.close) ? [`high ${n(span.high)}`] : []),
+    ...(span.low < Math.min(span.open, span.close) ? [`low ${n(span.low)}`] : []),
+  ];
+  return `${n(span.open)} → ${n(span.close)}${extremes.length > 0 ? ` (${extremes.join(", ")})` : ""}`;
+}
+
 /** Hover tooltip for point `idx`: the commit (or bucket) header, then one line per enabled section. */
 export function renderStonksTooltip(frame: RenderedFrame, idx: number, s: TooltipSettings): string {
   const d = frame.visibleData[idx];
@@ -48,6 +60,7 @@ export function renderStonksTooltip(frame: RenderedFrame, idx: number, s: Toolti
       out += html`<span style="color:${s.colorForRepo(line.repoPath)}">● ${line.repoName}: ${line.values[idx]}</span><br>`;
     }
   }
+  if (s.sections.repoLines) { out += `Lines in repo: ${describeSpan(d.repoLines, perCommit)}<br>`; }
   if (s.sections.filesChanged) {
     out += `Changed: ${d.filesChanged} (<span class="added">+${d.filesAdded}</span> <span class="deleted">-${d.filesDeleted}</span>)<br>`;
   }

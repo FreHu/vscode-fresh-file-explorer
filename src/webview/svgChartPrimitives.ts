@@ -180,6 +180,30 @@ export function renderAddedRemovedBars(
   return bars;
 }
 
+// ── Candlesticks ─────────────────────────────────────────────────────────────
+
+/**
+ * Renders one candle per span: the body from open to close, green when it rose or stayed and red when
+ * it fell, the wick from low to high. A missing span leaves a gap.
+ */
+export function renderCandles(
+  spans: readonly ({ open: number; close: number; high: number; low: number } | undefined)[],
+  top: number, bandH: number, xStep: number, min: number, max: number, pad: ChartPadding,
+): string {
+  const y = (v: number) => top + bandH - ((v - min) / (max - min || 1)) * bandH;
+  const width = Math.max(1, Math.min(xStep * 0.6, 12));
+  return spans.map((s, i) => {
+    if (!s) { return ""; }
+    const x = pad.left + i * xStep;
+    const color = s.close >= s.open ? ADDED_FILL : DELETED_FILL;
+    const bodyTop = y(Math.max(s.open, s.close));
+    // At least a pixel, so a bucket that ends where it began still shows.
+    const bodyH = Math.max(1, y(Math.min(s.open, s.close)) - bodyTop);
+    return `<line x1="${x}" y1="${y(s.high)}" x2="${x}" y2="${y(s.low)}" stroke="${color}" stroke-width="1"/>`
+      + `<rect x="${x - width / 2}" y="${bodyTop}" width="${width}" height="${bodyH}" fill="${color}"/>`;
+  }).join("");
+}
+
 // ── X-axis labels ─────────────────────────────────────────────────────────────
 
 /**

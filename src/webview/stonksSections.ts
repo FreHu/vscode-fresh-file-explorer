@@ -8,6 +8,7 @@ import {
   renderDateXAxis,
   barScaleMax,
   renderBar,
+  renderCandles,
   renderAddedRemovedBars,
   ADDED_FILL,
   DELETED_FILL,
@@ -15,9 +16,30 @@ import {
 import { Band, CompareLine, PADDING, SECTION_GAP, SECTION_LABEL_OFFSET } from "./stonksLayout";
 import { HeatmapOptions, renderActivityHeatmap } from "./stonksHeatmap";
 
+/** Draws the repo's size: candles per bucket, a line per commit, where every candle would be all body. */
+function renderRepoLines(data: StonksDataPoint[], perCommit: boolean, { top, height }: Band, { plotW, n, xStep }: PlotGeometry): string {
+  const spans = data.map(d => d.repoLines);
+  const known = spans.filter(s => s !== undefined);
+  if (known.length === 0) { return ""; }
+  const min = Math.min(...known.map(s => s.low));
+  const max = Math.max(...known.map(s => s.high));
+  const axis = renderYAxisFromRange(min, max, top, height, plotW, 8, PADDING, COMPACT.text, compactStep(max));
+  if (!perCommit) { return renderCandles(spans, top, height, xStep, min, max, PADDING) + axis; }
+  // Counted newest first, so what's missing is always at the start.
+  const pad = { ...PADDING, left: PADDING.left + (n - known.length) * xStep };
+  return renderLinePathScaled(known.map(s => s.close), top, height, plotW, known.length, xStep, "var(--vscode-charts-blue, #339af0)", min, max, pad) + axis;
+}
+
+/** Finds the finest step that compact numbers with one decimal still print apart: 0.1K above a thousand, 0.1M above a million. */
+function compactStep(max: number): number {
+  return max >= 1_000_000 ? 100_000 : max >= 1_000 ? 100 : 1;
+}
+
 /** Everything the sections draw, already sliced to the visible page. */
 export interface SectionInputs {
   visibleData: StonksDataPoint[];
+  /** One point per commit; otherwise per day, week or month. */
+  perCommit: boolean;
   /** Whole zoom range, not just the page: the heatmap counts all of it. */
   allVisible: StonksDataPoint[];
   counts: number[];
@@ -99,6 +121,8 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
       }
       return out + axisRange(min, max, 8);
     }
+    case "repoLines":
+      return renderRepoLines(d.visibleData, d.perCommit, band, { plotW, n, xStep });
     case "filesChanged": {
       const maxVol = Math.max(...d.volumes, 1);
       let bars = "";

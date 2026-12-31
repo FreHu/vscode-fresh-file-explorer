@@ -28,6 +28,14 @@ suite("renderStonksTooltip", () => {
     assert.ok(renderStonksTooltip(uncounted, 0, settings).includes("Lines: not counted"));
   });
 
+  test("lines in repo: a commit's result, a bucket's start and end with the extremes in between", () => {
+    const at = (repoLines: StonksDataPoint["repoLines"], mode: "commit" | "day") =>
+      renderStonksTooltip({ ...frame, visibleData: [{ ...point, repoLines }] }, 0, { ...settings, mode });
+    assert.ok(at({ open: 1000, close: 1200, high: 1200, low: 1000 }, "commit").includes("Lines in repo: 1,200<br>"));
+    assert.ok(at({ open: 1000, close: 1200, high: 4000, low: 1000 }, "day").includes("Lines in repo: 1,000 → 1,200 (high 4,000)<br>"));
+    assert.ok(at(undefined, "day").includes("Lines in repo: not counted"));
+  });
+
   test("per bucket: commit count header, no author lines", () => {
     const out = renderStonksTooltip(frame, 0, { ...settings, mode: "week" });
     assert.ok(out.includes("2 commits"));

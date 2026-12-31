@@ -1,5 +1,5 @@
 import { findGenerated } from "../git/generatedFiles";
-import type { CommitLineCounts, LineCounts } from "../git/lineCounts";
+import { treeLineCounts, type CommitLineCounts, type LineCounts } from "../git/lineCounts";
 import { log } from "../utils/log";
 import type { StonksLineCounts } from "../webview/messages";
 
@@ -13,6 +13,12 @@ const LOCKFILES = new Set([
 
 export function isLockfile(pathInRepo: string): boolean {
   return LOCKFILES.has(pathInRepo.slice(pathInRepo.lastIndexOf("/") + 1));
+}
+
+/** Counts the lines of a commit's whole tree, lockfiles and generated files left out. */
+export async function countRepoLines(repoPath: string, rev: string): Promise<number> {
+  const { [rev]: [added] } = await sumWritten(repoPath, new Map([[rev, await treeLineCounts(repoPath, rev)]]));
+  return added;
 }
 
 /** Caps the commits per git call, so the chart fills in while the rest are counted. */

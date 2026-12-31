@@ -3,7 +3,7 @@ import * as path from "path";
 import { execGitWithArgs } from "../git/gitOperations";
 import { openCommitByHash } from "../commands/openCommitCommand";
 import { buildStonksData, commitsInWindow } from "./stonksDataCollector";
-import { countCommitLines } from "./stonksLineCounts";
+import { countCommitLines, countRepoLines } from "./stonksLineCounts";
 import { counted } from "../fresh-files/lazyLineCounts";
 import { getWebviewHtml } from "./stonksPanelUI";
 import { log } from "../extension/logger";
@@ -28,6 +28,8 @@ export class StonksPanel {
   private _lineCountRun = 0;
   /** Settles when the last count has stopped: one git call at a time. */
   private _lineCountDone: Promise<void> = Promise.resolve();
+  /** Each repo's lines at the HEAD they were counted for. */
+  private readonly _repoLines = new Map<NormalizedRepoPath, { head: string; lines: Promise<number> }>();
   private _refreshTimer: ReturnType<typeof setTimeout> | undefined;
   // False until the webview's "ready" handshake has configured the panel
   // (time window, persisted config). Data must not be pushed before that:
@@ -188,6 +190,7 @@ export class StonksPanel {
       case "countLines":
         this._lineCountRun++;
         if (message.on) { this._countLines(); }
+        if (message.repoSize) { void this._sendRepoLines(); }
         break;
       case "openHelp": {
         const docPath = vscode.Uri.joinPath(this._extensionUri, "docs", "codestonks.md");
@@ -206,6 +209,27 @@ export class StonksPanel {
         break;
       }
     }
+  }
+
+  /** Sends the charted repo's lines at HEAD, counted once per HEAD. */
+  private async _sendRepoLines(): Promise<void> {
+    const run = this._lineCountRun;
+    const repoPath = this._charted?.repoPath;
+    if (!repoPath) { return; }
+    let lines: number | undefined;
+    try {
+      const head = (await execGitWithArgs(["rev-parse", "HEAD"], repoPath, { timeout: ConfigService.getGitTimeoutMs() })).trim();
+      let known = this._repoLines.get(repoPath);
+      if (known?.head !== head) {
+        known = { head, lines: countRepoLines(repoPath, head) };
+        this._repoLines.set(repoPath, known);
+      }
+      lines = await known.lines;
+    } catch (error) {
+      this._repoLines.delete(repoPath);
+      log(`[Stonks] Counting the lines of ${repoPath} failed: ${String(error)}`, "warn");
+    }
+    if (run === this._lineCountRun) { this._post({ command: "setRepoLines", lines }); }
   }
 
   /** Counts the charted commits' lines and sends them batch by batch, after an earlier count has stopped. */

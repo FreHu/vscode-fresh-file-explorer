@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import { CommitLineCounts } from "../../git/lineCounts";
-import { countCommitLines, isLockfile } from "../../stonks/stonksLineCounts";
+import { countCommitLines, countRepoLines, isLockfile } from "../../stonks/stonksLineCounts";
 import type { StonksLineCounts } from "../../webview/messages";
 import { createTempRepo, type TempGitRepo } from "../helpers/tempGitRepo";
 
@@ -39,6 +39,11 @@ suite("CodeStonks line counts", () => {
   test("a commit's lines leave out lockfiles and generated files", async () => {
     // a.ts and .gitattributes
     assert.deepStrictEqual(await count([second, first]), [{ lines: { [second]: [2, 1], [first]: [4, 0] }, left: 0, failed: 0 }]);
+  });
+
+  test("the repo's size leaves them out too, and the commits add up to it", async () => {
+    assert.strictEqual(await countRepoLines(repo.dir, "HEAD"), 5);
+    assert.strictEqual(await countRepoLines(repo.dir, first), 4);
   });
 
   test("commits counted before come first, on their own", async () => {

@@ -2,7 +2,7 @@
 
 CodeStonks is a visual analytics panel that charts the evolution of your codebase over time. It turns your commit history into interactive, stacked time-series charts — giving you a high-level view of how the codebase is growing, who's contributing, and how activity patterns change.
 
-It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed* is on).
+It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed* or *Lines in repo* is on).
 
 Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
 
@@ -29,6 +29,15 @@ Toggle each section on or off in the sidebar. Sections stack vertically and shar
 ### Files in repo
 
 Cumulative file count at each point in time. A steadily rising line means the codebase is growing; a plateau means activity without net new files.
+
+### Lines in repo
+
+Number of lines in the repository, without lockfiles and generated files. Per commit it's a line. Per day, week or month it's a candlestick:
+
+- **Body**: from the size before the first commit to the size after the last. Green grew or stayed level, red shrank.
+- **Wick**: the largest and smallest size in between. A long wick on a small body means much was committed and taken out again.
+
+Off by default. The size at HEAD is counted first, and each commit's lines lead back from it, so the chart fills in from the right. In a history with many merges older sizes are approximate, because the changes of parallel branches are lined up by date.
 
 ### Files changed
 

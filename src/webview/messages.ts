@@ -192,6 +192,14 @@ export type DiffSearchFromWebview =
 
 export type XAxisMode = "commit" | "day" | "week" | "month";
 
+/** Tracks the repo's line total over a commit or bucket: before, after, and its extremes between commits. */
+export interface LineSpan {
+  open: number;
+  close: number;
+  high: number;
+  low: number;
+}
+
 export interface StonksDataPoint {
   hash?: string;
   author?: string;
@@ -205,6 +213,8 @@ export interface StonksDataPoint {
   /** Unset until the commit's lines are counted (see StonksLineCounts); a bucket sums its counted commits. */
   linesAdded?: number;
   linesDeleted?: number;
+  /** Set by the webview once the repo's size and every newer commit's lines are known. */
+  repoLines?: LineSpan;
   cumulativeFileCount: number;
   commitCount: number;
 }
@@ -216,7 +226,7 @@ export interface StonksTimeWindowOption {
 }
 
 export interface StonksConfig {
-  sections: { fileCount: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean };
+  sections: { fileCount: boolean; repoLines: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean };
   sectionOptions?: {
     authors?: { windowSize: number };
     authorConcentration?: { topX: number };
@@ -269,6 +279,8 @@ export type StonksToWebview =
   | { command: "setData"; data: StonksDataPoint[] }
   | { command: "setCompareData"; series: StonksRepoSeries[] }
   | { command: "setLineCounts"; counts: StonksLineCounts }
+  // The repo's lines at HEAD, lockfiles and generated files left out; undefined when git failed.
+  | { command: "setRepoLines"; lines: number | undefined }
   | { command: "setLoading"; loading: boolean }
   | { command: "setTimeWindows"; options: StonksTimeWindowOption[]; selectedDays: number | undefined }
   | { command: "setConfig"; config: StonksConfig };
@@ -280,8 +292,9 @@ export type StonksFromWebview =
   | { command: "selectTimeWindow"; days: number | undefined }
   | { command: "updateConfig"; config: StonksConfig }
   | { command: "requestCompareData" }
-  // Counting makes git diff every commit in the window, so it runs only while the section shows.
-  | { command: "countLines"; on: boolean }
+  // Counting makes git diff every commit in the window, so it runs only while a section shows
+  // that needs it. repoSize: also count the repo's lines at HEAD.
+  | { command: "countLines"; on: boolean; repoSize: boolean }
   | { command: "openHelp" }
   | { command: "exportSvg"; svg: string };
 

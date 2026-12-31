@@ -24,16 +24,22 @@ test("S1: the lines-changed section fills in when switched on, without lockfiles
     const frame = page.frameLocator("iframe.webview.ready").frameLocator("#active-frame");
     const label = frame.locator("#chart text", { hasText: /^Lines changed$/ });
     // The newest commit is the last point, at the right edge.
-    const newestTooltip = async () => {
+    const newestTooltip = async (text = "Lines: +37 -0") => {
       const box = await frame.locator("#chart #hitArea").boundingBox();
       await page.mouse.move(box.x + box.width - 4, box.y + box.height / 3);
       await page.mouse.move(box.x + box.width - 2, box.y + box.height / 3);
-      await frame.locator("#tooltip", { hasText: "Lines: +37 -0" }).waitFor({ timeout: 10000 });
+      await frame.locator("#tooltip", { hasText: text }).waitFor({ timeout: 10000 });
     };
     await frame.locator("#chart #hitArea").waitFor({ timeout: 30000 });
     await frame.locator("#toggleLinesChanged").check({ force: true });
     await label.waitFor({ timeout: 15000 });
     await newestTooltip();
+
+    // Candles need the repo's size as well, and a time-based axis.
+    await frame.locator("#toggleRepoLines").check({ force: true });
+    await frame.locator("#xAxisSelect").selectOption("day");
+    await newestTooltip(/Lines in repo: [\d,]+ → [\d,]+/);
+    await frame.locator("#xAxisSelect").selectOption("commit");
 
     const windows = frame.locator("#timeWindowSelect");
     const other = await windows.locator("option:not(:checked)").last().getAttribute("value");

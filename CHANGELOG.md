@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - **Commits show their total line counts** when Branch Compare or Fresh Files is grouped by commit, e.g. `+120 -45` before the hash. The pending group has one too. In Fresh Files a commit's total appears once its files have been shown.
+- **CodeStonks draws candlesticks**: Lines in repo shows the size of the repository per day, week or month, with wicks for lines committed and taken out again. Per commit it's a line. Off by default.
 - **CodeStonks charts lines changed**: added and deleted lines per commit, day, week or month, without lockfiles and generated files. Off by default. Commits are counted while the chart shows, newest first.
 - The bars in File History's chart are green and red: the green part was drawn over the red one and came out olive.
 

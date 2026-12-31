@@ -463,6 +463,7 @@ ${raw(webviewHead({ cspSource, nonce, styles, codiconCssUri, inlineStyles: false
       <div class="toggles">
         <div class="section-toggle"><label title="Overlay selected repos on the Files in repo chart (time-based modes only)"><input type="checkbox" id="toggleCompareRepos"> Compare repos</label></div>
         <div class="section-toggle"><label title="Cumulative number of files in the repository at each commit"><input type="checkbox" id="toggleFileCount" checked> Files in repo</label></div>
+        <div class="section-toggle"><label title="Number of lines in the repository, without lockfiles and generated files. Per day, week or month it's a candlestick: the body runs from the first commit's start to the last one's end, the wick shows how far it went in between"><input type="checkbox" id="toggleRepoLines"> Lines in repo</label></div>
         <div class="section-toggle"><label title="Files added, modified, or deleted per commit. Green = net additions, red = net deletions"><input type="checkbox" id="toggleFilesChanged" checked> Files changed</label></div>
         <div class="section-toggle"><label title="Lines added (green) and deleted (red) per commit, without lockfiles and generated files. Counted while shown, newest commits first: a long history takes a while"><input type="checkbox" id="toggleLinesChanged"> Lines changed</label></div>
         <div class="section-toggle" id="sectionAuthors">

@@ -45,6 +45,16 @@ export async function diffLineCounts(repoFullPath: string, revs: string): Promis
   return out;
 }
 
+/** Counts the lines of every text file in a commit's tree. */
+export async function treeLineCounts(repoFullPath: string, rev: string): Promise<Map<string, LineCounts>> {
+  const options = { timeout: coreSettings().gitTimeoutMs() };
+  // Asked for, not a constant: the empty tree's hash differs in a SHA-256 repo.
+  const emptyTree = (await execGitWithArgs(["hash-object", "-t", "tree", "--stdin"], repoFullPath, { ...options, stdin: "" })).trim();
+  const out = new Map<string, LineCounts>();
+  parseNumstatZ(await execGitWithArgs(["diff", "--numstat", "-z", emptyTree, rev, "--"], repoFullPath, options), (path, counts) => out.set(path, counts));
+  return out;
+}
+
 /** Skips counting an untracked file larger than this: it has to be read whole. */
 const MAX_UNTRACKED_BYTES = 5_000_000;
 

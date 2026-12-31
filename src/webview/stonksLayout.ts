@@ -10,12 +10,13 @@ export const SECTION_LABEL_OFFSET = -6;
 const MIN_BAND_HEIGHT = 60;
 
 export type SectionKey =
-  | "fileCount" | "filesChanged" | "linesChanged" | "authors" | "authorConcentration"
+  | "fileCount" | "repoLines" | "filesChanged" | "linesChanged" | "authors" | "authorConcentration"
   | "velocity" | "churn" | "commitSize" | "activityHeatmap";
 
 /** Share of the height each section gets, relative to the others shown. */
 const SECTION_WEIGHTS: Record<SectionKey, number> = {
   fileCount: 3,
+  repoLines: 3,
   filesChanged: 1.5,
   linesChanged: 1.5,
   authors: 1.5,
@@ -40,14 +41,24 @@ export interface BandLabelOptions {
   /** Commits whose lines are still being counted, and those git couldn't count. */
   linesLeft: number;
   linesFailed: number;
+  /** Whether the repo's lines at HEAD are counted. */
+  repoSize: "counting" | "known" | "failed";
 }
 
-function linesLabel({ linesLeft, linesFailed }: BandLabelOptions): string {
+/** Adds the progress of counting lines to a section's name. */
+function linesLabel(name: string, { linesLeft, linesFailed }: BandLabelOptions): string {
   const notes = [
     ...(linesLeft > 0 ? [`counting, ${plural(linesLeft, "commit")} left`] : []),
     ...(linesFailed > 0 ? [`${plural(linesFailed, "commit")} couldn't be counted`] : []),
   ];
-  return `Lines changed${notes.length > 0 ? ` (${notes.join("; ")})` : ""}`;
+  return `${name}${notes.length > 0 ? ` (${notes.join("; ")})` : ""}`;
+}
+
+function repoLinesLabel(options: BandLabelOptions): string {
+  if (options.repoSize === "failed") { return "Lines in repo (git couldn't count them)"; }
+  // With every commit counted, the size at HEAD can still be missing.
+  if (options.repoSize === "counting" && options.linesLeft === 0) { return "Lines in repo (counting)"; }
+  return linesLabel("Lines in repo", options);
 }
 
 /**
@@ -65,8 +76,9 @@ export function computeBands(
   const perCommit = mode === "commit";
   const defs: { key: SectionKey; label: string }[] = [
     { key: "fileCount", label: "Files in repo" },
+    { key: "repoLines", label: repoLinesLabel(labels) },
     { key: "filesChanged", label: "Files changed" },
-    { key: "linesChanged", label: linesLabel(labels) },
+    { key: "linesChanged", label: linesLabel("Lines changed", labels) },
     ...(perCommit ? [{ key: "authors" as const, label: `Unique authors (rolling ${labels.authorWindow} commits)` }] : []),
     ...(perCommit ? [{ key: "authorConcentration" as const, label: `Author concentration (top ${labels.topX})` }] : []),
     { key: "velocity", label: `Commits per ${modeLabel[mode]}` },
