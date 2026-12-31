@@ -4,7 +4,8 @@
 
 - **Commits show their total line counts** when Branch Compare or Fresh Files is grouped by commit, e.g. `+120 -45` before the hash. The pending group has one too. In Fresh Files a commit's total appears once its files have been shown.
 - **CodeStonks draws candlesticks**: Lines in repo shows the size of the repository per day, week or month, with wicks for lines committed and taken out again. Per commit it's a line. Off by default.
-- **CodeStonks compares repos in six charts, not one**: AI-assisted share, Tests' share, Commit velocity, Churn rate and Avg commit size too. The time axis covers every compared repo, not just the selected one.
+- **CodeStonks compares repos in six charts, not one**: AI-assisted share, Tests' share, Commit velocity, Churn rate and Commit size too. The time axis covers every compared repo, not just the selected one.
+- **CodeStonks measures commit size in lines**, and by the median instead of the average, which a single huge commit could make ten times larger than most commits are. Files are still there as a unit.
 - CodeStonks says when the time window has no commits, and offers the shortest one that does.
 - **Maximize a CodeStonks section** by clicking its title. Click again or press Esc for all of them.
 - **CodeStonks shows hotspots**: the files that keep being rewritten, by commits and lines changed, renames followed. Zoom into a period to see its own, click a dot for the file's history. Off by default.

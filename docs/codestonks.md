@@ -2,7 +2,7 @@
 
 CodeStonks is a visual analytics panel that charts the evolution of your codebase over time. It turns your commit history into interactive, stacked time-series charts — giving you a high-level view of how the codebase is growing, who's contributing, and how activity patterns change.
 
-It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *AI-assisted share*, *Tests' share*, *Lines in repo* or *Hotspots* is on).
+It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *AI-assisted share*, *Tests' share*, *Commit size* in lines, *Lines in repo* or *Hotspots* is on).
 
 Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
 
@@ -91,10 +91,11 @@ Number of commits that share the same calendar day (in commit mode) or the commi
 
 Files changed as a percentage of total files in the repository. High churn on a large codebase may signal instability or a major refactor.
 
-### Avg commit size
+### Commit size
 
-Average number of files changed per commit. In commit mode, this is a rolling average over a configurable window. In aggregated modes, it's the per-bucket average.
+Size of the typical commit, in lines or files. Per day, week or month it's the median of the bucket's commits; per commit, the median of a rolling window. A median, because a single huge commit can make the average ten times larger than most commits are.
 
+- **Unit**: lines (default) or files. Lines leave out lockfiles and generated files, and a commit that changed nothing else has no size. Files need no counting, so they show at once.
 - **Window size**: Number of commits in the rolling window (default: 10).
 
 ### Hotspots
@@ -121,9 +122,9 @@ The heatmap reflects the currently visible data (respecting the time window and 
 
 ## Comparing repos
 
-Tick **Compare repos**, then the repos in the list above it. Each gets its own color, shown next to its name, and these charts draw a line per repo instead of the selected repo's own chart: *Files in repo*, *AI-assisted share*, *Tests' share*, *Commit velocity*, *Churn rate* and *Avg commit size*. The other charts keep showing the selected repo.
+Tick **Compare repos**, then the repos in the list above it. Each gets its own color, shown next to its name, and these charts draw a line per repo instead of the selected repo's own chart: *Files in repo*, *AI-assisted share*, *Tests' share*, *Commit velocity*, *Churn rate* and *Commit size*. The other charts keep showing the selected repo.
 
-It works per day, week or month, not per commit, because commits don't line up across repos. The time axis has every day, week or month in which any compared repo had commits. For the two shares, the commits of every ticked repo are counted, one repo after the other.
+It works per day, week or month, not per commit, because commits don't line up across repos. The time axis has every day, week or month in which any compared repo had commits. For the two shares and for commit size in lines, the commits of every ticked repo are counted, one repo after the other.
 
 ## Interactions
 

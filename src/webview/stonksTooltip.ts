@@ -1,4 +1,4 @@
-import type { LineSpan, StonksDataPoint, XAxisMode } from "./messages";
+import type { CommitSizeUnit, LineSpan, StonksDataPoint, XAxisMode } from "./messages";
 import { formatTooltipDate, renderCommitTooltipHeader } from "./svgChartPrimitives";
 import type { DerivedSeries } from "./stonksDerivedSeries";
 import type { ComparedSection, CompareLine } from "./stonksCompare";
@@ -25,6 +25,8 @@ export interface TooltipSettings {
   sections: Record<SectionKey, boolean>;
   authorWindow: number;
   topX: number;
+  commitSizeWindow: number;
+  commitSizeUnit: CommitSizeUnit;
   colorForRepo: (repoPath: string) => string;
 }
 
@@ -91,6 +93,11 @@ export function renderStonksTooltip(frame: RenderedFrame, idx: number, s: Toolti
   if (s.sections.authorConcentration && perCommit) { out += `Top-${s.topX}: ${frame.authorConcentration[idx].toFixed(0)}%<br>`; }
   if (s.sections.velocity) { out += stat("velocity", `Commits/${perCommit ? "day" : s.mode}`, v => String(v), String(frame.velocity[idx])); }
   if (s.sections.churn) { out += stat("churn", "Churn", v => `${v.toFixed(1)}%`, `${frame.churn[idx].toFixed(1)}%`); }
-  if (s.sections.commitSize) { out += stat("commitSize", "Avg size", v => v.toFixed(1), `${frame.commitSize[idx].toFixed(1)} files`); }
+  if (s.sections.commitSize) {
+    const median = frame.commitSize[idx];
+    const round = (v: number) => v.toLocaleString("en", { maximumFractionDigits: 1 });
+    const own = median === undefined ? "none" : `${round(median)} ${s.commitSizeUnit}`;
+    out += stat("commitSize", "Commit size", round, `median ${own}${perCommit ? ` (last ${s.commitSizeWindow} commits)` : ""}`);
+  }
   return out + `</div>`;
 }

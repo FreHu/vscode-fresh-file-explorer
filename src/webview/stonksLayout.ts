@@ -1,4 +1,4 @@
-import type { XAxisMode } from "./messages";
+import type { CommitSizeUnit, XAxisMode } from "./messages";
 import { plural } from "../utils/plural";
 
 /** Holds the first section's title, the dates under it, and the arrows of bars that are cut off. */
@@ -19,8 +19,12 @@ export type SectionKey =
 /** Sections that don't share the time axis: no crosshair, no drag to zoom. */
 export const TIMELESS_SECTIONS: ReadonlySet<SectionKey> = new Set(["activityHeatmap", "hotspots"]);
 
-/** Sections that need every commit's lines counted. */
-export const LINE_SECTIONS: ReadonlySet<SectionKey> = new Set(["linesChanged", "aiShare", "testShare", "repoLines", "hotspots"]);
+const LINE_SECTIONS: ReadonlySet<SectionKey> = new Set(["linesChanged", "aiShare", "testShare", "repoLines", "hotspots"]);
+
+/** Says whether a section needs every commit's lines counted. */
+export function needsLines(key: SectionKey, commitSizeUnit: CommitSizeUnit): boolean {
+  return LINE_SECTIONS.has(key) || (key === "commitSize" && commitSizeUnit === "lines");
+}
 
 /** Commits the per-commit shares look back over: a single commit is often all or nothing. */
 export const SHARE_WINDOW = 50;
@@ -53,6 +57,7 @@ export interface BandLabelOptions {
   authorWindow: number;
   topX: number;
   commitSizeWindow: number;
+  commitSizeUnit: CommitSizeUnit;
   /** Commits whose lines are still being counted, and those git couldn't count. */
   linesLeft: number;
   linesFailed: number;
@@ -93,6 +98,7 @@ export function computeBands(
   const perCommit = mode === "commit";
   const shares = { ...labels, linesLeft: labels.linesLeft + labels.comparedLinesLeft };
   const rolling = perCommit ? `, rolling ${SHARE_WINDOW} commits` : "";
+  const sizeLabel = `Commit size: median ${labels.commitSizeUnit}${perCommit ? `, rolling ${labels.commitSizeWindow} commits` : ""}`;
   const defs: { key: SectionKey; label: string }[] = [
     { key: "fileCount", label: "Files in repo" },
     { key: "repoLines", label: repoLinesLabel(labels) },
@@ -104,7 +110,7 @@ export function computeBands(
     ...(perCommit ? [{ key: "authorConcentration" as const, label: `Author concentration (top ${labels.topX})` }] : []),
     { key: "velocity", label: `Commits per ${modeLabel[mode]}` },
     { key: "churn", label: "Churn rate (changed / repo size)" },
-    { key: "commitSize", label: perCommit ? `Avg commit size (rolling ${labels.commitSizeWindow})` : `Avg commit size (files/${modeLabel[mode]})` },
+    { key: "commitSize", label: labels.commitSizeUnit === "lines" ? linesLabel(sizeLabel, shares) : sizeLabel },
     ...(perCommit ? [{ key: "activityHeatmap" as const, label: "Activity heatmap (day × hour, committer-local time)" }] : []),
     { key: "hotspots", label: linesLabel("Hotspots: commits → × lines changed ↑ per file", labels) },
   ];

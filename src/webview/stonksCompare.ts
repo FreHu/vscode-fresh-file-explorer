@@ -1,4 +1,4 @@
-import type { StonksDataPoint, StonksRepoSeries, XAxisMode } from "./messages";
+import type { CommitSizeUnit, StonksDataPoint, StonksRepoSeries, XAxisMode } from "./messages";
 import { aggregateStonksData } from "./stonksBucketing";
 import { computeDerivedSeries } from "./stonksDerivedSeries";
 import type { SectionKey } from "./stonksLayout";
@@ -32,25 +32,25 @@ export function fillBuckets(points: StonksDataPoint[], dates: Iterable<string>):
     }
     return {
       date, filesChanged: 0, filesAdded: 0, filesDeleted: 0, linesAdded: 0, linesDeleted: 0, codeLines: 0, testLines: 0,
-      aiCommits: 0, aiLines: 0, cumulativeFileCount: files, commitCount: 0,
+      fileSizes: [], lineSizes: [], aiCommits: 0, aiLines: 0, cumulativeFileCount: files, commitCount: 0,
       repoLines: lines === undefined ? undefined : { open: lines, close: lines, high: lines, low: lines },
     };
   });
 }
 
 /** Reads each repo's values at the visible buckets. */
-export function alignCompareSeries(visibleData: StonksDataPoint[], series: StonksRepoSeries[], mode: XAxisMode): CompareLine[] {
+export function alignCompareSeries(visibleData: StonksDataPoint[], series: StonksRepoSeries[], mode: XAxisMode, commitSizeUnit: CommitSizeUnit): CompareLine[] {
   const visible = new Set(visibleData.map(d => d.date));
   return series.map(({ repoName, repoPath, data }) => {
     const points = fillBuckets(aggregateStonksData(data, mode), visible).filter(p => visible.has(p.date));
-    const derived = computeDerivedSeries(points, mode, { authorWindow: 1, topX: 1, commitSizeWindow: 1 });
+    const derived = computeDerivedSeries(points, mode, { authorWindow: 1, topX: 1, commitSizeWindow: 1, commitSizeUnit });
     return {
       repoName, repoPath,
       values: {
         fileCount: points.map(p => p.cumulativeFileCount),
         velocity: derived.velocity,
         churn: derived.churn,
-        commitSize: derived.commitSize.map((size, i) => points[i].commitCount > 0 ? size : undefined),
+        commitSize: derived.commitSize,
         aiShare: derived.aiShare,
         testShare: derived.testShare,
       },

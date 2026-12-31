@@ -45,17 +45,18 @@ function renderShare(shares: (number | undefined)[], color: string, perCommit: b
   return `<path d="${path}" fill="none" stroke="${color}" stroke-width="1.5"/>`;
 }
 
-/** Draws a line per repo on one shared scale, through the buckets it has values for. */
-function renderCompared(section: ComparedSection, d: SectionInputs, { top, height }: Band, { n, xStep }: PlotGeometry, min: number, max: number): string {
-  return d.compareLines.map(({ repoPath, values }) => {
-    const points = values[section].flatMap((v, i) =>
-      v === undefined ? [] : [`${PADDING.left + i * xStep},${top + height - ((v - min) / (max - min || 1)) * height}`]);
-    if (points.length === 0) { return ""; }
-    const color = d.colorForRepo(repoPath);
-    // Dots tell a measured value from the line between two of them.
-    const dots = n > 80 ? "" : points.map(p => `<circle cx="${p.split(",")[0]}" cy="${p.split(",")[1]}" r="2.5" fill="${color}"/>`).join("");
-    return `<path class="compared" d="M${points.join("L")}" fill="none" stroke="${color}" stroke-width="1.5"/>${dots}`;
-  }).join("");
+/** Draws a line through the points that have a value. Dots tell those from the line between two of them. */
+function renderSparseLine(values: (number | undefined)[], color: string, { top, height }: Band, { n, xStep }: PlotGeometry, min: number, max: number, className = ""): string {
+  const points = values.flatMap((v, i) =>
+    v === undefined ? [] : [{ x: PADDING.left + i * xStep, y: top + height - ((v - min) / (max - min || 1)) * height }]);
+  if (points.length === 0) { return ""; }
+  const dots = n > 80 ? "" : points.map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.5" fill="${color}"/>`).join("");
+  return `<path class="${className}" d="M${points.map(p => `${p.x},${p.y}`).join("L")}" fill="none" stroke="${color}" stroke-width="1.5"/>${dots}`;
+}
+
+/** Draws a line per repo on one shared scale. */
+function renderCompared(section: ComparedSection, d: SectionInputs, band: Band, geometry: PlotGeometry, min: number, max: number): string {
+  return d.compareLines.map(({ repoPath, values }) => renderSparseLine(values[section], d.colorForRepo(repoPath), band, geometry, min, max, "compared")).join("");
 }
 
 /** Finds the finest step that compact numbers with one decimal still print apart: 0.1K above a thousand, 0.1M above a million. */
@@ -134,7 +135,6 @@ const WHOLE_PERCENT: AxisFormat = { text: v => `${v.toFixed(0)}%`, minStep: 1 };
 const ONE_DECIMAL_PERCENT: AxisFormat = { text: v => `${v.toFixed(1)}%`, minStep: 0.1 };
 const COMPACT_NUMBER = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const COMPACT: AxisFormat = { text: v => COMPACT_NUMBER.format(v), minStep: 1 };
-const ONE_DECIMAL: AxisFormat = { text: v => v.toFixed(1), minStep: 0.1 };
 
 function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGeometry): string {
   const { top, height: bandH } = band;
@@ -192,9 +192,11 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
       if (comparing) { return compared("churn", 3, ONE_DECIMAL_PERCENT, { min: 0 }); }
       return line(d.churn, "var(--vscode-charts-red, #ff6b6b)")
         + axisRange(0, Math.max(...d.churn, 0.1), 3, ONE_DECIMAL_PERCENT);
-    case "commitSize":
-      if (comparing) { return compared("commitSize", 3, ONE_DECIMAL, { min: 0 }); }
-      return line(d.commitSize, "var(--vscode-charts-yellow, #ffd43b)") + axis(d.commitSize, 3, ONE_DECIMAL);
+    case "commitSize": {
+      if (comparing) { return compared("commitSize", 3, COMPACT, { min: 0 }); }
+      const max = Math.max(...d.commitSize.filter(v => v !== undefined), 1);
+      return renderSparseLine(d.commitSize, "var(--vscode-charts-yellow, #ffd43b)", band, { plotW, n, xStep }, 0, max) + axisRange(0, max, 3, COMPACT);
+    }
     case "hotspots":
       return renderHotspots(d.hotspots, top, bandH, plotW, PADDING);
     case "activityHeatmap":

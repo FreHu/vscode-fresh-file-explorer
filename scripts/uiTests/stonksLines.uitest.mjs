@@ -48,6 +48,14 @@ test("S1: the lines-changed section fills in when switched on, without lockfiles
     await frame.locator("#toggleTestShare").check();
     await newestTooltip(/Tests: 0 of 0 code lines/);
 
+    await frame.locator("#toggleCommitSize").check();
+    await frame.locator("#commitSizeWindowSize").fill("2");
+    await frame.locator("#commitSizeWindowSize").press("Enter");
+    await newestTooltip(/Commit size: median [\d.]+ lines \(last 2 commits\)/);
+    await frame.locator("#commitSizeUnit").selectOption("files");
+    await newestTooltip(/Commit size: median 2 files \(last 2 commits\)/);
+    await frame.locator("#toggleCommitSize").uncheck();
+
     // Candles need the repo's size as well, and a time-based axis.
     await frame.locator("#toggleRepoLines").check();
     await frame.locator("#xAxisSelect").selectOption("day");

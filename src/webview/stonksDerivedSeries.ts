@@ -1,4 +1,5 @@
-import type { StonksDataPoint, XAxisMode } from "./messages";
+import type { CommitSizeUnit, StonksDataPoint, XAxisMode } from "./messages";
+import { sizesOf } from "./stonksBucketing";
 import { SHARE_WINDOW } from "./stonksLayout";
 
 export interface DerivedSeriesOptions {
@@ -6,8 +7,9 @@ export interface DerivedSeriesOptions {
   authorWindow: number;
   /** How many of the busiest authors author concentration counts. */
   topX: number;
-  /** Commits in the rolling window for average commit size. */
+  /** Commits in the rolling window for commit size, and what the size counts. */
   commitSizeWindow: number;
+  commitSizeUnit: CommitSizeUnit;
 }
 
 /** One value per data point, for the sections computed from the raw points. */
@@ -20,8 +22,8 @@ export interface DerivedSeries {
   velocity: number[];
   /** Files changed as a percent of the files in the repo at that point. */
   churn: number[];
-  /** Commit mode: rolling average of files changed. Aggregated modes: average per commit in the bucket. */
-  commitSize: number[];
+  /** Median size of the commits in the rolling window, or in the bucket. Undefined when none has a size. */
+  commitSize: (number | undefined)[];
   /**
    * Percent of the changed lines that came in commits with an AI co-author: of the last
    * `SHARE_WINDOW` commits in commit mode, of the bucket otherwise. Undefined without counted lines.
@@ -29,6 +31,13 @@ export interface DerivedSeries {
   aiShare: (number | undefined)[];
   /** Percent of the lines changed in code files that were in tests, over the same commits. */
   testShare: (number | undefined)[];
+}
+
+/** Finds the middle value, or the mean of the middle two. */
+function median(values: number[]): number | undefined {
+  if (values.length === 0) { return undefined; }
+  const sorted = values.sort((a, b) => a - b);
+  return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
 }
 
 /** Cuts every series to the points from `start` up to `end`. */
@@ -78,18 +87,8 @@ export function computeDerivedSeries(data: StonksDataPoint[], mode: XAxisMode, o
 
   const churn = data.map(d => d.cumulativeFileCount > 0 ? (d.filesChanged / d.cumulativeFileCount) * 100 : 0);
 
-  let commitSize: number[];
-  if (perCommit) {
-    commitSize = [];
-    for (let i = 0; i < data.length; i++) {
-      const start = Math.max(0, i - opts.commitSizeWindow + 1);
-      let sum = 0;
-      for (let j = start; j <= i; j++) { sum += data[j].filesChanged; }
-      commitSize.push(sum / (i - start + 1));
-    }
-  } else {
-    commitSize = data.map(d => d.commitCount > 0 ? d.filesChanged / d.commitCount : 0);
-  }
+  const commitSize = data.map((_, i) =>
+    median(data.slice(perCommit ? Math.max(0, i - opts.commitSizeWindow + 1) : i, i + 1).flatMap(d => sizesOf(d, opts.commitSizeUnit))));
 
   const share = (part: (d: StonksDataPoint) => number | undefined, whole: (d: StonksDataPoint) => number) => data.map((_, i) => {
     let parts = 0, all = 0;

@@ -1,12 +1,13 @@
 import * as assert from "assert";
 import { computeDerivedSeries } from "../../webview/stonksDerivedSeries";
+import { aggregateStonksData } from "../../webview/stonksBucketing";
 import type { StonksDataPoint } from "../../webview/messages";
 
 function point(author: string, date: string, filesChanged: number, cumulativeFileCount = 10, commitCount = 1): StonksDataPoint {
   return { author, date, filesChanged, filesAdded: 0, filesDeleted: 0, cumulativeFileCount, commitCount };
 }
 
-const OPTS = { authorWindow: 3, topX: 1, commitSizeWindow: 2 };
+const OPTS = { authorWindow: 3, topX: 1, commitSizeWindow: 2, commitSizeUnit: "files" as const };
 
 suite("computeDerivedSeries", () => {
   const commits = [
@@ -37,6 +38,14 @@ suite("computeDerivedSeries", () => {
     assert.deepStrictEqual(computeDerivedSeries(commits, "commit", OPTS).commitSize, [2, 3, 5, 3.5]);
   });
 
+  test("commit size in lines: one huge commit doesn't move the median, one without counted lines has no size", () => {
+    const sized = (linesAdded?: number) => ({ ...point("ada", "2026-01-01T10:00:00Z", 1), linesAdded, linesDeleted: linesAdded === undefined ? undefined : 0 });
+    const points = [sized(10), sized(9000), sized(20), sized(0), sized()];
+    const opts = { ...OPTS, commitSizeUnit: "lines" as const, commitSizeWindow: 3 };
+    assert.deepStrictEqual(computeDerivedSeries(points, "commit", opts).commitSize, [10, 4505, 20, 4510, 20]);
+    assert.deepStrictEqual(computeDerivedSeries(aggregateStonksData(points, "day"), "day", opts).commitSize, [20]);
+  });
+
   test("AI share weighs commits by their lines, and has no value without any", () => {
     const lines = (aiLines: number | undefined, linesAdded?: number) => ({ ...point("ada", "2026-01-01T10:00:00Z", 1), aiLines, linesAdded, linesDeleted: linesAdded === undefined ? undefined : 0 });
     const points = [lines(undefined), lines(0, 0), lines(0, 100), lines(300, 300), lines(undefined)];
@@ -51,10 +60,10 @@ suite("computeDerivedSeries", () => {
 
   test("aggregated modes: no author series, per-bucket velocity and average size", () => {
     const buckets = [point("", "2026-01-01", 6, 10, 3), point("", "2026-01-02", 0, 10, 0)];
-    const series = computeDerivedSeries(buckets, "day", OPTS);
+    const series = computeDerivedSeries(buckets.map(b => ({ ...b, fileSizes: b.commitCount ? [1, 4, 1] : [] })), "day", OPTS);
     assert.deepStrictEqual(series.authorCounts, []);
     assert.deepStrictEqual(series.authorConcentration, []);
     assert.deepStrictEqual(series.velocity, [3, 0]);
-    assert.deepStrictEqual(series.commitSize, [2, 0]);
+    assert.deepStrictEqual(series.commitSize, [1, undefined]);
   });
 });

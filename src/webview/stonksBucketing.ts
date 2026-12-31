@@ -1,4 +1,4 @@
-import type { StonksDataPoint, XAxisMode } from "./messages";
+import type { CommitSizeUnit, StonksDataPoint, XAxisMode } from "./messages";
 import { joinSpans } from "./stonksCandles";
 
 /**
@@ -35,6 +35,14 @@ export function bucketStartISO(iso: string, mode: XAxisMode): string {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
 }
 
+/** Returns a commit's size by itself, or none: uncounted, or it changed nothing that's counted. */
+export function sizesOf(d: StonksDataPoint, unit: CommitSizeUnit): number[] {
+  const sizes = unit === "lines" ? d.lineSizes : d.fileSizes;
+  if (sizes) { return sizes; }
+  const size = unit === "files" ? d.filesChanged : (d.linesAdded ?? 0) + (d.linesDeleted ?? 0);
+  return size > 0 ? [size] : [];
+}
+
 /**
  * Aggregate per-commit data points into time-based buckets.
  * "commit" mode returns the data unchanged (no aggregation).
@@ -50,6 +58,8 @@ export function aggregateStonksData(data: StonksDataPoint[], mode: XAxisMode): S
     const key = bucketKey(d.date, mode);
     const existing = buckets.get(key);
     if (existing) {
+      existing.fileSizes!.push(...sizesOf(d, "files"));
+      existing.lineSizes!.push(...sizesOf(d, "lines"));
       existing.filesChanged += d.filesChanged;
       existing.filesAdded += d.filesAdded;
       existing.filesDeleted += d.filesDeleted;
@@ -69,6 +79,8 @@ export function aggregateStonksData(data: StonksDataPoint[], mode: XAxisMode): S
     } else {
       buckets.set(key, {
         date: bucketStartISO(d.date, mode),
+        fileSizes: [...sizesOf(d, "files")],
+        lineSizes: [...sizesOf(d, "lines")],
         filesChanged: d.filesChanged,
         filesAdded: d.filesAdded,
         filesDeleted: d.filesDeleted,

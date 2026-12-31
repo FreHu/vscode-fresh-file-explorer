@@ -11,13 +11,13 @@ const frame: RenderedFrame = {
   ...EMPTY_FRAME, visibleData: [point], authorCounts: [2], authorConcentration: [66.6],
   velocity: [4], churn: [7.5], commitSize: [1.25],
 };
-const settings = { mode: "commit" as const, sections: ALL_SECTIONS, authorWindow: 10, topX: 1, colorForRepo: () => "red" };
+const settings = { mode: "commit" as const, sections: ALL_SECTIONS, authorWindow: 10, topX: 1, commitSizeWindow: 10, commitSizeUnit: "lines" as const, colorForRepo: () => "red" };
 
 suite("renderStonksTooltip", () => {
   test("per commit: commit header, then one line per enabled section", () => {
     const out = renderStonksTooltip(frame, 0, settings);
     assert.ok(out.includes("abc1234") && out.includes("Fix it"));
-    for (const line of ["Files in repo: 40", "Changed: 3", "Authors (10): 2", "Top-1: 67%", "Commits/day: 4", "Churn: 7.5%", "Avg size: 1.3 files"]) {
+    for (const line of ["Files in repo: 40", "Changed: 3", "Authors (10): 2", "Top-1: 67%", "Commits/day: 4", "Churn: 7.5%", "Commit size: median 1.3 lines (last 10 commits)"]) {
       assert.ok(out.includes(line), `missing "${line}"`);
     }
   });
@@ -61,7 +61,7 @@ suite("renderStonksTooltip", () => {
     const out = renderStonksTooltip(withCompare, 0, { ...settings, mode: "day", sections: { ...ALL_SECTIONS, churn: false } });
     const text = out.replaceAll("<br>", "\n").replace(/<[^>]+>/g, "");
     assert.match(text, /other\n/);
-    for (const line of ["Files in repo:  12", "AI-assisted:  80%", "Tests:  –", "Commits/day:  7", "Avg size:  –"]) {
+    for (const line of ["Files in repo:  12", "AI-assisted:  80%", "Tests:  –", "Commits/day:  7", "Commit size:  –"]) {
       assert.ok(text.includes(`${line}\n`), `missing "${line}" in ${text}`);
     }
     assert.ok(!out.includes("Churn"));

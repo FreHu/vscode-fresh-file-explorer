@@ -190,6 +190,9 @@ export type DiffSearchFromWebview =
 
 // ── Stonks panel ──────────────────────────────────────────────────────────────
 
+/** What a commit's size is measured in. */
+export type CommitSizeUnit = "lines" | "files";
+
 export type XAxisMode = "commit" | "day" | "week" | "month";
 
 /** Tracks the repo's line total over a commit or bucket: before, after, and its extremes between commits. */
@@ -219,6 +222,9 @@ export interface StonksDataPoint {
   /** Lines changed in code files, and in tests among them. */
   codeLines?: number;
   testLines?: number;
+  /** Each commit's files and counted lines, in a bucket: a median can't be read from their sums. */
+  fileSizes?: number[];
+  lineSizes?: number[];
   /** Set by the webview once the repo's size and every newer commit's lines are known. */
   repoLines?: LineSpan;
   cumulativeFileCount: number;
@@ -236,7 +242,7 @@ export interface StonksConfig {
   sectionOptions?: {
     authors?: { windowSize: number };
     authorConcentration?: { topX: number };
-    commitSize?: { windowSize: number };
+    commitSize?: { windowSize: number; unit?: CommitSizeUnit };
     activityHeatmap?: {
       workdayStart: number; // hour 0–23
       workdayEnd: number;   // hour 1–24

@@ -21,7 +21,7 @@ suite("CodeStonks comparison", () => {
       commit(1, 10, { linesAdded: 80, linesDeleted: 20, aiCommits: 1, aiLines: 75, codeLines: 40, testLines: 10 }),
       commit(3, 20, { filesChanged: 6 }), commit(3, 20, { filesChanged: 4 }),
     ];
-    const [line] = alignCompareSeries(visible, [{ repoName: "other", repoPath: "/other", data }], "day");
+    const [line] = alignCompareSeries(visible, [{ repoName: "other", repoPath: "/other", data }], "day", "files");
     assert.deepStrictEqual(line, {
       repoName: "other", repoPath: "/other",
       values: { fileCount: [10, 10, 20], velocity: [1, 0, 2], churn: [20, 0, 50], commitSize: [2, undefined, 5], aiShare: [75, undefined, undefined], testShare: [25, undefined, undefined] },

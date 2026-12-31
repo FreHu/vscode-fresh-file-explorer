@@ -218,6 +218,16 @@ export function getWebviewHtml(cspSource: string, scriptUri: string, codiconCssU
       font-size: 11px;
       color: var(--vscode-descriptionForeground);
     }
+    #compareHint {
+      white-space: normal;
+    }
+    .section-options input[type="number"] {
+      width: 44px;
+      box-sizing: border-box;
+    }
+    #commitSizeUnit {
+      width: 62px;
+    }
     .section-options.visible {
       display: flex;
       align-items: center;
@@ -483,8 +493,8 @@ ${raw(webviewHead({ cspSource, nonce, styles, codiconCssUri, inlineStyles: false
       </div>
       <div id="watchlistBody"></div>
       <div class="toggles">
-        <div class="section-toggle"><label title="Draw several repos in one chart, per day, week or month: Files in repo, AI-assisted share, Tests' share, Commit velocity, Churn rate and Avg commit size. Tick the repos in the list above"><input type="checkbox" id="toggleCompareRepos"> Compare repos</label>
-          <div class="section-options" id="compareHint" style="white-space:normal">None of the ticked charts can compare. Tick Files in repo, AI-assisted share, Tests' share, Commit velocity, Churn rate or Avg commit size.</div></div>
+        <div class="section-toggle"><label title="Draw several repos in one chart, per day, week or month: Files in repo, AI-assisted share, Tests' share, Commit velocity, Churn rate and Commit size. Tick the repos in the list above"><input type="checkbox" id="toggleCompareRepos"> Compare repos</label>
+          <div class="section-options" id="compareHint">None of the ticked charts can compare. Tick Files in repo, AI-assisted share, Tests' share, Commit velocity, Churn rate or Commit size.</div></div>
         <div class="section-toggle"><label title="Cumulative number of files in the repository at each commit"><input type="checkbox" id="toggleFileCount" checked> Files in repo</label></div>
         <div class="section-toggle"><label title="Number of lines in the repository, without lockfiles and generated files. Per day, week or month it's a candlestick: the body runs from the first commit's start to the last one's end, the wick shows how far it went in between"><input type="checkbox" id="toggleRepoLines"> Lines in repo</label></div>
         <div class="section-toggle"><label title="Files added, modified, or deleted per commit. Green = net additions, red = net deletions"><input type="checkbox" id="toggleFilesChanged" checked> Files changed</label></div>
@@ -502,8 +512,8 @@ ${raw(webviewHead({ cspSource, nonce, styles, codiconCssUri, inlineStyles: false
         <div class="section-toggle"><label title="Number of commits sharing the same calendar day"><input type="checkbox" id="toggleVelocity"> Commit velocity</label></div>
         <div class="section-toggle"><label title="Files changed as a percentage of total files in the repository"><input type="checkbox" id="toggleChurn"> Churn rate</label></div>
         <div class="section-toggle">
-          <label title="Average number of files changed per commit (rolling window in commit mode, per-bucket average in aggregated modes)"><input type="checkbox" id="toggleCommitSize"> Avg commit size</label>
-          <div class="section-options" id="optionsCommitSize">Window: <input type="number" id="commitSizeWindowSize" value="10" min="2" max="100" style="width: 50px"> commits</div>
+          <label title="Size of the typical commit: the median, so one huge commit doesn't move it. Lines leave out lockfiles and generated files, and commits that changed nothing else"><input type="checkbox" id="toggleCommitSize"> Commit size</label>
+          <div class="section-options" id="optionsCommitSize"><select id="commitSizeUnit"><option value="lines">lines</option><option value="files">files</option></select> Window: <input type="number" id="commitSizeWindowSize" value="10" min="2" max="100" style="width: 50px"> commits</div>
         </div>
         <div class="section-toggle" id="sectionActivityHeatmap">
           <label title="Grid heatmap of commits by day of week and hour of day in the committer's local time — reveals crunch patterns and weekend work (commit mode only)"><input type="checkbox" id="toggleActivityHeatmap"> Activity heatmap</label>

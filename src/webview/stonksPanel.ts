@@ -1,4 +1,4 @@
-import type { StonksToWebview, StonksFromWebview, StonksDataPoint, StonksConfig, StonksFileLines, XAxisMode, StonksLineCounts, StonksRepoSeries, StonksRepoTicker } from "./messages";
+import type { StonksToWebview, StonksFromWebview, CommitSizeUnit, StonksDataPoint, StonksConfig, StonksFileLines, XAxisMode, StonksLineCounts, StonksRepoSeries, StonksRepoTicker } from "./messages";
 import { EMPTY_FRAME, RenderedFrame, renderStonksTooltip } from "./stonksTooltip";
 import { renderBands, renderSectionTitles, renderXAxis } from "./stonksSections";
 import { committerLocalDayHour, DAY_LABELS, heatmapAuthorFilter, HeatmapOptions } from "./stonksHeatmap";
@@ -7,7 +7,7 @@ import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
 import { aggregateStonksData as aggregateData } from "./stonksBucketing";
 import { alignCompareSeries, COMPARED_SECTIONS, fillBuckets } from "./stonksCompare";
 import { describeNoCommits, EmptyState } from "./stonksEmpty";
-import { computeBands, LINE_SECTIONS, PADDING, SectionKey, TIMELESS_SECTIONS } from "./stonksLayout";
+import { computeBands, needsLines, PADDING, SectionKey, TIMELESS_SECTIONS } from "./stonksLayout";
 import { plural } from "../utils/plural";
 import { fillRepoLines } from "./stonksCandles";
 import { commitsBehind, findHotspots, Hotspot, renderHotspotTooltip } from "./stonksHotspots";
@@ -174,7 +174,7 @@ function buildConfig(): StonksConfig {
     sectionOptions: {
       authors: { windowSize: authorWindowSize },
       authorConcentration: { topX: authorTopX },
-      commitSize: { windowSize: commitSizeWindowSize },
+      commitSize: { windowSize: commitSizeWindowSize, unit: commitSizeUnit },
       activityHeatmap: {
         workdayStart: heatmapWorkdayStart,
         workdayEnd: heatmapWorkdayEnd,
@@ -370,13 +370,18 @@ function handleSetData(data: StonksDataPoint[]): void {
   render();
 }
 
+/** Says whether a ticked section compares repos by their lines. */
+function comparisonNeedsLines(): boolean {
+  return COMPARED_SECTIONS.some(key => sections[key] && needsLines(key, commitSizeUnit));
+}
+
 /** Counts the lines of the charted commits while a section needs them; the counts arrive in batches. */
 function requestLineCounts(): void {
-  const on = [...LINE_SECTIONS].some(key => sections[key]);
+  const on = SECTION_TOGGLE_DEFS.some(({ key }) => sections[key] && needsLines(key, commitSizeUnit));
   linesLeft = on ? rawData.length : 0;
   linesFailed = 0;
   comparedLinesLeft.clear();
-  const others = sections.aiShare || sections.testShare ? comparedRepos().filter(c => c.repoPath !== selectedRepoPath) : [];
+  const others = comparisonNeedsLines() ? comparedRepos().filter(c => c.repoPath !== selectedRepoPath) : [];
   for (const { repoPath, data } of others) { comparedLinesLeft.set(repoPath, data.length); }
   postMessage({ command: "countLines", on, repoSize: sections.repoLines, files: sections.hotspots, compare: others.map(c => c.repoPath) });
 }
@@ -447,6 +452,8 @@ function handleSetConfig(c: StonksConfig): void {
   if (c.sectionOptions?.commitSize) {
     commitSizeWindowSize = c.sectionOptions.commitSize.windowSize;
     if (commitSizeWindowInput) { commitSizeWindowInput.value = String(commitSizeWindowSize); }
+    commitSizeUnit = c.sectionOptions.commitSize.unit ?? "lines";
+    if (commitSizeUnitSelect) { commitSizeUnitSelect.value = commitSizeUnit; }
   }
   if (c.sectionOptions?.activityHeatmap) {
     const opts = c.sectionOptions.activityHeatmap;
@@ -470,7 +477,7 @@ function handleSetConfig(c: StonksConfig): void {
 function handleSetCompareData(series: StonksRepoSeries[]): void {
   compareData = series;
   rebuildPoints();
-  if (sections.aiShare || sections.testShare) { requestLineCounts(); }
+  if (comparisonNeedsLines()) { requestLineCounts(); }
   render();
 }
 
@@ -565,6 +572,7 @@ function syncSectionToggles(): void {
 let authorTopX = 1;
 let authorWindowSize = 10;
 let commitSizeWindowSize = 10;
+let commitSizeUnit: CommitSizeUnit = "lines";
 
 // Activity heatmap options
 let heatmapWorkdayStart = 8;
@@ -627,7 +635,7 @@ for (const { key, toggleId } of SECTION_TOGGLE_DEFS) {
       const optionsEl = document.getElementById(`options${key.charAt(0).toUpperCase() + key.slice(1)}`);
       if (optionsEl) { optionsEl.classList.toggle("visible", cb.checked); }
       sendConfig();
-      if (LINE_SECTIONS.has(key)) { requestLineCounts(); }
+      if (needsLines(key, commitSizeUnit)) { requestLineCounts(); }
       render();
     });
   }
@@ -652,6 +660,14 @@ function bindNumberInput(id: string, min: number, max: number, apply: (value: nu
 const authorWindowSizeInput = bindNumberInput("authorWindowSize", 2, 100, v => { authorWindowSize = v; derivedCache = null; });
 const authorTopXInput = bindNumberInput("authorTopX", 1, 10, v => { authorTopX = v; derivedCache = null; });
 const commitSizeWindowInput = bindNumberInput("commitSizeWindowSize", 2, 100, v => { commitSizeWindowSize = v; derivedCache = null; });
+const commitSizeUnitSelect = document.getElementById("commitSizeUnit") as HTMLSelectElement | null;
+commitSizeUnitSelect?.addEventListener("change", () => {
+  commitSizeUnit = commitSizeUnitSelect.value === "files" ? "files" : "lines";
+  derivedCache = null;
+  sendConfig();
+  requestLineCounts();
+  render();
+});
 const heatmapWorkdayStartInput = bindNumberInput("heatmapWorkdayStart", 0, 23, v => { heatmapWorkdayStart = v; });
 const heatmapWorkdayEndInput = bindNumberInput("heatmapWorkdayEnd", 1, 24, v => { heatmapWorkdayEnd = v; });
 const heatmapAuthorsContainer = document.getElementById("heatmapAuthors") as HTMLElement | null;
@@ -853,7 +869,7 @@ function render() {
   // ── Derived series (cached across pan-only re-renders) ────────────────────
   const zoomKey = zoomCacheKey();
   if (!(derivedCache && derivedCache.data === currentData && derivedCache.zoomKey === zoomKey && derivedCache.topX === authorTopX && derivedCache.windowSize === authorWindowSize && derivedCache.commitSizeWindow === commitSizeWindowSize)) {
-    const series = computeDerivedSeries(allVisible, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize });
+    const series = computeDerivedSeries(allVisible, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, commitSizeUnit });
     derivedCache = { data: currentData, zoomKey, topX: authorTopX, windowSize: authorWindowSize, commitSizeWindow: commitSizeWindowSize, series };
   }
 
@@ -864,7 +880,7 @@ function render() {
   const series = sliceSeries(derivedCache.series, pageStart, pageEnd);
 
   // ── Compare repos: each one's values at the visible buckets ───────────────
-  const compareSeries = alignCompareSeries(visibleData, comparedRepos(), xAxisMode);
+  const compareSeries = alignCompareSeries(visibleData, comparedRepos(), xAxisMode, commitSizeUnit);
 
   // Available height: viewport minus header/toggles/padding above the chart container
   // Reserve space for body bottom padding (20px) and pan scrollbar (16px) so nothing overflows
@@ -873,7 +889,7 @@ function render() {
   const bodyPaddingBottom = 20;
   const availableH = window.innerHeight - containerTop - scrollbarReserve - bodyPaddingBottom;
 
-  const layout = (enabled: Record<SectionKey, boolean>) => computeBands(availableH, enabled, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed, comparedLinesLeft: [...comparedLinesLeft.values()].reduce((sum, left) => sum + left, 0), repoSize: repoLinesNow === undefined ? "counting" : repoLinesNow === null ? "failed" : "known" });
+  const layout = (enabled: Record<SectionKey, boolean>) => computeBands(availableH, enabled, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, commitSizeUnit, linesLeft, linesFailed, comparedLinesLeft: [...comparedLinesLeft.values()].reduce((sum, left) => sum + left, 0), repoSize: repoLinesNow === undefined ? "counting" : repoLinesNow === null ? "failed" : "known" });
   let bands = layout(sections);
   const alone = bands.find(b => b.key === maximized);
   // Switched off, or not available on this time axis: the others come back.
@@ -1122,7 +1138,7 @@ function showPointDetails(): void {
 
   showCrosshair("crosshair", x);
   tooltip.innerHTML = renderStonksTooltip(frame, idx, {
-    mode: xAxisMode, sections, authorWindow: authorWindowSize, topX: authorTopX, colorForRepo: compareColorForRepo,
+    mode: xAxisMode, sections, authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, commitSizeUnit, colorForRepo: compareColorForRepo,
   });
   positionTooltip(tooltip, chartContainer, hovered.x, hovered.y);
 }
