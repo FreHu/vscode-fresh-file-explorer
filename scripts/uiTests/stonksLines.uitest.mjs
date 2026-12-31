@@ -25,10 +25,18 @@ test("S1: the lines-changed section fills in when switched on, without lockfiles
     const label = frame.locator("#chart text", { hasText: /^Lines changed$/ });
     // The newest commit is the last point, at the right edge.
     const newestTooltip = async (text = "Lines: +37 -0") => {
-      const box = await frame.locator("#chart #hitArea").boundingBox();
-      await page.mouse.move(box.x + box.width - 4, box.y + box.height / 3);
-      await page.mouse.move(box.x + box.width - 2, box.y + box.height / 3);
-      await frame.locator("#tooltip", { hasText: text }).waitFor({ timeout: 10000 });
+      const tooltip = frame.locator("#tooltip", { hasText: text });
+      // Hovers until it shows: a reload hides the chart for a moment.
+      for (let tries = 0; tries < 20; tries++) {
+        const box = await frame.locator("#chart #hitArea").boundingBox();
+        if (box) {
+          await page.mouse.move(box.x + box.width - 4, box.y + box.height / 3);
+          await page.mouse.move(box.x + box.width - 2, box.y + box.height / 3);
+          if (await tooltip.isVisible()) { return; }
+        }
+        await page.waitForTimeout(500);
+      }
+      throw new Error(`no tooltip with ${text}`);
     };
     await frame.locator("#chart #hitArea").waitFor({ timeout: 30000 });
     await frame.locator("#toggleLinesChanged").check({ force: true });
@@ -85,6 +93,26 @@ test("S2: a hotspot dot shows its numbers and opens the file's history, with no 
     if (await dot.count() > 0) { throw new Error("saving a file reset the zoom"); }
     await frame.locator("#zoomSelect").selectOption("0");
     await dot.waitFor({ timeout: 5000 });
+
+    // Its title maximizes it, the other sections come back with Esc or when one is switched on.
+    const titles = frame.locator("#chart .section-max");
+    const maximizeHotspots = async () => {
+      await titles.filter({ hasText: "Hotspots" }).click();
+      await frame.locator("#chart #hitArea[height='0']").waitFor({ state: "attached", timeout: 5000 });
+      if (await titles.count() !== 1 || !(await dot.isVisible())) { throw new Error("not maximized"); }
+    };
+    await maximizeHotspots();
+    await page.keyboard.press("Escape");
+    await titles.nth(2).waitFor({ timeout: 5000 });
+    await maximizeHotspots();
+    await frame.locator("#toggleLinesChanged").check({ force: true });
+    await titles.nth(3).waitFor({ timeout: 5000 });
+    await frame.locator("#toggleLinesChanged").uncheck({ force: true });
+    // A title between two sections, where the drag-to-zoom area reaches.
+    await titles.filter({ hasText: "Files changed" }).click();
+    await frame.locator("#chart .section-max title", { hasText: "Show all" }).waitFor({ state: "attached", timeout: 5000 });
+    await titles.first().click();
+    await titles.nth(2).waitFor({ timeout: 5000 });
 
     for (const other of ["FileCount", "FilesChanged"]) { await frame.locator(`#toggle${other}`).uncheck({ force: true }); }
     // Not forced: something drawn over the dots would take the click.

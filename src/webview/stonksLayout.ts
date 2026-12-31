@@ -2,11 +2,15 @@ import type { StonksDataPoint, StonksRepoSeries, XAxisMode } from "./messages";
 import { aggregateStonksData, bucketKey } from "./stonksBucketing";
 import { plural } from "../utils/plural";
 
-export const PADDING = { top: 36, right: 48, bottom: 32, left: 48 };
+/** Holds the first section's title, the dates under it, and the arrows of bars that are cut off. */
+export const PADDING = { top: 46, right: 48, bottom: 32, left: 48 };
 /** Gap between sections, label space included. */
 export const SECTION_GAP = 28;
 /** Y offset of a section's label above its band. */
 export const SECTION_LABEL_OFFSET = -6;
+/** Baselines of the first section's title and of the dates between it and the chart. */
+export const FIRST_TITLE_Y = 12;
+export const DATES_Y = 30;
 const MIN_BAND_HEIGHT = 60;
 
 export type SectionKey =

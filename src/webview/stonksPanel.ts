@@ -1,6 +1,6 @@
 import type { StonksToWebview, StonksFromWebview, StonksDataPoint, StonksConfig, StonksFileLines, XAxisMode, StonksLineCounts, StonksRepoSeries, StonksRepoTicker } from "./messages";
 import { EMPTY_FRAME, RenderedFrame, renderStonksTooltip } from "./stonksTooltip";
-import { renderBands, renderXAxis } from "./stonksSections";
+import { renderBands, renderSectionTitles, renderXAxis } from "./stonksSections";
 import { committerLocalDayHour, DAY_LABELS, heatmapAuthorFilter, HeatmapOptions } from "./stonksHeatmap";
 import { PanController } from "./panController";
 import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
@@ -40,6 +40,8 @@ let isDragging = false;
 let frame: RenderedFrame = EMPTY_FRAME;
 /** The mouse's place while it shows a point's tooltip. */
 let hovered: { x: number; y: number } | null = null;
+/** The one section shown alone; not saved with the config. */
+let maximized: SectionKey | null = null;
 
 // Compare repos state
 let compareRepos = false;
@@ -451,6 +453,8 @@ document.getElementById("exportBtn")?.addEventListener("click", () => {
   if (!svgEl) { return; }
   // Clone and add xmlns + background for standalone SVG
   const clone = svgEl.cloneNode(true) as SVGElement;
+  // Buttons, and in a font the file doesn't carry.
+  clone.querySelectorAll(".section-max-icon").forEach(icon => icon.remove());
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   // Get dimensions from viewBox (viewBox="0 0 W H")
   const vb = svgEl.getAttribute("viewBox")?.split(/\s+/) ?? [];
@@ -566,6 +570,8 @@ for (const { key, toggleId } of SECTION_TOGGLE_DEFS) {
   if (cb) {
     cb.addEventListener("change", () => {
       sections[key] = cb.checked;
+      // A section just switched on has to show.
+      if (cb.checked) { maximized = null; }
       // Show/hide per-section options
       const optionsEl = document.getElementById(`options${key.charAt(0).toUpperCase() + key.slice(1)}`);
       if (optionsEl) { optionsEl.classList.toggle("visible", cb.checked); }
@@ -784,7 +790,12 @@ function render() {
   const bodyPaddingBottom = 20;
   const availableH = window.innerHeight - containerTop - scrollbarReserve - bodyPaddingBottom;
 
-  const bands = computeBands(availableH, sections, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed, repoSize: repoLinesNow === undefined ? "counting" : repoLinesNow === null ? "failed" : "known" });
+  const layout = (enabled: Record<SectionKey, boolean>) => computeBands(availableH, enabled, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize, linesLeft, linesFailed, repoSize: repoLinesNow === undefined ? "counting" : repoLinesNow === null ? "failed" : "known" });
+  let bands = layout(sections);
+  const alone = bands.find(b => b.key === maximized);
+  // Switched off, or not available on this time axis: the others come back.
+  if (!alone) { maximized = null; }
+  else { bands = layout(Object.fromEntries(Object.keys(sections).map(key => [key, key === maximized])) as Record<SectionKey, boolean>); }
   if (bands.length === 0) { return; }
 
   const containerRect = chartContainer.getBoundingClientRect();
@@ -818,14 +829,14 @@ function render() {
   hotspots = new Map(spots.map(s => [s.path, s]));
 
   const geometry = { plotW, n, xStep };
-  svgContent += renderXAxis(visibleData, geometry);
+  const seriesBands = bands.filter(b => !TIMELESS_SECTIONS.has(b.key));
+  if (seriesBands.length > 0) { svgContent += renderXAxis(visibleData, geometry); }
   svgContent += renderBands(bands, {
     perCommit: xAxisMode === "commit", visibleData, allVisible, counts, volumes, authorCounts, authorConcentration, velocity, churn, commitSize,
     compareLines: compareSeries, colorForRepo: compareColorForRepo, heatmap: heatmapOptions(), hotspots: spots,
   }, geometry);
 
   // Commit link icons (below last time-series band)
-  const seriesBands = bands.filter(b => !TIMELESS_SECTIONS.has(b.key));
   const lastSeriesBand = seriesBands.length > 0 ? seriesBands[seriesBands.length - 1] : bands[bands.length - 1];
   const commitLinksTop = lastSeriesBand.top + lastSeriesBand.height;
   const COMMIT_ICON_THRESHOLD = 150;
@@ -850,6 +861,8 @@ function render() {
   const hitH = seriesBands.length > 0 ? crosshairBottom - hitTop : 0;
   svgContent += `<rect id="hitArea" x="${PADDING.left}" y="${hitTop}" width="${plotW}" height="${hitH}" fill="transparent" style="cursor:crosshair"/>`;
   svgContent += `<rect id="selectOverlay" x="0" y="${hitTop}" width="0" height="${hitH}" fill="var(--vscode-editor-selectionBackground, rgba(51,154,240,0.2))" style="display:none; pointer-events:none"/>`;
+
+  svgContent += renderSectionTitles(bands, maximized !== null);
 
   svg.setAttribute("viewBox", `0 0 ${W} ${totalH}`);
   svg.style.height = `${totalH}px`;
@@ -910,6 +923,22 @@ svg.addEventListener("click", (e: Event) => {
   e.stopPropagation();
   const hash = target.getAttribute("data-hash");
   if (hash) { postMessage({ command: "openCommit", hash }); }
+});
+
+/** Shows one section alone, or all of them again. */
+function maximize(section: SectionKey | null): void {
+  maximized = section;
+  hovered = null;
+  hideCrosshair("crosshair");
+  tooltip.style.display = "none";
+  render();
+}
+svg.addEventListener("click", (e: Event) => {
+  const section = (e.target as SVGElement).closest?.(".section-max")?.getAttribute("data-section") as SectionKey | null | undefined;
+  if (section) { maximize(maximized ? null : section); }
+});
+document.addEventListener("keydown", (e: KeyboardEvent) => {
+  if (e.key === "Escape" && maximized) { maximize(null); }
 });
 
 // Hotspots: a dot's tooltip on hover, its file's history on click
@@ -1023,7 +1052,8 @@ svg.addEventListener("mouseleave", () => {
   }
 });
 
-svg.addEventListener("dblclick", () => {
+svg.addEventListener("dblclick", (e: Event) => {
+  if ((e.target as SVGElement).closest?.(".section-max")) { return; }
   popZoom();
 });
 

@@ -13,7 +13,7 @@ import {
   ADDED_FILL,
   DELETED_FILL,
 } from "./svgChartPrimitives";
-import { Band, CompareLine, PADDING, SECTION_GAP, SECTION_LABEL_OFFSET } from "./stonksLayout";
+import { Band, CompareLine, DATES_Y, FIRST_TITLE_Y, PADDING, SECTION_GAP, SECTION_LABEL_OFFSET, TIMELESS_SECTIONS } from "./stonksLayout";
 import { Hotspot, renderHotspots } from "./stonksHotspots";
 import { HeatmapOptions, renderActivityHeatmap } from "./stonksHeatmap";
 
@@ -63,19 +63,37 @@ export interface PlotGeometry {
   xStep: number;
 }
 
-/** Up to 10 date labels along the top of the chart. */
+/** Draws up to 10 date labels between the first section's title and its chart. */
 export function renderXAxis(data: StonksDataPoint[], { n, xStep }: PlotGeometry): string {
   if (n < 2) { return ""; }
   const MAX_LABELS = 10;
   const step = Math.max(1, Math.floor((n - 1) / (MAX_LABELS - 1)));
-  return renderDateXAxis(data.map(d => d.date), n, xStep, 14, PADDING, step);
+  return renderDateXAxis(data.map(d => d.date), n, xStep, DATES_Y, PADDING, step);
 }
 
-/** Each band's label, the splitter above all but the first, and its chart. */
+/**
+ * Draws each band's title with the button that maximizes it, or shows the others again. Goes on top of
+ * the hit area, which would take the clicks. A lone section has no button.
+ */
+export function renderSectionTitles(bands: Band[], maximized: boolean): string {
+  const button = maximized || bands.length > 1;
+  return bands.map(({ key, label, top }) => {
+    // Above the dates, which only a section on the time axis has.
+    const y = top === bands[0].top && !TIMELESS_SECTIONS.has(key) ? FIRST_TITLE_Y : top + SECTION_LABEL_OFFSET;
+    const icon = button
+      ? `<text class="section-max-icon" x="${PADDING.left}" y="${y + 2}" fill="var(--vscode-descriptionForeground)" font-size="13" font-family="codicon">${maximized ? "&#xeb4d;" : "&#xeb4c;"}</text>`
+      : "";
+    const text = `<text x="${PADDING.left + (button ? 18 : 0)}" y="${y}" fill="var(--vscode-descriptionForeground)" font-size="11" font-weight="600">${label}</text>`;
+    return button
+      ? `<g class="section-max" data-section="${key}" style="cursor:pointer"><title>${maximized ? "Show all sections (Esc)" : "Maximize this section"}</title>${icon}${text}</g>`
+      : text;
+  }).join("");
+}
+
+/** Draws the splitter above all bands but the first, and each band's chart. */
 export function renderBands(bands: Band[], inputs: SectionInputs, geometry: PlotGeometry): string {
   let out = "";
   for (const band of bands) {
-    out += `<text x="${PADDING.left}" y="${band.top + SECTION_LABEL_OFFSET}" fill="var(--vscode-descriptionForeground)" font-size="11" font-weight="600">${band.label}</text>`;
     if (band !== bands[0]) {
       const splitterY = band.top - SECTION_GAP / 2 - 2;
       out += `<line x1="${PADDING.left}" y1="${splitterY}" x2="${PADDING.left + geometry.plotW}" y2="${splitterY}" stroke="var(--vscode-editorWidget-border, var(--vscode-widget-border))" stroke-width="1" opacity="0.4"/>`;

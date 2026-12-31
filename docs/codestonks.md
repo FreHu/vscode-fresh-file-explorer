@@ -24,7 +24,7 @@ The **last commit hash** (clickable — opens the commit) and **message** are sh
 
 ## Chart sections
 
-Toggle each section on or off in the sidebar. Sections stack vertically and share the same horizontal axis.
+Toggle each section on or off in the sidebar. Sections stack vertically and share the same horizontal axis. Click a section's title to maximize it; click again or press Esc to bring the others back.
 
 ### Files in repo
 
