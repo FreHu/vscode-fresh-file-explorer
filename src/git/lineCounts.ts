@@ -9,6 +9,8 @@ import { execGitWithArgs } from "./gitOperations";
 export interface LineCounts {
   added: number;
   deleted: number;
+  /** The file's old path, if the change renamed it. */
+  renamedFrom?: string;
 }
 
 const COMMIT_MARK = "__COMMIT__";
@@ -30,9 +32,11 @@ export function parseNumstatZ(output: string, onFile: (path: string, counts: Lin
     const entry = /^(\d+|-)\t(\d+|-)\t([^]*)$/.exec(field);
     if (!entry) { continue; }
     // A rename leaves the path empty and puts the old and new ones in the next two fields.
+    const renamedFrom = entry[3] ? undefined : fields[i + 1];
     const path = entry[3] || fields[i += 2];
     if (path && entry[1] !== "-") {
-      onFile(normalizePath(path), { added: Number(entry[1]), deleted: Number(entry[2]) }, commit);
+      const counts = { added: Number(entry[1]), deleted: Number(entry[2]) };
+      onFile(normalizePath(path), renamedFrom ? { ...counts, renamedFrom: normalizePath(renamedFrom) } : counts, commit);
     }
   }
 }

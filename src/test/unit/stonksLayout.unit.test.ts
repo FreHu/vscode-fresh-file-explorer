@@ -12,9 +12,9 @@ function bucket(date: string, cumulativeFileCount: number): StonksDataPoint {
 suite("computeBands", () => {
   test("author and heatmap sections exist only per commit", () => {
     assert.deepStrictEqual(computeBands(2000, ALL_SECTIONS, "commit", LABELS).map(b => b.key),
-      ["fileCount", "repoLines", "filesChanged", "linesChanged", "authors", "authorConcentration", "velocity", "churn", "commitSize", "activityHeatmap"]);
+      ["fileCount", "repoLines", "filesChanged", "linesChanged", "authors", "authorConcentration", "velocity", "churn", "commitSize", "activityHeatmap", "hotspots"]);
     assert.deepStrictEqual(computeBands(2000, ALL_SECTIONS, "week", LABELS).map(b => b.key),
-      ["fileCount", "repoLines", "filesChanged", "linesChanged", "velocity", "churn", "commitSize"]);
+      ["fileCount", "repoLines", "filesChanged", "linesChanged", "velocity", "churn", "commitSize", "hotspots"]);
   });
 
   test("labels carry the window settings and the bucket size", () => {

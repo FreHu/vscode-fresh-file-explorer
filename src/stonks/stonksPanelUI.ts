@@ -494,6 +494,7 @@ ${raw(webviewHead({ cspSource, nonce, styles, codiconCssUri, inlineStyles: false
             </div>
           </div>
         </div>
+        <div class="section-toggle"><label title="Files that keep being rewritten: one dot per file changed at least twice in the visible range, further right the more commits, higher the more lines. Click one for its history. Lockfiles, generated and deleted files are left out"><input type="checkbox" id="toggleHotspots"> Hotspots</label></div>
         <label class="section-toggle" title="Maximum commits rendered at once before panning kicks in. Lower values improve responsiveness." style="flex-direction:row;gap:4px">Max ticks: <input type="number" id="maxTicks" value="1000" min="100" max="10000" step="100" style="width: 60px"></label>
       </div>
     </div>

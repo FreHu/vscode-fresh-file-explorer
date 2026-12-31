@@ -3,8 +3,9 @@ import * as path from "path";
 import { execGitWithArgs } from "../git/gitOperations";
 import { openCommitByHash } from "../commands/openCommitCommand";
 import { buildStonksData, commitsInWindow } from "./stonksDataCollector";
-import { countCommitLines, countRepoLines } from "./stonksLineCounts";
+import { countCommitLines, countRepoLines, listRepoFiles } from "./stonksLineCounts";
 import { counted } from "../fresh-files/lazyLineCounts";
+import { handlegitLogFile } from "../commands/gitLogLCommand";
 import { getWebviewHtml } from "./stonksPanelUI";
 import { log } from "../extension/logger";
 import { ConfigService } from "../config/configService";
@@ -88,7 +89,8 @@ export class StonksPanel {
       this._refreshTimer = setTimeout(() => {
         if (!this._webviewReady) { return; } // "ready" pushes the initial state itself
         this._bootstrapRepos();
-        if (this._selectedRepo) {
+        // Most refreshes come from saved files. Reloading the same commits would undo the zoom and restart the line counts.
+        if (this._selectedRepo && !this._showsCurrentCommits(this._selectedRepo)) {
           this._loadRepoData(this._selectedRepo);
         }
       }, 500);
@@ -106,7 +108,8 @@ export class StonksPanel {
       const stats = this._provider.getCommitStats(r.path);
       if (stats && stats.size > 0) {
         const arr = Array.from(stats.values());
-        const latest = arr.reduce((a, b) => a.commit.date > b.commit.date ? a : b);
+        // Git lists newest first, so of two commits in the same second the first one is newer.
+        const latest = arr.reduce((a, b) => a.commit.date >= b.commit.date ? a : b);
         ticker.lastCommitHash = latest.commit.hash.substring(0, 7);
         ticker.lastCommitMessage = latest.commit.message;
         ticker.lastCommitFilesChanged = latest.added + latest.deleted + latest.modified;
@@ -189,8 +192,14 @@ export class StonksPanel {
         break;
       case "countLines":
         this._lineCountRun++;
-        if (message.on) { this._countLines(); }
+        if (message.on) { this._countLines(message.files); }
         if (message.repoSize) { void this._sendRepoLines(); }
+        if (message.files) { void this._sendRepoFiles(); }
+        break;
+      case "openFileHistory":
+        if (this._charted) {
+          void handlegitLogFile(this._extensionUri, vscode.Uri.file(path.join(this._charted.repoPath, message.path)));
+        }
         break;
       case "openHelp": {
         const docPath = vscode.Uri.joinPath(this._extensionUri, "docs", "codestonks.md");
@@ -232,16 +241,37 @@ export class StonksPanel {
     if (run === this._lineCountRun) { this._post({ command: "setRepoLines", lines }); }
   }
 
+  /** Sends the paths of the charted repo's files at HEAD. */
+  private async _sendRepoFiles(): Promise<void> {
+    const run = this._lineCountRun;
+    const repoPath = this._charted?.repoPath;
+    if (!repoPath) { return; }
+    try {
+      const paths = await listRepoFiles(repoPath, "HEAD");
+      if (run === this._lineCountRun) { this._post({ command: "setRepoFiles", paths }); }
+    } catch (error) {
+      log(`[Stonks] Listing the files of ${repoPath} failed: ${String(error)}`, "warn");
+    }
+  }
+
   /** Counts the charted commits' lines and sends them batch by batch, after an earlier count has stopped. */
-  private _countLines(): void {
+  private _countLines(perFile: boolean): void {
     const run = this._lineCountRun;
     const charted = this._charted;
     if (!charted) { return; }
     this._lineCountDone = this._lineCountDone.then(() => countCommitLines(
-      charted.repoPath, charted.hashes, counted,
+      charted.repoPath, charted.hashes, counted, perFile,
       () => run === this._lineCountRun,
       counts => this._post({ command: "setLineCounts", counts }),
     )).catch(error => log(`[Stonks] Counting lines failed: ${String(error)}`, "warn"));
+  }
+
+  /** Says whether the chart already has exactly the commits a reload would give it. */
+  private _showsCurrentCommits(repoPath: NormalizedRepoPath): boolean {
+    if (this._charted?.repoPath !== repoPath) { return false; }
+    const current = commitsInWindow(this._provider.getCommitStats(repoPath)?.values() ?? [], this._selectedDays);
+    const charted = new Set(this._charted.hashes);
+    return current?.stats.length === charted.size && current.stats.every(s => charted.has(s.commit.hash));
   }
 
   private _loadRepoData(repoPath: NormalizedRepoPath) {

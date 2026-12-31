@@ -29,8 +29,8 @@ export function commitsInWindow(
  * Walks commits oldest-first, computing cumulative file count on top of a baseline.
  */
 export function buildStonksData(stats: CommitStats[], baseline: number): StonksDataPoint[] {
-  // Sort oldest-first by date
-  const sorted = [...stats].sort((a, b) => a.commit.date.getTime() - b.commit.date.getTime());
+  // Oldest first. Git lists newest first, so reversing keeps commits of the same second in order.
+  const sorted = [...stats].reverse().sort((a, b) => a.commit.date.getTime() - b.commit.date.getTime());
 
   let cumulative = baseline;
   return sorted.map(s => {

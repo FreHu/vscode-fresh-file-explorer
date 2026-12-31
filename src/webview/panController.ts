@@ -76,6 +76,8 @@ export class PanController {
     const maxTicks = this.getMaxTicks();
     if (totalDataLength <= maxTicks) {
       this.scrollbar.style.display = "none";
+      // Everything fits: an offset asked for earlier ("scroll to the end") would shift the next zoom.
+      this._offset = 0;
       return 0;
     }
     const maxOffset = Math.max(0, totalDataLength - maxTicks);

@@ -48,3 +48,49 @@ test("S1: the lines-changed section fills in when switched on, without lockfiles
     await newestTooltip();
   });
 });
+
+test("S2: a hotspot dot shows its numbers and opens the file's history, with no other section on", async () => {
+  await withVSCode("s2-stonks-hotspots", {
+    window: { width: 1300, height: 900 },
+    workspace({ stateDir, buildFixtureRepo }) {
+      const repo = buildFixtureRepo(join(stateDir, "orbit-shop"));
+      git(repo, "stash", "-q", "--include-untracked");
+      for (const [i, name] of ["ledger.txt", "ledger.txt", "accounts.txt"].entries()) {
+        if (name === "accounts.txt") { git(repo, "mv", "ledger.txt", name); }
+        writeFileSync(join(repo, name), Array.from({ length: 40 * (i + 1) }, (_, n) => `row ${n}\n`).join(""));
+        git(repo, "add", "-A");
+        git(repo, "-c", "user.name=Ada Okafor", "-c", "user.email=ada@example.com", "commit", "-q", "-m", `Ledger ${i}`);
+      }
+      return repo;
+    },
+  }, async (page, { stateDir }) => {
+    await runCommand(page, "CodeStonks");
+    const frame = page.frameLocator("iframe.webview.ready").frameLocator("#active-frame");
+    await frame.locator("#chart #hitArea").waitFor({ timeout: 30000 });
+    await frame.locator("#toggleHotspots").check({ force: true });
+
+    // Zoomed into the days before the ledger, it isn't a hotspot; zoomed out again, it is.
+    const dot = frame.locator('.hotspot[data-path="accounts.txt"]');
+    await dot.waitFor({ timeout: 15000 });
+    const box = await frame.locator("#chart #hitArea").boundingBox();
+    await page.mouse.move(box.x + 2, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.55, box.y + 40, { steps: 8 });
+    await page.mouse.up();
+    await dot.waitFor({ state: "detached", timeout: 5000 });
+    // A saved file refreshes the panel, but the commits are the same: the zoom stays.
+    writeFileSync(join(stateDir, "orbit-shop", "README.md"), "changed\n");
+    await page.locator(".explorer-folders-view .monaco-list-row", { hasText: "README.md" }).filter({ hasText: "M" }).waitFor();
+    await page.waitForTimeout(3000);
+    if (await dot.count() > 0) { throw new Error("saving a file reset the zoom"); }
+    await frame.locator("#zoomSelect").selectOption("0");
+    await dot.waitFor({ timeout: 5000 });
+
+    for (const other of ["FileCount", "FilesChanged"]) { await frame.locator(`#toggle${other}`).uncheck({ force: true }); }
+    // Not forced: something drawn over the dots would take the click.
+    await dot.hover();
+    await frame.locator("#tooltip", { hasText: /accounts\.txt.*3 commits.*\+120 -0/s }).waitFor({ timeout: 5000 });
+    await dot.click();
+    await page.locator(".tab", { hasText: "History: accounts.txt" }).waitFor({ timeout: 15000 });
+  });
+});

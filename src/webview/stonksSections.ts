@@ -14,6 +14,7 @@ import {
   DELETED_FILL,
 } from "./svgChartPrimitives";
 import { Band, CompareLine, PADDING, SECTION_GAP, SECTION_LABEL_OFFSET } from "./stonksLayout";
+import { Hotspot, renderHotspots } from "./stonksHotspots";
 import { HeatmapOptions, renderActivityHeatmap } from "./stonksHeatmap";
 
 /** Draws the repo's size: candles per bucket, a line per commit, where every candle would be all body. */
@@ -53,6 +54,7 @@ export interface SectionInputs {
   compareLines: CompareLine[];
   colorForRepo: (repoPath: string) => string;
   heatmap: HeatmapOptions;
+  hotspots: Hotspot[];
 }
 
 export interface PlotGeometry {
@@ -150,6 +152,8 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
         + axisRange(0, Math.max(...d.churn, 0.1), 3, ONE_DECIMAL_PERCENT);
     case "commitSize":
       return line(d.commitSize, "var(--vscode-charts-yellow, #ffd43b)") + axis(d.commitSize, 3, ONE_DECIMAL);
+    case "hotspots":
+      return renderHotspots(d.hotspots, top, bandH, plotW, PADDING);
     case "activityHeatmap":
       return renderActivityHeatmap(d.allVisible, top, bandH, plotW, PADDING, d.heatmap);
   }

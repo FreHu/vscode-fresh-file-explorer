@@ -1,5 +1,6 @@
 import * as assert from "assert";
-import { aggregateStonksData } from "../../stonks/stonksDataCollector";
+import { aggregateStonksData, buildStonksData } from "../../stonks/stonksDataCollector";
+import type { CommitStats } from "../../types";
 import type { StonksDataPoint } from "../../webview/messages";
 
 function pt(date: string, overrides?: Partial<StonksDataPoint>): StonksDataPoint {
@@ -16,6 +17,16 @@ function pt(date: string, overrides?: Partial<StonksDataPoint>): StonksDataPoint
     ...overrides,
   };
 }
+
+suite("buildStonksData", () => {
+  test("commits of the same second stay in the order they were made", () => {
+    // As git log lists them: newest first.
+    const stats = ["third", "second", "first"].map(hash => ({
+      commit: { hash, author: "dev", message: hash, date: new Date("2025-03-10T12:00:00Z") }, added: 1, deleted: 0, modified: 0,
+    }) as unknown as CommitStats);
+    assert.deepStrictEqual(buildStonksData(stats, 0).map(d => d.hash), ["first", "second", "third"]);
+  });
+});
 
 suite("aggregateStonksData", () => {
   test("commit mode returns data as-is", () => {

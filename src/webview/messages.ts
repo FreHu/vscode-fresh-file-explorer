@@ -226,7 +226,7 @@ export interface StonksTimeWindowOption {
 }
 
 export interface StonksConfig {
-  sections: { fileCount: boolean; repoLines: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean };
+  sections: { fileCount: boolean; repoLines: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean; hotspots: boolean };
   sectionOptions?: {
     authors?: { windowSize: number };
     authorConcentration?: { topX: number };
@@ -244,10 +244,15 @@ export interface StonksConfig {
   xAxisMode: XAxisMode;
 }
 
+/** One file's lines in a commit, and its old path if the commit renamed it. */
+export type StonksFileLines = [path: string, added: number, deleted: number, renamedFrom?: string];
+
 /** Carries one batch of commits' line counts, lockfiles and generated files left out. */
 export interface StonksLineCounts {
   /** Lines added and deleted, by commit hash. */
   lines: Record<string, [added: number, deleted: number]>;
+  /** The files behind them, by commit hash, when they were asked for. */
+  files?: Record<string, StonksFileLines[]>;
   /** Commits still to be counted. */
   left: number;
   /** Commits git couldn't count. */
@@ -281,6 +286,8 @@ export type StonksToWebview =
   | { command: "setLineCounts"; counts: StonksLineCounts }
   // The repo's lines at HEAD, lockfiles and generated files left out; undefined when git failed.
   | { command: "setRepoLines"; lines: number | undefined }
+  // Every file at HEAD, to leave deleted ones out of the hotspots.
+  | { command: "setRepoFiles"; paths: string[] }
   | { command: "setLoading"; loading: boolean }
   | { command: "setTimeWindows"; options: StonksTimeWindowOption[]; selectedDays: number | undefined }
   | { command: "setConfig"; config: StonksConfig };
@@ -293,8 +300,9 @@ export type StonksFromWebview =
   | { command: "updateConfig"; config: StonksConfig }
   | { command: "requestCompareData" }
   // Counting makes git diff every commit in the window, so it runs only while a section shows
-  // that needs it. repoSize: also count the repo's lines at HEAD.
-  | { command: "countLines"; on: boolean; repoSize: boolean }
+  // that needs it. repoSize: also count the repo's lines at HEAD. files: also send each file's lines.
+  | { command: "countLines"; on: boolean; repoSize: boolean; files: boolean }
+  | { command: "openFileHistory"; path: string }
   | { command: "openHelp" }
   | { command: "exportSvg"; svg: string };
 

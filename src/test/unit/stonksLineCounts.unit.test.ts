@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import { CommitLineCounts } from "../../git/lineCounts";
-import { countCommitLines, countRepoLines, isLockfile } from "../../stonks/stonksLineCounts";
+import { countCommitLines, countRepoLines, isLockfile, listRepoFiles } from "../../stonks/stonksLineCounts";
 import type { StonksLineCounts } from "../../webview/messages";
 import { createTempRepo, type TempGitRepo } from "../helpers/tempGitRepo";
 
@@ -26,9 +26,9 @@ suite("CodeStonks line counts", () => {
   });
   suiteTeardown(() => repo.dispose());
 
-  const count = async (hashes: string[], counts = new CommitLineCounts(), isLive = () => true) => {
+  const count = async (hashes: string[], counts = new CommitLineCounts(), isLive = () => true, perFile = false) => {
     const updates: StonksLineCounts[] = [];
-    await countCommitLines(repo.dir, hashes, counts, isLive, u => updates.push(u));
+    await countCommitLines(repo.dir, hashes, counts, perFile, isLive, u => updates.push(u));
     return updates;
   };
 
@@ -39,6 +39,12 @@ suite("CodeStonks line counts", () => {
   test("a commit's lines leave out lockfiles and generated files", async () => {
     // a.ts and .gitattributes
     assert.deepStrictEqual(await count([second, first]), [{ lines: { [second]: [2, 1], [first]: [4, 0] }, left: 0, failed: 0 }]);
+  });
+
+  test("asked for files, it sends the written ones too", async () => {
+    const [update] = await count([second], undefined, undefined, true);
+    assert.deepStrictEqual(update.files, { [second]: [["a.ts", 2, 1]] });
+    assert.ok((await listRepoFiles(repo.dir, "HEAD")).includes("gen/api.ts"));
   });
 
   test("the repo's size leaves them out too, and the commits add up to it", async () => {

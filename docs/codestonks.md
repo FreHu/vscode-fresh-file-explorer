@@ -2,7 +2,7 @@
 
 CodeStonks is a visual analytics panel that charts the evolution of your codebase over time. It turns your commit history into interactive, stacked time-series charts — giving you a high-level view of how the codebase is growing, who's contributing, and how activity patterns change.
 
-It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed* or *Lines in repo* is on).
+It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *Lines in repo* or *Hotspots* is on).
 
 Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
 
@@ -76,6 +76,14 @@ Files changed as a percentage of total files in the repository. High churn on a 
 Average number of files changed per commit. In commit mode, this is a rolling average over a configurable window. In aggregated modes, it's the per-bucket average.
 
 - **Window size**: Number of commits in the rolling window (default: 10).
+
+### Hotspots
+
+The files that keep being rewritten. One dot per file changed at least twice: further right the more commits changed it, higher the more lines they added and deleted. Both axes are logarithmic. The hottest files (commits × lines) are red and named. Hover a dot for its numbers, click it for its File History.
+
+It covers the range on the time axis, so zooming into a period shows that period's hotspots. A renamed file counts under its current name. Lockfiles, generated files and files that no longer exist are left out.
+
+Off by default, because it needs the same line counts as *Lines changed*.
 
 ### Activity heatmap *(commit mode only)*
 

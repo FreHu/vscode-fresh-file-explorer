@@ -4,7 +4,12 @@
 
 - **Commits show their total line counts** when Branch Compare or Fresh Files is grouped by commit, e.g. `+120 -45` before the hash. The pending group has one too. In Fresh Files a commit's total appears once its files have been shown.
 - **CodeStonks draws candlesticks**: Lines in repo shows the size of the repository per day, week or month, with wicks for lines committed and taken out again. Per commit it's a line. Off by default.
+- **CodeStonks shows hotspots**: the files that keep being rewritten, by commits and lines changed, renames followed. Zoom into a period to see its own, click a dot for the file's history. Off by default.
 - **CodeStonks charts lines changed**: added and deleted lines per commit, day, week or month, without lockfiles and generated files. Off by default. Commits are counted while the chart shows, newest first.
+- CodeStonks: dragging to zoom did nothing when the chart had 1000 points or fewer, and the menu to zoom back out never showed.
+- CodeStonks keeps the zoom when a file is saved. Every change in the working tree used to reload the chart.
+- CodeStonks showed commits made within the same second in reverse order.
+- The activity heatmap's cells can be clicked when it's the only CodeStonks section on.
 - The bars in File History's chart are green and red: the green part was drawn over the red one and came out olive.
 
 #### Orca plugin

@@ -1,13 +1,14 @@
-import type { StonksToWebview, StonksFromWebview, StonksDataPoint, StonksConfig, XAxisMode, StonksLineCounts, StonksRepoSeries, StonksRepoTicker } from "./messages";
+import type { StonksToWebview, StonksFromWebview, StonksDataPoint, StonksConfig, StonksFileLines, XAxisMode, StonksLineCounts, StonksRepoSeries, StonksRepoTicker } from "./messages";
 import { EMPTY_FRAME, RenderedFrame, renderStonksTooltip } from "./stonksTooltip";
 import { renderBands, renderXAxis } from "./stonksSections";
 import { committerLocalDayHour, DAY_LABELS, heatmapAuthorFilter, HeatmapOptions } from "./stonksHeatmap";
 import { PanController } from "./panController";
 import { hideCrosshair, positionTooltip, showCrosshair } from "./webviewUtils";
 import { aggregateStonksData as aggregateData } from "./stonksBucketing";
-import { alignCompareSeries, computeBands, CompareLine, PADDING, SectionKey } from "./stonksLayout";
+import { alignCompareSeries, computeBands, CompareLine, PADDING, SectionKey, TIMELESS_SECTIONS } from "./stonksLayout";
 import { plural } from "../utils/plural";
 import { fillRepoLines } from "./stonksCandles";
+import { commitsBehind, findHotspots, Hotspot, renderHotspotTooltip } from "./stonksHotspots";
 import { computeDerivedSeries, DerivedSeries } from "./stonksDerivedSeries";
 
 const vscode = acquireVsCodeApi();
@@ -50,6 +51,11 @@ let linesLeft = 0;
 let linesFailed = 0;
 /** The repo's lines at HEAD: unset until counted, null when git failed. */
 let repoLinesNow: number | null | undefined;
+/** Each counted commit's files, and the files at HEAD; filled while the hotspots show. */
+let commitFiles = new Map<string, StonksFileLines[]>();
+let repoFiles: ReadonlySet<string> = new Set();
+/** The hotspots last drawn, by path. */
+let hotspots = new Map<string, Hotspot>();
 
 function getVisibleData(): StonksDataPoint[] {
   if (zoomStack.length > 0) {
@@ -90,7 +96,8 @@ function updateZoomSelect(): void {
     zoomSelect.style.display = "none";
     return;
   }
-  zoomSelect.style.display = "";
+  // Not "": the stylesheet hides it.
+  zoomSelect.style.display = "inline-block";
   zoomSelect.innerHTML = "";
   const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
@@ -321,16 +328,18 @@ function handleSetData(data: StonksDataPoint[]): void {
   }
   if (compareRepos) { postMessage({ command: "requestCompareData" }); }
   repoLinesNow = undefined;
+  commitFiles = new Map();
+  repoFiles = new Set();
   requestLineCounts();
   render();
 }
 
 /** Counts the lines of the charted commits while a section needs them; the counts arrive in batches. */
 function requestLineCounts(): void {
-  const on = sections.linesChanged || sections.repoLines;
+  const on = sections.linesChanged || sections.repoLines || sections.hotspots;
   linesLeft = on ? rawData.length : 0;
   linesFailed = 0;
-  postMessage({ command: "countLines", on, repoSize: sections.repoLines });
+  postMessage({ command: "countLines", on, repoSize: sections.repoLines, files: sections.hotspots });
 }
 
 /** Redraws after new counts. The points stay the same ones, so the zoom and pan still fit. */
@@ -341,7 +350,8 @@ function applyLineCounts(): void {
   showPointDetails();
 }
 
-function handleSetLineCounts({ lines, left, failed }: StonksLineCounts): void {
+function handleSetLineCounts({ lines, files, left, failed }: StonksLineCounts): void {
+  for (const [hash, ofCommit] of Object.entries(files ?? {})) { commitFiles.set(hash, ofCommit); }
   for (const point of rawData) {
     const counted = point.hash === undefined ? undefined : lines[point.hash];
     if (counted) { [point.linesAdded, point.linesDeleted] = counted; }
@@ -354,6 +364,11 @@ function handleSetLineCounts({ lines, left, failed }: StonksLineCounts): void {
 function handleSetRepoLines(lines: number | undefined): void {
   repoLinesNow = lines ?? null;
   applyLineCounts();
+}
+
+function handleSetRepoFiles(paths: string[]): void {
+  repoFiles = new Set(paths);
+  render();
 }
 
 function handleSetLoading(loading: boolean): void {
@@ -419,6 +434,7 @@ window.addEventListener("message", (event: MessageEvent<StonksToWebview>) => {
     case "setCompareData": handleSetCompareData(msg.series); break;
     case "setLineCounts": handleSetLineCounts(msg.counts); break;
     case "setRepoLines": handleSetRepoLines(msg.lines); break;
+    case "setRepoFiles": handleSetRepoFiles(msg.paths); break;
     case "setLoading": handleSetLoading(msg.loading); break;
     case "setConfig": handleSetConfig(msg.config); break;
   }
@@ -479,6 +495,7 @@ const SECTION_DEFAULTS: Record<SectionKey, boolean> = {
   churn: false,
   commitSize: false,
   activityHeatmap: false,
+  hotspots: false,
 };
 const sections: Record<SectionKey, boolean> = { ...SECTION_DEFAULTS };
 
@@ -516,6 +533,7 @@ const SECTION_TOGGLE_DEFS: { key: SectionKey; toggleId: string; sectionId?: stri
   { key: "churn", toggleId: "toggleChurn" },
   { key: "commitSize", toggleId: "toggleCommitSize" },
   { key: "activityHeatmap", toggleId: "toggleActivityHeatmap", sectionId: "sectionActivityHeatmap" },
+  { key: "hotspots", toggleId: "toggleHotspots" },
 ];
 
 // Sections that only apply in commit mode
@@ -552,7 +570,7 @@ for (const { key, toggleId } of SECTION_TOGGLE_DEFS) {
       const optionsEl = document.getElementById(`options${key.charAt(0).toUpperCase() + key.slice(1)}`);
       if (optionsEl) { optionsEl.classList.toggle("visible", cb.checked); }
       sendConfig();
-      if (key === "linesChanged" || key === "repoLines") { requestLineCounts(); }
+      if (key === "linesChanged" || key === "repoLines" || key === "hotspots") { requestLineCounts(); }
       render();
     });
   }
@@ -794,21 +812,26 @@ function render() {
     </defs>
   `;
 
+  const spots = sections.hotspots
+    ? findHotspots(rawData.flatMap(d => d.hash ?? []), commitFiles, commitsBehind(allVisible, rawData, xAxisMode), repoFiles)
+    : [];
+  hotspots = new Map(spots.map(s => [s.path, s]));
+
   const geometry = { plotW, n, xStep };
   svgContent += renderXAxis(visibleData, geometry);
   svgContent += renderBands(bands, {
     perCommit: xAxisMode === "commit", visibleData, allVisible, counts, volumes, authorCounts, authorConcentration, velocity, churn, commitSize,
-    compareLines: compareSeries, colorForRepo: compareColorForRepo, heatmap: heatmapOptions(),
+    compareLines: compareSeries, colorForRepo: compareColorForRepo, heatmap: heatmapOptions(), hotspots: spots,
   }, geometry);
 
-  // Commit link icons (below last time-series band, excluding heatmap)
-  const seriesBands = bands.filter(b => b.key !== "activityHeatmap");
+  // Commit link icons (below last time-series band)
+  const seriesBands = bands.filter(b => !TIMELESS_SECTIONS.has(b.key));
   const lastSeriesBand = seriesBands.length > 0 ? seriesBands[seriesBands.length - 1] : bands[bands.length - 1];
   const commitLinksTop = lastSeriesBand.top + lastSeriesBand.height;
   const COMMIT_ICON_THRESHOLD = 150;
   let commitLinks = "";
-  if (xAxisMode === "commit" && n <= COMMIT_ICON_THRESHOLD && xStep >= 8) {
-    const iconY = commitLinksTop + 14;
+  if (seriesBands.length > 0 && xAxisMode === "commit" && n <= COMMIT_ICON_THRESHOLD && xStep >= 8) {
+    const iconY = commitLinksTop + 7;
     const iconR = Math.min(4, xStep * 0.25);
     for (let i = 0; i < n; i++) {
       const cx = PADDING.left + i * xStep;
@@ -817,14 +840,14 @@ function render() {
   }
   svgContent += commitLinks;
 
-  // Crosshair + hit area spanning only time-series bands (not the heatmap)
+  // Crosshair + hit area spanning only time-series bands
   const firstSeriesBand = seriesBands.length > 0 ? seriesBands[0] : bands[0];
   const crosshairBottom = lastSeriesBand.top + lastSeriesBand.height;
   svgContent += `<line id="crosshair" x1="0" y1="${firstSeriesBand.top}" x2="0" y2="${crosshairBottom}" stroke="var(--vscode-foreground)" stroke-width="0.5" opacity="0.5" style="display:none"/>`;
 
-  // Hit area spanning only time-series bands
   const hitTop = firstSeriesBand.top;
-  const hitH = crosshairBottom - hitTop;
+  // Without a time-series band there's nothing to hit: the area would cover the other sections and take their clicks.
+  const hitH = seriesBands.length > 0 ? crosshairBottom - hitTop : 0;
   svgContent += `<rect id="hitArea" x="${PADDING.left}" y="${hitTop}" width="${plotW}" height="${hitH}" fill="transparent" style="cursor:crosshair"/>`;
   svgContent += `<rect id="selectOverlay" x="0" y="${hitTop}" width="0" height="${hitH}" fill="var(--vscode-editor-selectionBackground, rgba(51,154,240,0.2))" style="display:none; pointer-events:none"/>`;
 
@@ -887,6 +910,25 @@ svg.addEventListener("click", (e: Event) => {
   e.stopPropagation();
   const hash = target.getAttribute("data-hash");
   if (hash) { postMessage({ command: "openCommit", hash }); }
+});
+
+// Hotspots: a dot's tooltip on hover, its file's history on click
+function hotspotAt(e: Event): Hotspot | undefined {
+  const path = (e.target as SVGElement).closest?.(".hotspot")?.getAttribute("data-path");
+  return path === null || path === undefined ? undefined : hotspots.get(path);
+}
+svg.addEventListener("click", (e: Event) => {
+  const spot = hotspotAt(e);
+  if (spot) { postMessage({ command: "openFileHistory", path: spot.path }); }
+});
+svg.addEventListener("mouseover", (e: Event) => {
+  const spot = hotspotAt(e);
+  if (!spot) { return; }
+  tooltip.innerHTML = renderHotspotTooltip(spot);
+  positionTooltip(tooltip, chartContainer, (e as MouseEvent).clientX, (e as MouseEvent).clientY);
+});
+svg.addEventListener("mouseout", (e: Event) => {
+  if (hotspotAt(e)) { tooltip.style.display = "none"; }
 });
 
 // Heatmap cell click — copy commit hashes for that day+hour bucket

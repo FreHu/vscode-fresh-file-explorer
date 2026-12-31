@@ -11,7 +11,10 @@ const MIN_BAND_HEIGHT = 60;
 
 export type SectionKey =
   | "fileCount" | "repoLines" | "filesChanged" | "linesChanged" | "authors" | "authorConcentration"
-  | "velocity" | "churn" | "commitSize" | "activityHeatmap";
+  | "velocity" | "churn" | "commitSize" | "activityHeatmap" | "hotspots";
+
+/** Sections that don't share the time axis: no crosshair, no drag to zoom. */
+export const TIMELESS_SECTIONS: ReadonlySet<SectionKey> = new Set(["activityHeatmap", "hotspots"]);
 
 /** Share of the height each section gets, relative to the others shown. */
 const SECTION_WEIGHTS: Record<SectionKey, number> = {
@@ -25,6 +28,7 @@ const SECTION_WEIGHTS: Record<SectionKey, number> = {
   churn: 1.5,
   commitSize: 1.5,
   activityHeatmap: 3,
+  hotspots: 4,
 };
 
 export interface Band {
@@ -85,6 +89,7 @@ export function computeBands(
     { key: "churn", label: "Churn rate (changed / repo size)" },
     { key: "commitSize", label: perCommit ? `Avg commit size (rolling ${labels.commitSizeWindow})` : `Avg commit size (files/${modeLabel[mode]})` },
     ...(perCommit ? [{ key: "activityHeatmap" as const, label: "Activity heatmap (day × hour, committer-local time)" }] : []),
+    { key: "hotspots", label: linesLabel("Hotspots: commits → × lines changed ↑ per file", labels) },
   ];
 
   const visible = defs.filter(d => enabled[d.key]);

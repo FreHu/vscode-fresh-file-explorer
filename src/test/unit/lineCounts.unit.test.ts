@@ -49,7 +49,7 @@ suite("line counts", () => {
     await counts.load(repo.dir, [third, first, second]);
     assert.deepStrictEqual(counts.get(repo.dir, first, "a.txt"), { added: 10, deleted: 0 });
     assert.deepStrictEqual(counts.get(repo.dir, second, "a.txt"), { added: 2, deleted: 0 });
-    assert.deepStrictEqual(counts.get(repo.dir, second, "žltý.txt"), { added: 1, deleted: 0 });
+    assert.deepStrictEqual(counts.get(repo.dir, second, "žltý.txt"), { added: 1, deleted: 0, renamedFrom: "old name.txt" });
     assert.deepStrictEqual(counts.get(repo.dir, third, "a.txt"), { added: 0, deleted: 5 });
     assert.deepStrictEqual(counts.get(repo.dir, third, "image.bin"), { added: 0, deleted: 0 });
   });
@@ -96,7 +96,7 @@ suite("line counts", () => {
     write("open.txt", "one\ntwo");
     write("new.bin", Buffer.from([0, 10, 10]));
     try {
-      assert.deepStrictEqual((await diffLineCounts(repo.dir, "HEAD")).get("b.txt"), { added: 2, deleted: 0 });
+      assert.deepStrictEqual((await diffLineCounts(repo.dir, "HEAD")).get("b.txt"), { added: 2, deleted: 0, renamedFrom: "a.txt" });
       assert.deepStrictEqual(await untrackedLineCounts(path.join(repo.dir, "new.txt")), { added: 2, deleted: 0 });
       assert.deepStrictEqual(await untrackedLineCounts(path.join(repo.dir, "open.txt")), { added: 2, deleted: 0 });
       assert.strictEqual(await untrackedLineCounts(path.join(repo.dir, "new.bin")), undefined);
