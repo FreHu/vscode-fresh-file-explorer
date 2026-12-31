@@ -9,7 +9,7 @@ import { alignCompareSeries, computeBands, CompareLine, LINE_SECTIONS, PADDING, 
 import { plural } from "../utils/plural";
 import { fillRepoLines } from "./stonksCandles";
 import { commitsBehind, findHotspots, Hotspot, renderHotspotTooltip } from "./stonksHotspots";
-import { computeDerivedSeries, DerivedSeries } from "./stonksDerivedSeries";
+import { computeDerivedSeries, DerivedSeries, sliceSeries } from "./stonksDerivedSeries";
 
 const vscode = acquireVsCodeApi();
 
@@ -358,7 +358,7 @@ function handleSetLineCounts({ lines, files, left, failed }: StonksLineCounts): 
   for (const point of rawData) {
     const counted = point.hash === undefined ? undefined : lines[point.hash];
     if (!counted) { continue; }
-    [point.linesAdded, point.linesDeleted] = counted;
+    [point.linesAdded, point.linesDeleted, point.codeLines, point.testLines] = counted;
     point.aiLines = point.aiCommits ? counted[0] + counted[1] : 0;
   }
   linesLeft = left;
@@ -497,6 +497,7 @@ const SECTION_DEFAULTS: Record<SectionKey, boolean> = {
   filesChanged: true,
   linesChanged: false,
   aiShare: false,
+  testShare: false,
   authors: false,
   authorConcentration: false,
   velocity: false,
@@ -536,6 +537,7 @@ const SECTION_TOGGLE_DEFS: { key: SectionKey; toggleId: string; sectionId?: stri
   { key: "filesChanged", toggleId: "toggleFilesChanged" },
   { key: "linesChanged", toggleId: "toggleLinesChanged" },
   { key: "aiShare", toggleId: "toggleAiShare" },
+  { key: "testShare", toggleId: "toggleTestShare" },
   { key: "authors", toggleId: "toggleAuthors", sectionId: "sectionAuthors" },
   { key: "authorConcentration", toggleId: "toggleAuthorConcentration", sectionId: "sectionAuthorConcentration" },
   { key: "velocity", toggleId: "toggleVelocity" },
@@ -769,18 +771,12 @@ function render() {
     const series = computeDerivedSeries(allVisible, xAxisMode, { authorWindow: authorWindowSize, topX: authorTopX, commitSizeWindow: commitSizeWindowSize });
     derivedCache = { data: currentData, zoomKey, topX: authorTopX, windowSize: authorWindowSize, commitSizeWindow: commitSizeWindowSize, series };
   }
-  const derived = derivedCache.series;
 
   // ── Slice to page window ──────────────────────────────────────────────────
   const visibleData = allVisible.slice(pageStart, pageEnd);
   const counts = visibleData.map(d => d.cumulativeFileCount);
   const volumes = visibleData.map(d => d.filesChanged);
-  const authorCounts = derived.authorCounts.slice(pageStart, pageEnd);
-  const authorConcentration = derived.authorConcentration.slice(pageStart, pageEnd);
-  const velocity = derived.velocity.slice(pageStart, pageEnd);
-  const churn = derived.churn.slice(pageStart, pageEnd);
-  const commitSize = derived.commitSize.slice(pageStart, pageEnd);
-  const aiShare = derived.aiShare.slice(pageStart, pageEnd);
+  const series = sliceSeries(derivedCache.series, pageStart, pageEnd);
 
   // ── Compare repos: align other repos' fileCount to visible date buckets ───
   const isCompareActive = compareRepos && xAxisMode !== "commit" && compareData.length > 0;
@@ -838,7 +834,7 @@ function render() {
   const seriesBands = bands.filter(b => !TIMELESS_SECTIONS.has(b.key));
   if (seriesBands.length > 0) { svgContent += renderXAxis(visibleData, geometry); }
   svgContent += renderBands(bands, {
-    perCommit: xAxisMode === "commit", visibleData, allVisible, counts, volumes, authorCounts, authorConcentration, velocity, churn, commitSize, aiShare,
+    perCommit: xAxisMode === "commit", visibleData, allVisible, counts, volumes, ...series,
     compareLines: compareSeries, colorForRepo: compareColorForRepo, heatmap: heatmapOptions(), hotspots: spots,
   }, geometry);
 
@@ -875,7 +871,7 @@ function render() {
   svg.innerHTML = svgContent;
 
   // Update module-level data for mouse handlers (registered once, outside render)
-  frame = { visibleData, allVisible, authorCounts, authorConcentration, velocity, churn, commitSize, aiShare, compareLines: compareSeries };
+  frame = { visibleData, allVisible, ...series, compareLines: compareSeries };
 
   // ── Update pan scrollbar ────────────────────────────────────────────────────
 }

@@ -43,6 +43,12 @@ suite("renderStonksTooltip", () => {
     assert.ok(renderStonksTooltip({ ...ai, aiShare: [undefined] }, 0, { ...settings, mode: "month" }).includes("AI-assisted: not counted"));
   });
 
+  test("tests: the point's own lines, and the share", () => {
+    const tests = { ...frame, testShare: [25], visibleData: [{ ...point, codeLines: 40, testLines: 10 }] };
+    assert.ok(renderStonksTooltip(tests, 0, settings).includes("Tests: 10 of 40 code lines (last 50 commits: 25%)"));
+    assert.ok(renderStonksTooltip(tests, 0, { ...settings, mode: "month" }).includes("Tests: 10 of 40 code lines (25%)"));
+  });
+
   test("per bucket: commit count header, no author lines", () => {
     const out = renderStonksTooltip(frame, 0, { ...settings, mode: "week" });
     assert.ok(out.includes("2 commits"));

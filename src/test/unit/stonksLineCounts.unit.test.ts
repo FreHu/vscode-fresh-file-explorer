@@ -8,7 +8,7 @@ import { createTempRepo, type TempGitRepo } from "../helpers/tempGitRepo";
 
 suite("CodeStonks line counts", () => {
   let repo: TempGitRepo;
-  let first = "", second = "";
+  let first = "", second = "", third = "";
   const commit = (files: Record<string, string>): string => {
     for (const [name, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(repo.dir, name)), { recursive: true });
@@ -23,6 +23,7 @@ suite("CodeStonks line counts", () => {
     repo = createTempRepo("ffe-stonks-lines-");
     first = commit({ "a.ts": "1\n2\n3\n", "web/package-lock.json": "x\n".repeat(500), ".gitattributes": "gen/** linguist-generated\n", "gen/api.ts": "y\n".repeat(400) });
     second = commit({ "a.ts": "1\n2\nthree\nfour\n" });
+    third = commit({ "a.ts": "1\n2\nthree\n", "a.test.ts": "x\n".repeat(6), "tests/a.snap": "s\n".repeat(50) });
   });
   suiteTeardown(() => repo.dispose());
 
@@ -38,7 +39,7 @@ suite("CodeStonks line counts", () => {
 
   test("a commit's lines leave out lockfiles and generated files", async () => {
     // a.ts and .gitattributes
-    assert.deepStrictEqual(await count([second, first]), [{ lines: { [second]: [2, 1], [first]: [4, 0] }, left: 0, failed: 0 }]);
+    assert.deepStrictEqual(await count([second, first]), [{ lines: { [second]: [2, 1, 3, 0], [first]: [4, 0, 3, 0] }, left: 0, failed: 0 }]);
   });
 
   test("asked for files, it sends the written ones too", async () => {
@@ -48,8 +49,13 @@ suite("CodeStonks line counts", () => {
   });
 
   test("the repo's size leaves them out too, and the commits add up to it", async () => {
-    assert.strictEqual(await countRepoLines(repo.dir, "HEAD"), 5);
+    assert.strictEqual(await countRepoLines(repo.dir, second), 5);
     assert.strictEqual(await countRepoLines(repo.dir, first), 4);
+  });
+
+  test("test lines are told apart from other code; a snapshot is neither", async () => {
+    const [{ lines }] = await count([third]);
+    assert.deepStrictEqual(lines[third], [56, 1, 7, 6]);
   });
 
   test("commits counted before come first, on their own", async () => {

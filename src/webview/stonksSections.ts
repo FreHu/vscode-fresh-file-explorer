@@ -14,6 +14,7 @@ import {
   DELETED_FILL,
 } from "./svgChartPrimitives";
 import { Band, CompareLine, DATES_Y, FIRST_TITLE_Y, PADDING, SECTION_GAP, SECTION_LABEL_OFFSET, TIMELESS_SECTIONS } from "./stonksLayout";
+import type { DerivedSeries } from "./stonksDerivedSeries";
 import { Hotspot, renderHotspots } from "./stonksHotspots";
 import { HeatmapOptions, renderActivityHeatmap } from "./stonksHeatmap";
 
@@ -32,8 +33,7 @@ function renderRepoLines(data: StonksDataPoint[], perCommit: boolean, { top, hei
 }
 
 /** Draws percentages on a full 0–100 scale: bars per bucket, a line per commit that breaks where a value is missing. */
-function renderShare(shares: (number | undefined)[], perCommit: boolean, { top, height }: Band, { xStep }: PlotGeometry): string {
-  const color = "var(--vscode-charts-purple, #b197fc)";
+function renderShare(shares: (number | undefined)[], color: string, perCommit: boolean, { top, height }: Band, { xStep }: PlotGeometry): string {
   if (!perCommit) {
     // The full-height track tells 0% from no lines at all.
     const bar = (i: number, share: number, fill: string) => renderBar(i, xStep, PADDING, top + height, (share / 100) * height, fill);
@@ -50,7 +50,7 @@ function compactStep(max: number): number {
 }
 
 /** Everything the sections draw, already sliced to the visible page. */
-export interface SectionInputs {
+export interface SectionInputs extends DerivedSeries {
   visibleData: StonksDataPoint[];
   /** One point per commit; otherwise per day, week or month. */
   perCommit: boolean;
@@ -58,12 +58,6 @@ export interface SectionInputs {
   allVisible: StonksDataPoint[];
   counts: number[];
   volumes: number[];
-  authorCounts: number[];
-  authorConcentration: number[];
-  velocity: number[];
-  churn: number[];
-  commitSize: number[];
-  aiShare: (number | undefined)[];
   /** Other repos drawn over the file-count band; empty when not comparing. */
   compareLines: CompareLine[];
   colorForRepo: (repoPath: string) => string;
@@ -173,7 +167,9 @@ function renderSection(band: Band, d: SectionInputs, { plotW, n, xStep }: PlotGe
         + axisRange(0, max, 3, COMPACT);
     }
     case "aiShare":
-      return renderShare(d.aiShare, d.perCommit, band, { plotW, n, xStep }) + axisRange(0, 100, 3, WHOLE_PERCENT);
+      return renderShare(d.aiShare, "var(--vscode-charts-purple, #b197fc)", d.perCommit, band, { plotW, n, xStep }) + axisRange(0, 100, 3, WHOLE_PERCENT);
+    case "testShare":
+      return renderShare(d.testShare, "var(--vscode-charts-blue, #339af0)", d.perCommit, band, { plotW, n, xStep }) + axisRange(0, 100, 3, WHOLE_PERCENT);
     case "authors":
       return line(d.authorCounts, "var(--vscode-charts-orange, #ffa94d)") + axis(d.authorCounts, 3);
     case "authorConcentration":

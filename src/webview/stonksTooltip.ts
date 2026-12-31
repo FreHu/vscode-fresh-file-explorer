@@ -1,27 +1,22 @@
 import type { LineSpan, StonksDataPoint, XAxisMode } from "./messages";
 import { formatTooltipDate, renderCommitTooltipHeader } from "./svgChartPrimitives";
-import { AI_SHARE_WINDOW, type CompareLine, type SectionKey } from "./stonksLayout";
+import type { DerivedSeries } from "./stonksDerivedSeries";
+import { SHARE_WINDOW, type CompareLine, type SectionKey } from "./stonksLayout";
 import { html } from "../utils/templateHelpers";
 import { formatExactDateTime } from "../utils/dateDisplay";
 import { plural } from "../utils/plural";
 
 /** What the last render drew, sliced to the visible page; the mouse handlers read it. */
-export interface RenderedFrame {
+export interface RenderedFrame extends DerivedSeries {
   visibleData: StonksDataPoint[];
   /** Whole zoom range, for the heatmap's copy-hashes click. */
   allVisible: StonksDataPoint[];
-  authorCounts: number[];
-  authorConcentration: number[];
-  velocity: number[];
-  churn: number[];
-  commitSize: number[];
-  aiShare: (number | undefined)[];
   compareLines: CompareLine[];
 }
 
 export const EMPTY_FRAME: RenderedFrame = {
   visibleData: [], allVisible: [], authorCounts: [], authorConcentration: [],
-  velocity: [], churn: [], commitSize: [], aiShare: [], compareLines: [],
+  velocity: [], churn: [], commitSize: [], aiShare: [], testShare: [], compareLines: [],
 };
 
 export interface TooltipSettings {
@@ -74,8 +69,14 @@ export function renderStonksTooltip(frame: RenderedFrame, idx: number, s: Toolti
     const share = frame.aiShare[idx];
     const percent = share === undefined ? "not counted" : `${share.toFixed(0)}% of lines`;
     out += perCommit
-      ? `AI-assisted: ${d.aiCommits ? "yes" : "no"} (last ${AI_SHARE_WINDOW} commits: ${percent})<br>`
+      ? `AI-assisted: ${d.aiCommits ? "yes" : "no"} (last ${SHARE_WINDOW} commits: ${percent})<br>`
       : `AI-assisted: ${percent}, ${d.aiCommits ?? 0} of ${plural(d.commitCount, "commit")}<br>`;
+  }
+  if (s.sections.testShare) {
+    const share = frame.testShare[idx];
+    const percent = share === undefined ? "none" : `${share.toFixed(0)}%`;
+    out += d.codeLines === undefined ? "Tests: not counted<br>"
+      : `Tests: ${d.testLines ?? 0} of ${plural(d.codeLines, "code line")} (${perCommit ? `last ${SHARE_WINDOW} commits: ` : ""}${percent})<br>`;
   }
   if (s.sections.authors && perCommit) { out += `Authors (${s.authorWindow}): ${frame.authorCounts[idx]}<br>`; }
   if (s.sections.authorConcentration && perCommit) { out += `Top-${s.topX}: ${frame.authorConcentration[idx].toFixed(0)}%<br>`; }

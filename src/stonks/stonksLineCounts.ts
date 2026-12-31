@@ -5,6 +5,7 @@ import { execGitWithArgs } from "../git/gitOperations";
 import { normalizePath } from "../pathTypes";
 import { log } from "../utils/log";
 import type { StonksFileLines, StonksLineCounts } from "../webview/messages";
+import { kindOfFile } from "./testFiles";
 
 /** Lists lockfiles by name: tools write them, and one update outweighs weeks of hand-written lines. */
 const LOCKFILES = new Set([
@@ -85,7 +86,15 @@ async function writtenFiles(repoPath: string, commits: ReadonlyMap<string, Reado
 function sumLines(commits: ReadonlyMap<string, StonksFileLines[]>, perFile: boolean): Pick<StonksLineCounts, "lines" | "files"> {
   const lines: StonksLineCounts["lines"] = {};
   for (const [hash, files] of commits) {
-    lines[hash] = [files.reduce((sum, [, added]) => sum + added, 0), files.reduce((sum, [, , deleted]) => sum + deleted, 0)];
+    const total: StonksLineCounts["lines"][string] = [0, 0, 0, 0];
+    for (const [path, added, deleted] of files) {
+      const kind = kindOfFile(path);
+      total[0] += added;
+      total[1] += deleted;
+      if (kind) { total[2] += added + deleted; }
+      if (kind === "test") { total[3] += added + deleted; }
+    }
+    lines[hash] = total;
   }
   return perFile ? { lines, files: Object.fromEntries(commits) } : { lines };
 }

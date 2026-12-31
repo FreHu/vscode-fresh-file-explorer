@@ -216,6 +216,9 @@ export interface StonksDataPoint {
   /** Commits with an AI agent among their co-authors, and the lines of the counted ones. */
   aiCommits?: number;
   aiLines?: number;
+  /** Lines changed in code files, and in tests among them. */
+  codeLines?: number;
+  testLines?: number;
   /** Set by the webview once the repo's size and every newer commit's lines are known. */
   repoLines?: LineSpan;
   cumulativeFileCount: number;
@@ -229,7 +232,7 @@ export interface StonksTimeWindowOption {
 }
 
 export interface StonksConfig {
-  sections: { fileCount: boolean; repoLines: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean; hotspots: boolean; aiShare: boolean };
+  sections: { fileCount: boolean; repoLines: boolean; filesChanged: boolean; linesChanged: boolean; authors: boolean; velocity: boolean; churn: boolean; authorConcentration: boolean; commitSize: boolean; activityHeatmap: boolean; hotspots: boolean; aiShare: boolean; testShare: boolean };
   sectionOptions?: {
     authors?: { windowSize: number };
     authorConcentration?: { topX: number };
@@ -252,8 +255,8 @@ export type StonksFileLines = [path: string, added: number, deleted: number, ren
 
 /** Carries one batch of commits' line counts, lockfiles and generated files left out. */
 export interface StonksLineCounts {
-  /** Lines added and deleted, by commit hash. */
-  lines: Record<string, [added: number, deleted: number]>;
+  /** Lines by commit hash: added and deleted, then those changed in code files, and in tests among them. */
+  lines: Record<string, [added: number, deleted: number, code: number, tests: number]>;
   /** The files behind them, by commit hash, when they were asked for. */
   files?: Record<string, StonksFileLines[]>;
   /** Commits still to be counted. */

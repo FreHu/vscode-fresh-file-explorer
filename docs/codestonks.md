@@ -2,7 +2,7 @@
 
 CodeStonks is a visual analytics panel that charts the evolution of your codebase over time. It turns your commit history into interactive, stacked time-series charts — giving you a high-level view of how the codebase is growing, who's contributing, and how activity patterns change.
 
-It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *AI-assisted share*, *Lines in repo* or *Hotspots* is on).
+It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *AI-assisted share*, *Tests' share*, *Lines in repo* or *Hotspots* is on).
 
 Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
 
@@ -58,6 +58,16 @@ Percentage of the changed lines that came in commits with an AI agent as co-auth
 It reads `Co-authored-by` trailers, so take it as a lower bound: an agent that leaves no trailer isn't counted, and neither is one whose trailer a squash merge dropped. Add in-house agents in `freshFileExplorer.aiCoAuthorEmails`. A commit counts whole, however much of it the agent wrote.
 
 To see how the share grew, the time window has to reach back far enough: add a longer one to `freshFileExplorer.timeWindows`.
+
+Off by default, because it needs the same line counts as *Lines changed*.
+
+### Tests' share
+
+Percentage of the lines changed in code files that were in tests. Per day, week or month it's a bar per bucket; per commit, a line over the last 50 commits.
+
+Tests are told by name, by the usual conventions of each language: files like `cart.test.ts`, `cart_test.go`, `test_cart.py`, `CartTests.cs`, `CartSpec.scala` or `tests.rs`, benchmarks like `cart.bench.ts`, and anything in a folder like `tests/`, `__tests__/`, `e2e/`, `testdata/`, `benches/` or `Shop.Tests/`. Docs, data, translations, SQL and snapshots count on neither side. Tests written inside source files, as in Rust and Zig, count as source. Code kept as test data, like a compiler's sample inputs, counts as tests.
+
+It measures where the work went, not how well the code is covered.
 
 Off by default, because it needs the same line counts as *Lines changed*.
 

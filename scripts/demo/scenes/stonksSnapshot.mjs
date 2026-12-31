@@ -26,7 +26,7 @@ export default {
     await frame.locator("#chart #hitArea").waitFor({ timeout: 30000 });
 
     // Every section on, so each renderer contributes to the snapshot. Most are opt-in.
-    const toggles = ["FileCount", "RepoLines", "FilesChanged", "LinesChanged", "AiShare", "Authors", "AuthorConcentration", "Velocity", "Churn", "CommitSize", "ActivityHeatmap", "Hotspots"];
+    const toggles = ["FileCount", "RepoLines", "FilesChanged", "LinesChanged", "AiShare", "TestShare", "Authors", "AuthorConcentration", "Velocity", "Churn", "CommitSize", "ActivityHeatmap", "Hotspots"];
     for (const name of toggles) {
       const toggle = frame.locator(`#toggle${name}`);
       if (!(await toggle.isChecked())) { await toggle.check({ force: true }); }

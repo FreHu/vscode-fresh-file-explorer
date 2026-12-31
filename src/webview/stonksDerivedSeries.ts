@@ -1,5 +1,5 @@
 import type { StonksDataPoint, XAxisMode } from "./messages";
-import { AI_SHARE_WINDOW } from "./stonksLayout";
+import { SHARE_WINDOW } from "./stonksLayout";
 
 export interface DerivedSeriesOptions {
   /** Commits in the rolling window for unique authors and author concentration. */
@@ -24,9 +24,24 @@ export interface DerivedSeries {
   commitSize: number[];
   /**
    * Percent of the changed lines that came in commits with an AI co-author: of the last
-   * `AI_SHARE_WINDOW` commits in commit mode, of the bucket otherwise. Undefined without counted lines.
+   * `SHARE_WINDOW` commits in commit mode, of the bucket otherwise. Undefined without counted lines.
    */
   aiShare: (number | undefined)[];
+  /** Percent of the lines changed in code files that were in tests, over the same commits. */
+  testShare: (number | undefined)[];
+}
+
+/** Cuts every series to the points from `start` up to `end`. */
+export function sliceSeries(s: DerivedSeries, start: number, end: number): DerivedSeries {
+  return {
+    authorCounts: s.authorCounts.slice(start, end),
+    authorConcentration: s.authorConcentration.slice(start, end),
+    velocity: s.velocity.slice(start, end),
+    churn: s.churn.slice(start, end),
+    commitSize: s.commitSize.slice(start, end),
+    aiShare: s.aiShare.slice(start, end),
+    testShare: s.testShare.slice(start, end),
+  };
 }
 
 /** The derived CodeStonks series for `data`. Rolling windows end at each point and shrink at the start. */
@@ -76,14 +91,16 @@ export function computeDerivedSeries(data: StonksDataPoint[], mode: XAxisMode, o
     commitSize = data.map(d => d.commitCount > 0 ? d.filesChanged / d.commitCount : 0);
   }
 
-  const aiShare = data.map((_, i) => {
-    let ai = 0, all = 0;
-    for (let j = perCommit ? Math.max(0, i - AI_SHARE_WINDOW + 1) : i; j <= i; j++) {
-      ai += data[j].aiLines ?? 0;
-      all += (data[j].linesAdded ?? 0) + (data[j].linesDeleted ?? 0);
+  const share = (part: (d: StonksDataPoint) => number | undefined, whole: (d: StonksDataPoint) => number) => data.map((_, i) => {
+    let parts = 0, all = 0;
+    for (let j = perCommit ? Math.max(0, i - SHARE_WINDOW + 1) : i; j <= i; j++) {
+      parts += part(data[j]) ?? 0;
+      all += whole(data[j]);
     }
-    return all > 0 ? (ai / all) * 100 : undefined;
+    return all > 0 ? (parts / all) * 100 : undefined;
   });
+  const aiShare = share(d => d.aiLines, d => (d.linesAdded ?? 0) + (d.linesDeleted ?? 0));
+  const testShare = share(d => d.testLines, d => d.codeLines ?? 0);
 
-  return { authorCounts, authorConcentration, velocity, churn, commitSize, aiShare };
+  return { authorCounts, authorConcentration, velocity, churn, commitSize, aiShare, testShare };
 }

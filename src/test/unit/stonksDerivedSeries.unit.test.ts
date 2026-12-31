@@ -44,6 +44,11 @@ suite("computeDerivedSeries", () => {
     assert.deepStrictEqual(computeDerivedSeries(points, "day", OPTS).aiShare, [undefined, undefined, 0, 100, undefined]);
   });
 
+  test("tests' share is of code lines, not of all lines", () => {
+    const commit = { ...point("ada", "2026-01-01T10:00:00Z", 1), linesAdded: 1000, linesDeleted: 0, codeLines: 40, testLines: 10 };
+    assert.deepStrictEqual(computeDerivedSeries([commit, { ...commit, codeLines: 0, testLines: 0 }], "day", OPTS).testShare, [25, undefined]);
+  });
+
   test("aggregated modes: no author series, per-bucket velocity and average size", () => {
     const buckets = [point("", "2026-01-01", 6, 10, 3), point("", "2026-01-02", 0, 10, 0)];
     const series = computeDerivedSeries(buckets, "day", OPTS);

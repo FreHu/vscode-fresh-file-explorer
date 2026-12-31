@@ -39,15 +39,17 @@ test("S1: the lines-changed section fills in when switched on, without lockfiles
       throw new Error(`no tooltip with ${text}`);
     };
     await frame.locator("#chart #hitArea").waitFor({ timeout: 30000 });
-    await frame.locator("#toggleLinesChanged").check({ force: true });
+    await frame.locator("#toggleLinesChanged").check();
     await label.waitFor({ timeout: 15000 });
     await newestTooltip();
 
-    await frame.locator("#toggleAiShare").check({ force: true });
+    await frame.locator("#toggleAiShare").check();
     await newestTooltip(/AI-assisted: yes \(last 50 commits: \d+% of lines\)/);
+    await frame.locator("#toggleTestShare").check();
+    await newestTooltip(/Tests: 0 of 0 code lines/);
 
     // Candles need the repo's size as well, and a time-based axis.
-    await frame.locator("#toggleRepoLines").check({ force: true });
+    await frame.locator("#toggleRepoLines").check();
     await frame.locator("#xAxisSelect").selectOption("day");
     await newestTooltip(/Lines in repo: [\d,]+ → [\d,]+/);
     await frame.locator("#xAxisSelect").selectOption("commit");
@@ -78,7 +80,7 @@ test("S2: a hotspot dot shows its numbers and opens the file's history, with no 
     await runCommand(page, "CodeStonks");
     const frame = page.frameLocator("iframe.webview.ready").frameLocator("#active-frame");
     await frame.locator("#chart #hitArea").waitFor({ timeout: 30000 });
-    await frame.locator("#toggleHotspots").check({ force: true });
+    await frame.locator("#toggleHotspots").check();
 
     // Zoomed into the days before the ledger, it isn't a hotspot; zoomed out again, it is.
     const dot = frame.locator('.hotspot[data-path="accounts.txt"]');
@@ -108,16 +110,16 @@ test("S2: a hotspot dot shows its numbers and opens the file's history, with no 
     await page.keyboard.press("Escape");
     await titles.nth(2).waitFor({ timeout: 5000 });
     await maximizeHotspots();
-    await frame.locator("#toggleLinesChanged").check({ force: true });
+    await frame.locator("#toggleLinesChanged").check();
     await titles.nth(3).waitFor({ timeout: 5000 });
-    await frame.locator("#toggleLinesChanged").uncheck({ force: true });
+    await frame.locator("#toggleLinesChanged").uncheck();
     // A title between two sections, where the drag-to-zoom area reaches.
     await titles.filter({ hasText: "Files changed" }).click();
     await frame.locator("#chart .section-max title", { hasText: "Show all" }).waitFor({ state: "attached", timeout: 5000 });
     await titles.first().click();
     await titles.nth(2).waitFor({ timeout: 5000 });
 
-    for (const other of ["FileCount", "FilesChanged"]) { await frame.locator(`#toggle${other}`).uncheck({ force: true }); }
+    for (const other of ["FileCount", "FilesChanged"]) { await frame.locator(`#toggle${other}`).uncheck(); }
     // Not forced: something drawn over the dots would take the click.
     await dot.hover();
     await frame.locator("#tooltip", { hasText: /accounts\.txt.*3 commits.*\+120 -0/s }).waitFor({ timeout: 5000 });

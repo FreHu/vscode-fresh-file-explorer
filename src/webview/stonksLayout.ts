@@ -14,17 +14,17 @@ export const DATES_Y = 30;
 const MIN_BAND_HEIGHT = 60;
 
 export type SectionKey =
-  | "fileCount" | "repoLines" | "filesChanged" | "linesChanged" | "aiShare" | "authors" | "authorConcentration"
+  | "fileCount" | "repoLines" | "filesChanged" | "linesChanged" | "aiShare" | "testShare" | "authors" | "authorConcentration"
   | "velocity" | "churn" | "commitSize" | "activityHeatmap" | "hotspots";
 
 /** Sections that don't share the time axis: no crosshair, no drag to zoom. */
 export const TIMELESS_SECTIONS: ReadonlySet<SectionKey> = new Set(["activityHeatmap", "hotspots"]);
 
 /** Sections that need every commit's lines counted. */
-export const LINE_SECTIONS: ReadonlySet<SectionKey> = new Set(["linesChanged", "aiShare", "repoLines", "hotspots"]);
+export const LINE_SECTIONS: ReadonlySet<SectionKey> = new Set(["linesChanged", "aiShare", "testShare", "repoLines", "hotspots"]);
 
-/** Commits the per-commit AI share looks back over: on its own, a commit is all or nothing. */
-export const AI_SHARE_WINDOW = 50;
+/** Commits the per-commit shares look back over: a single commit is often all or nothing. */
+export const SHARE_WINDOW = 50;
 
 /** Share of the height each section gets, relative to the others shown. */
 const SECTION_WEIGHTS: Record<SectionKey, number> = {
@@ -33,6 +33,7 @@ const SECTION_WEIGHTS: Record<SectionKey, number> = {
   filesChanged: 1.5,
   linesChanged: 1.5,
   aiShare: 1.5,
+  testShare: 1.5,
   authors: 1.5,
   authorConcentration: 1.5,
   velocity: 1.5,
@@ -89,12 +90,14 @@ export function computeBands(
 ): Band[] {
   const modeLabel: Record<XAxisMode, string> = { commit: "day", day: "day", week: "week", month: "month" };
   const perCommit = mode === "commit";
+  const rolling = perCommit ? `, rolling ${SHARE_WINDOW} commits` : "";
   const defs: { key: SectionKey; label: string }[] = [
     { key: "fileCount", label: "Files in repo" },
     { key: "repoLines", label: repoLinesLabel(labels) },
     { key: "filesChanged", label: "Files changed" },
     { key: "linesChanged", label: linesLabel("Lines changed", labels) },
-    { key: "aiShare", label: linesLabel(`AI-assisted share of lines${perCommit ? `, rolling ${AI_SHARE_WINDOW} commits` : ""}`, labels) },
+    { key: "aiShare", label: linesLabel(`AI-assisted share of lines${rolling}`, labels) },
+    { key: "testShare", label: linesLabel(`Tests' share of code lines${rolling}`, labels) },
     ...(perCommit ? [{ key: "authors" as const, label: `Unique authors (rolling ${labels.authorWindow} commits)` }] : []),
     ...(perCommit ? [{ key: "authorConcentration" as const, label: `Author concentration (top ${labels.topX})` }] : []),
     { key: "velocity", label: `Commits per ${modeLabel[mode]}` },
