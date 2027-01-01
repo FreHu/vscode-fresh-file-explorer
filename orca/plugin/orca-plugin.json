@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "fresh-file-explorer",
   "name": "Fresh File Explorer",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "description": "See what you and your agents changed, across every git repository in your workspace: since any branch, tag or commit, or in the last hours or days, with diffs and each file's history. In a bot's workspace, it shows the projects you pick for that bot.",
   "license": "MIT",
   "author": {

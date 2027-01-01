@@ -15130,7 +15130,7 @@
           return;
         case "openCommit": {
           const label = shown?.subjects[msg.hash];
-          void orcaFrame.plugin.request("commit.show", { sha: msg.hash.slice(0, 12), ...label ? { label } : {} });
+          void orcaFrame.plugin.request("commit.show", { sha: msg.hash.slice(0, 12), ...label ? { label } : {}, ...shown ? { repo: shown.repo } : {} });
           return;
         }
         case "openFileDiff":
@@ -15199,16 +15199,22 @@
     const x18 = pad.left + i3 * xStep - width / 2;
     return `<rect x="${x18}" y="${baseY - height}" width="${width}" height="${height}" fill="${fill}" opacity="0.7"/>`;
   }
-  function renderAddedRemovedBars(data, top, bandH, _plotW, n3, xStep, pad) {
-    const maxTotal = Math.max(...data.map((d4) => d4.added + d4.removed), 1);
+  function renderAddedRemovedBars(data, top, bandH, _plotW, n3, xStep, pad, maxTotal = Math.max(...data.map((d4) => d4.added + d4.removed), 1)) {
+    const baseY = top + bandH;
     let bars = "";
     for (let i3 = 0; i3 < n3; i3++) {
-      const total = data[i3].added + data[i3].removed;
-      if (data[i3].removed > 0) {
-        bars += renderBar(i3, xStep, pad, top + bandH, total / maxTotal * bandH, DELETED_FILL);
+      const { added, removed } = data[i3];
+      const total = added + removed;
+      const scale = bandH / Math.max(maxTotal, total);
+      if (added > 0) {
+        bars += renderBar(i3, xStep, pad, baseY, added * scale, ADDED_FILL);
       }
-      if (data[i3].added > 0) {
-        bars += renderBar(i3, xStep, pad, top + bandH, data[i3].added / maxTotal * bandH, ADDED_FILL);
+      if (removed > 0) {
+        bars += renderBar(i3, xStep, pad, baseY - added * scale, removed * scale, DELETED_FILL);
+      }
+      if (total > maxTotal) {
+        const x18 = pad.left + i3 * xStep;
+        bars += `<path class="cut-off" d="M${x18 - 4},${top - 2}L${x18 + 4},${top - 2}L${x18},${top - 8}Z" fill="var(--vscode-foreground)"/>`;
       }
     }
     return bars;
@@ -15382,6 +15388,7 @@
       const maxTicks = this.getMaxTicks();
       if (totalDataLength <= maxTicks) {
         this.scrollbar.style.display = "none";
+        this._offset = 0;
         return 0;
       }
       const maxOffset = Math.max(0, totalDataLength - maxTicks);
@@ -15408,7 +15415,7 @@
       tooltipX = clientX - cRect.left - tooltipW - 12;
     }
     tooltip.style.left = tooltipX + "px";
-    tooltip.style.top = clientY - cRect.top - tooltip.offsetHeight - 8 + "px";
+    tooltip.style.top = Math.max(4, clientY - tooltip.offsetHeight - 8) - cRect.top + "px";
   }
   function showCrosshair(id, x18) {
     const line = document.getElementById(id);
