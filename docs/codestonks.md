@@ -1,154 +1,140 @@
 # CodeStonks
 
-CodeStonks is a visual analytics panel that charts the evolution of your codebase over time. It turns your commit history into interactive, stacked time-series charts — giving you a high-level view of how the codebase is growing, who's contributing, and how activity patterns change.
+CodeStonks charts how your repository evolves over time — stacked, interactive time-series charts showing repo growth, contributor patterns, and where churn is piling up.
 
-It doesn't actually do anything stonks-related, just uses TradingView as an inspiration for the UI. The charts reuse local git history data the extension already loads on startup based on your configured time windows (plus one `git ls-tree` per repo for the starting file count, and a `git log --numstat` while *Lines changed*, *AI-assisted share*, *Tests' share*, *Commit size* in lines, *Lines in repo* or *Hotspots* is on).
+It doesn't actually do anything stonks-related; TradingView was just the inspiration for the UI. Most charts reuse the local git history the extension already loads at startup for your configured time windows, plus a single `git ls-tree` per repo for the starting file count. If you turn on any of the line-based charts (*Lines changed*, *Lines in repo*, *AI-assisted share*, *Tests' share*, *Hotspots*, or *Commit size* in lines), it also runs `git log --numstat` in the background.
 
 ![One repo compared with two others: AI-assisted share, tests' share and commits per month](img/codestonks-compare.png)
 
-Open it from the Fresh Files `...` menu or the *CodeStonks* command. Its settings are remembered per workspace, and the save icon exports the chart as SVG.
+Open it from the Fresh Files `...` menu or run the *CodeStonks* command. Your choices are saved per workspace, and the save icon exports the current view as SVG.
 
 ## Watchlist
 
-The right sidebar shows all repositories in your workspace. Click a repo to load its chart data.
+The right sidebar lists the repositories in your workspace. Click one to chart it.
 
 | Column | Description |
 |--------|-------------|
 | **Repo** | Repository name. Click to select. |
 | **Δ Files** | Last commit's file breakdown: `+added` `~modified` `-deleted`, color-coded. |
 
-The **last commit hash** (clickable — opens the commit) and **message** are shown below the repo name.
+Under each repo name you'll see the **last commit hash** (clickable to open the commit) and its **message**.
 
 ### Controls
 
-- **Time window** — How far back to look - based on your configured time windows.
-- **X-axis mode** — `Per commit` shows every commit individually. `Per day/week/month` aggregates commits into buckets.
+- **Time window** — How far back to look, taken from your configured time windows.
+- **X-axis mode** — `Per commit` plots every commit on its own. `Per day/week/month` groups commits into calendar buckets.
 
 ## Chart sections
 
-Toggle each section on or off in the sidebar. Sections stack vertically and share the same horizontal axis. Click a section's title to maximize it; click again or press Esc to bring the others back.
+Toggle sections on or off from the sidebar. They stack vertically and share a single time axis. Click a section's title to maximize it, then click again or press `Esc` to restore the rest.
 
 ### Files in repo
 
-Cumulative file count at each point in time. A steadily rising line means the codebase is growing; a plateau means activity without net new files.
+Cumulative file count over time. A steady climb means the repo is growing; a flat line means code is changing without much net new file creation.
 
 ### Lines in repo
 
 ![Weekly candlesticks of a repo's size, above the lines changed each week](img/codestonks-lines.png)
 
-An experiment added one week and removed the next shows as a tall green and a tall red candle. Later in the year another one came and went within a week, so only the wick shows it.
+An experiment added one week and removed the next shows up as a tall green candle followed by a tall red one. Later in the year, a smaller one was added and reverted inside the same week — only the wick gives it away.
 
-Number of lines in the repository, without lockfiles and generated files. Per commit it's a line. Per day, week or month it's a candlestick:
+Total lines in the repository, skipping lockfiles and generated files. In per-commit mode it's a line. Per day, week, or month it becomes a candlestick chart:
 
-- **Body**: from the size before the first commit to the size after the last. Green grew or stayed level, red shrank.
-- **Wick**: the largest and smallest size in between. A long wick on a small body means much was committed and taken out again.
+- **Body** — goes from the size before the bucket's first commit to the size after its last. Green means the repo grew (or stayed flat), red means it shrank.
+- **Wick** — marks the highest and lowest sizes reached during that bucket. A long wick on a short body means a lot of code went in and came right back out.
 
-Off by default. The size at HEAD is counted first, and each commit's lines lead back from it, so the chart fills in from the right. In a history with many merges older sizes are approximate, because the changes of parallel branches are lined up by date.
+It counts the repo size at `HEAD` first and walks backwards commit by commit, so the chart fills in from the right. In repos with heavy merge histories, older points are approximate since parallel branch changes get lined up by date.
 
 ### Files changed
 
-Bar chart of files touched per commit (or per bucket in aggregated modes). Green bars = net additions (or only modifications), red bars = net deletions.
+Bar chart of files touched per commit (or per bucket). Green bars indicate net additions (or modifications only); red bars indicate net deletions.
 
 ### Lines changed
 
-Stacked bars of lines added (green) and deleted (red) per commit or bucket. Lockfiles and files marked `linguist-generated` or `gitlab-generated` in `.gitattributes` are left out, and merge commits count as zero.
+Stacked bars of lines added (green) and deleted (red) per commit or bucket. Lockfiles and files marked `linguist-generated` or `gitlab-generated` in `.gitattributes` are excluded, and merge commits count as zero.
 
-A few huge commits would flatten all the others, so the scale can stop below them: a bar with an arrow on top is taller than shown. Hover it for its numbers.
+To keep one huge commit from squashing the rest of the chart, the vertical scale can cap below outliers — bars with an arrow on top were clipped, and hovering shows the real counts.
 
-Off by default: git has to diff every commit in the time window. Counting runs while the section shows, newest commits first, and the label says how many are left. Each commit is counted once per VS Code session.
+Because git has to diff every commit in the time window, counting only runs while a line-based section is enabled, newest commits first, and the label shows how many commits are left. Results are cached for the rest of your VS Code session so each commit is only counted once.
 
 ### AI-assisted share
 
 ![AI-assisted share, tests' share and commit size per month](img/codestonks-shares.png)
 
-Percentage of the changed lines that came in commits with an AI agent as co-author. Per day, week or month it's a bar per bucket; per commit, a line over the last 50 commits. The scale is always 0–100%.
+Share of changed lines that came from commits with an AI agent listed as a co-author. In day, week, or month mode it draws a bar per bucket; in commit mode it plots a rolling line over the last 50 commits. The scale is always 0–100%.
 
-It reads `Co-authored-by` trailers, so take it as a lower bound: an agent that leaves no trailer isn't counted, and neither is one whose trailer a squash merge dropped. Add in-house agents in `freshFileExplorer.aiCoAuthorEmails`. A commit counts whole, however much of it the agent wrote.
+Detection is based on `Co-authored-by` trailers, so treat this as a lower bound: agents that don't leave a trailer (or commits where a squash merge stripped it) won't be counted. You can add custom agent emails via `freshFileExplorer.aiCoAuthorEmails`. Note that if a commit has an AI co-author, all of its lines count toward the AI share regardless of who wrote which part.
 
-To see how the share grew, the time window has to reach back far enough: add a longer one to `freshFileExplorer.timeWindows`.
-
-Off by default, because it needs the same line counts as *Lines changed*.
+If you want to see the trend over a longer stretch, make sure you have a wide enough window in `freshFileExplorer.timeWindows`.
 
 ### Tests' share
 
-Percentage of the lines changed in code files that were in tests. Per day, week or month it's a bar per bucket; per commit, a line over the last 50 commits.
+Share of changed code lines that were in test files. Draws a bar per bucket in day, week, or month mode, or a rolling line over the last 50 commits in commit mode.
 
-Tests are told by name, by the usual conventions of each language: files like `cart.test.ts`, `cart_test.go`, `test_cart.py`, `CartTests.cs`, `CartSpec.scala` or `tests.rs`, benchmarks like `cart.bench.ts`, and anything in a folder like `tests/`, `__tests__/`, `e2e/`, `testdata/`, `benches/` or `Shop.Tests/`. Docs, data, translations, SQL and snapshots count on neither side. Tests written inside source files, as in Rust and Zig, count as source. Code kept as test data, like a compiler's sample inputs, counts as tests.
-
-It measures where the work went, not how well the code is covered.
-
-Off by default, because it needs the same line counts as *Lines changed*.
+It recognizes test files using standard naming conventions across languages — things like `cart.test.ts`, `cart_test.go`, `test_cart.py`, `CartTests.cs`, `CartSpec.scala`, or `tests.rs`, benchmarks like `cart.bench.ts`, and anything inside folders like `tests/`, `__tests__/`, `e2e/`, `testdata/`, `benches/`, or `Shop.Tests/`. Docs, data files, translations, SQL, and snapshots are left out of both sides. Keep in mind that inline tests inside source files (common in Rust and Zig) get counted as source, while source-like test fixtures (like sample inputs for a compiler) get counted as tests. And since this is purely commit churn, it tells you how much work is going into tests — not how good your test coverage actually is.
 
 ### Unique authors *(commit mode only)*
 
-Rolling count of distinct commit authors over a configurable window. Useful for spotting periods of concentrated vs. distributed contributions.
+Rolling count of distinct commit authors over a configurable window, handy for seeing when work spreads across a team versus narrowing to a few people.
 
 - **Window size**: Number of commits in the rolling window (default: 10).
 
 ### Author concentration *(commit mode only)*
 
-Percentage of commits attributable to the top-X most active authors within the rolling window. High concentration means a few people are doing most of the work.
+Percentage of commits made by the top-X most active authors within the rolling window.
 
 - **Top X**: Number of top authors to include (default: 1).
 
 ### Commit velocity
 
-Number of commits that share the same calendar day (in commit mode) or the commit count per bucket (in aggregated modes). Spikes indicate bursts of activity.
+Commits on the same calendar day (in commit mode) or total commits per bucket (in aggregated modes). Useful for spotting bursts of activity.
 
 ### Churn rate
 
-Files changed as a percentage of total files in the repository. High churn on a large codebase may signal instability or a major refactor.
+Files changed as a percentage of the total files in the repository. Spikes on a large repo usually point to a broad refactor or unstable area.
 
 ### Commit size
 
-Size of the typical commit, in lines or files. Per day, week or month it's the median of the bucket's commits; per commit, the median of a rolling window. A median, because a single huge commit can make the average ten times larger than most commits are.
+Typical commit size, measured in lines or files. Per day, week, or month it shows the median commit in each bucket; per commit it's a rolling median. It uses the median rather than the average so one giant commit doesn't make typical commits look ten times larger than they are.
 
-- **Unit**: lines (default) or files. Lines leave out lockfiles and generated files, and a commit that changed nothing else has no size. Files need no counting, so they show at once.
+- **Unit**: `lines` (default) or `files`. Line mode skips lockfiles and generated files, and commits that only touched those are left out of the calculation. File mode doesn't need line counting, so it renders immediately.
 - **Window size**: Number of commits in the rolling window (default: 10).
 
 ### Hotspots
 
 ![Files as dots, by commits and lines changed; the hottest are red and named](img/codestonks-hotspots.png)
 
-The files that keep being rewritten. One dot per file changed at least twice: further right the more commits changed it, higher the more lines they added and deleted. Both axes are logarithmic. The hottest files (commits × lines) are red and named. Hover a dot for its numbers, click it for its File History.
+Shows the files that keep getting rewritten. Every file changed at least twice gets a dot: further right means more commits, higher up means more lines added and deleted (both axes are logarithmic). The hottest files by `commits × lines` are highlighted in red and labeled. Hover a dot to see the exact numbers, or click it to open the file's history.
 
-It covers the range on the time axis, so zooming into a period shows that period's hotspots. A renamed file counts under its current name. Lockfiles, generated files and files that no longer exist are left out.
-
-Off by default, because it needs the same line counts as *Lines changed*.
+Hotspots follow whatever range is currently on the time axis, so zooming in lets you inspect a specific period. Renames are followed and grouped under the current filename; lockfiles, generated files, and deleted files are skipped.
 
 ### Activity heatmap *(commit mode only)*
 
 ![Commits by weekday and hour, with the workday outlined](img/activity-heatmap-chart.png)
 
-A 7×24 grid showing when commits land, broken down by day of week (rows) and hour of day (columns), in each committer's local time. Stronger cells = more commits at that time.
+A 7×24 grid of commit activity by day of week and hour of day, using each committer's local timezone. Darker cells mean more commits during that hour.
 
-Useful for spotting:
-- **Crunch patterns** — late night or weekend bursts
-- **Work rhythm** — morning vs. afternoon commit tendencies
+It's mainly good for spotting crunch (late-night or weekend spikes) and general working rhythm (morning vs. afternoon peaks). Because timestamps stay in each committer's local time, a distributed team working 9–5 all lands in the same cells rather than spreading out by geography.
 
-Because it uses local time, a team spread across timezones that works 9–5 lands in the same cells, so it doesn't show where contributors are.
-
-The workday outline (default 8–16, Mon–Fri) marks normal hours, author chips limit the grid to selected people, and clicking a cell copies its commit hashes.
-
-The heatmap reflects the currently visible data (respecting the time window and any zoom applied to the chart).
+The workday outline (default 8–16, Mon–Fri) highlights standard hours, author chips filter down to specific people, and clicking a cell copies its commit hashes to the clipboard. Like *Hotspots*, it reflects the current time window and zoom level.
 
 ## Comparing repos
 
-Tick **Compare repos**, then the repos in the list above it. Each gets its own color, shown next to its name, and these charts draw a line per repo instead of the selected repo's own chart: *Files in repo*, *AI-assisted share*, *Tests' share*, *Commit velocity*, *Churn rate* and *Commit size*. The other charts keep showing the selected repo.
+Check **Compare repos**, then tick the repositories you want to overlay. Each gets a color swatch next to its name and plots as its own line across these charts: *Files in repo*, *AI-assisted share*, *Tests' share*, *Commit velocity*, *Churn rate*, and *Commit size*. The remaining charts keep showing whichever repo is currently selected.
 
-It works per day, week or month, not per commit, because commits don't line up across repos. The time axis has every day, week or month in which any compared repo had commits. For the two shares and for commit size in lines, the commits of every ticked repo are counted, one repo after the other.
+Comparison mode only works in day, week, or month mode (individual commits don't line up across repos), and the time axis spans every bucket where any compared repo had commits. For the share charts and line-based commit size, commits are counted one repo at a time in the background.
 
 ## Interactions
 
 | Action | Effect |
 |--------|--------|
-| **Drag** on the chart | Select a range to zoom in (or pick a level from the zoom dropdown) |
-| **Double-click** | Zoom out one level |
+| **Drag** on the chart | Zoom into a time range (or pick one from the zoom dropdown) |
+| **Double-click** | Zoom back out one level |
 | **Shift + scroll** | Pan horizontally when there are more points than Max ticks |
-| **Hover** | Tooltip with detailed stats for that point |
-| **Click commit hash** in watchlist | Opens that commit in the editor |
-| **Click a commit dot** on the chart | Opens that commit |
+| **Hover** | Show detailed stats for that point |
+| **Click a commit hash** in watchlist | Open that commit in the editor |
+| **Click a commit dot** on the chart | Open that commit |
 
 ## Max ticks
 
-Controls the maximum number of data points rendered at once before panning kicks in. Lower values improve responsiveness of the chart. Default: 1000.
+Caps how many data points are drawn at once before horizontal panning kicks in. Lower values keep the chart snappier on long histories. Default: 1000.

@@ -26,7 +26,7 @@ GitLens companion or lean alternative. No telemetry. No AI buttons.
 | What did *this branch* change vs main? | [Branch Compare](#branch-compare) + [blame heatmap — baseline mode](#heatmap-coloring) |
 | What are my agents doing in their worktrees? | [Branch Compare auto-follow](#branch-compare) |
 | What did my agent's screenshots show? | [Agent screenshots](#branch-compare) in each Branch Compare section |
-| Where's the file I deleted? | [Deleted files inline](#deleted-file-support) — one-click resurrect |
+| Where's the file I deleted? | [Deleted files inline](#restoring-deleted-files) — one-click resurrect |
 | When was `x` added or removed across history? | [Diff search (pickaxe)](#search--history) |
 | Find `b` only in files containing `a`? | [Chained search](docs/search-and-history.md#search-in-found-files) |
 | Share a permalink to this file? | [Copy Remote URL](#context-menu-actions) |
@@ -69,7 +69,7 @@ Comprehensive comparison of branches, tags or arbitrary refs.
 
 ![auto-follow a worktree](docs/img/auto-follow-worktree.gif)
 
-**Agent screenshots** — each section lists the images, SVG, HTML and video files Claude Code read or wrote in that checkout during the comparison's work, newest first, including images you pasted into a session. They come from Claude Code's session transcripts on your machine. A screenshot the agent looked at stays viewable after the file is overwritten or deleted. Fresh Files shows the same row under each repo, over its time window.
+**Agent screenshots** — lists images, SVGs, HTML files, and videos Claude Code read or wrote during that branch's work (plus anything you pasted into the session), newest first. It reads Claude Code's local transcripts, so screenshots stay viewable even after the file is overwritten or deleted. Fresh Files shows the same row under each repo for the active time window.
 
 ![Agent screenshots row in a Branch Compare section](docs/img/agent-screenshots.png)
 
@@ -86,7 +86,7 @@ Heatmaps for different purposes.
 **Blame heatmap** — paints individual lines inside the editor. Two modes:
 
 - **Age** - line color reflects recency of the last commit on that line. Fresh code stands out, ancient code fades.
-- **Baseline** - colors *only* lines committed since vs a chosen baseline. Pre-baseline lines stay uncolored. Added lines get a distinct green palette. Pure deletions surface as red gutter badges with **restore from baseline** / **copy baseline lines** actions.
+- **Baseline** - colors *only* lines committed since a chosen baseline. Pre-baseline lines stay uncolored. Added lines get a distinct green palette. Pure deletions surface as red gutter badges with **restore from baseline** / **copy baseline lines** actions.
 
 
 > **"But didn't you just reinvent a diff?"**
@@ -110,7 +110,7 @@ Deleted files appear in the tree where they used to be, ready for necromancy.
 |---|---|---|
 | **Diff Search** | When was `x` ever added or removed? | Commits whose diff adds or removes a line matching `x` `(git log -G, pickaxe)`. Surfaces a not widely known but extremely useful git feature. |
 | **Line / Function History** | What's the full history of this function or code block? | Git log for a specific line range or function name `(log -L)` |
-| **File History** | What's the full history of this file, and which tag first held each change? | Git log for an entire file, following renames, with a line-changes chart. In a repo with tags, each tag marks the newest commit it first contains |
+| **File History** | What's the full history of this file, and which tag first included each change? | Git log for an entire file, following renames, with a line-changes chart. In tagged repos, each tag appears on the newest commit it first contains |
 | **Search in Fresh Files** | Where is `x` in my current work? | File contents, on disk, scoped to fresh files |
 | **Search in Found Files** | I want to find `y` in all files that contain `x`. Then find `z` only in those. | File contents, on disk, chained from a previous search |
 
@@ -140,10 +140,10 @@ Adds a special "pinned items" view. This is for files you want to keep handy ind
 - Pin a non-fresh file you need to pay attention to, like a diagram or readme
 - Pin that critical file you've had on your desktop for the last 6 years. It does not have to be from your workspace.
 - Pin a deleted file
-- Pin a folder. Clicking it reveals it in the Explorer, or in your OS file manager when it's outside the workspace; its arrow lists what's inside, minus `files.exclude`.
+- Pin a folder. Clicking it reveals it in the Explorer, or in your OS file manager when it's outside the workspace; expanding it shows what's inside (respecting `files.exclude`).
 - Pin a search editor (must be saved as a file)
 - Create short notes and use it as a todo list. They can be reordered and marked as complete.
-- Pin a Markdown (`.md`, `.markdown`, `.mdx`, Quarto `.qmd`, R Markdown `.Rmd`), Org-mode (`.org`) or AsciiDoc (`.adoc`, `.asciidoc`) file and its headings show up as children, kept in sync as you edit. Org-mode TODO keywords show next to their heading. Click a heading to jump to it. `freshFileExplorer.pinned.headingDepth` sets the deepest heading shown, `freshFileExplorer.pinned.headingExpandDepth` how many levels start expanded.
+- Pin a Markdown (`.md`, `.markdown`, `.mdx`, Quarto `.qmd`, R Markdown `.Rmd`), Org-mode (`.org`) or AsciiDoc (`.adoc`, `.asciidoc`) file and its headings show up as children, kept in sync as you edit. Org-mode TODO keywords show next to their heading. Click a heading to jump to it. `freshFileExplorer.pinned.headingDepth` sets how deep to go, and `freshFileExplorer.pinned.headingExpandDepth` sets how many levels start expanded.
 - Pin your sensitive API keys as notes. All the pros do it.
 
 The pins are stored per workspace.
@@ -153,11 +153,11 @@ The pins are stored per workspace.
 Routine file operations (copy / cut / paste / rename / create / delete, and path copying) work like File Explorer, with the standard keybindings. Beyond that:
 
 - **Open / Open to Side** — opens either the file or its diff. A toolbar button switches what a click does; Branch Compare has its own (defaulting to diffs).
-- **Open in Default App** — opens the file the way a double-click in your OS would, e.g. an `.xlsx` in Excel. Also added to VS Code's own Explorer and editor tab menus, which lack it.
-- **Copy Contents** — puts a file's contents on the clipboard, ready to paste into a chat or an issue: a PNG, JPEG, GIF or BMP as a picture, any text file as its text. Copy (Ctrl+C) copies the file itself, for pasting it elsewhere in the tree. On every file in Fresh Files, Pinned Items and Branch Compare (agent screenshots included), and in VS Code's Explorer and editor tab menus. Pictures on Linux need `wl-copy` (Wayland) or `xclip`.
+- **Open in Default App** — opens the file the way a double-click in your OS would, e.g. an `.xlsx` in Excel. Also added to VS Code's own Explorer and editor tab menus, since VS Code doesn't have one.
+- **Copy Contents** — copies a file's contents straight to the clipboard (PNG, JPEG, GIF, or BMP as an image; text files as text) so you can paste them into a chat or issue. Regular Copy (`Ctrl+C`) still copies the file itself for pasting in the tree. Also added to VS Code's Explorer and editor tab menus. On Linux, copying images needs `wl-copy` (Wayland) or `xclip`.
 - **Copy Remote URL** — a browser link for the file at the current branch. Supports GitHub, GitLab, Bitbucket and Azure DevOps.
 - **Copy Subtree Structure** — the directory tree as text, for chat, docs and LLM prompts. When invoked from Fresh Files, it lists only those.
-- **Compare Selected** (`Ctrl+Alt+C`) — diff any two files, in Fresh Files, Pinned Items or Branch Compare (agent screenshots included); with 3+, all permutations or one vs. the rest. Two images open in VS Code's diff, where an image diff editor you have installed can take over.
+- **Compare Selected** (`Ctrl+Alt+C`) — diff any two files; with 3+, pick all permutations or one vs. the rest. Two images open in VS Code's diff view, so any image diff extension you have installed will handle them.
 - **Reveal Active File** — jump from the editor to its node in Fresh Files (`freshFileExplorer.autoReveal` does it on every tab switch).
 - **Reveal in Explorer / File Explorer / Source Control** — bridges back to the standard views.
 - **Rename** (`F2`) — `git mv` by default, so the rename is staged (`freshFileExplorer.autoStageRename`).
@@ -169,7 +169,7 @@ Routine file operations (copy / cut / paste / rename / create / delete, and path
 
 ![CodeStonks](docs/img/codeStonks.gif)
 
-How your repository evolved over time, as charts: its size as candlesticks, lines changed, the share of AI-assisted lines and of tests, commit size, and the files that keep being rewritten. Compare several repos in one chart. Open it from the `...` menu in the Fresh Files view or the command palette (`Fresh File Explorer: CodeStonks`).
+Charts of how your repo evolves over time — size as candlesticks, lines changed, AI-assisted and test shares, commit size, and hotspot files — with multi-repo comparison. Open it from the `...` menu in the Fresh Files view or the command palette (`Fresh File Explorer: CodeStonks`).
 
 You can keep this open if you want your boss to think you are daytrading when you're really vibecoding.
 
@@ -197,7 +197,7 @@ You remember a file existed, but it's not there. Was it renamed? Moved? Did you 
 | ----------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
 | **Default VS Code**     | Search for the filename, find nothing, assume you're wrong           | High - no hint that deletion occurred           |
 | **GitLens**             | Would need to think "maybe it was deleted" and search commit history | High - requires the right mental model          |
-| [Fresh File Explorer](#deleted-file-support) | Deleted files appear right where they used to be                     | Zero - it's still there, just marked as deleted |
+| [Fresh File Explorer](#restoring-deleted-files) | Deleted files appear right where they used to be                     | Zero - it's still there, just marked as deleted |
 
 ---
 
@@ -209,7 +209,7 @@ You remember a file existed, but it's not there. Was it renamed? Moved? Did you 
 | ----------------------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
 | **Default VS Code**     | `git log --diff-filter=D`, then `git checkout <hash>^ -- <path>` | High - requires git expertise                             |
 | **GitLens**             | Find the deletion commit, view file at revision, copy content    | Medium - several steps                                    |
-| [Fresh File Explorer](#deleted-file-support) | Deleted files are there, right-click → "Resurrect"               | Low - one-click restore. Works on multiple files at once. |
+| [Fresh File Explorer](#restoring-deleted-files) | Deleted files are there, right-click → "Resurrect"               | Low - one-click restore. Works on multiple files at once. |
 
 ---
 
@@ -231,7 +231,7 @@ You make a commit but now your "pending changes" view is empty. You've lost the 
 | ----------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
 | **Default VS Code**     | No built-in way to filter by author                                                                    | High - must use terminal commands           |
 | **GitLens**             | Can filter by author in various views                                                                  | Medium - need to know where to look         |
-| [Fresh File Explorer](#filtering) | Filter out the person doing the formatting, or (it was _you_, wasn't it?) the commit where it was done | Low - visual multi-select, instant feedback |
+| [Fresh File Explorer](#fresh-files) | Filter out the person doing the formatting, or (it was _you_, wasn't it?) the commit where it was done | Low - visual multi-select, instant feedback |
 
 ---
 

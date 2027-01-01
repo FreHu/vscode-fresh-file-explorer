@@ -1,31 +1,40 @@
 # Change Log
 
-## [Unreleased]
+## [1.24.0]
 
-- **Commits show their total line counts** when Branch Compare or Fresh Files is grouped by commit, e.g. `+120 -45` before the hash. The pending group has one too. In Fresh Files a commit's total appears once its files have been shown.
-- **CodeStonks draws candlesticks**: Lines in repo shows the size of the repository per day, week or month, with wicks for lines committed and taken out again. Per commit it's a line. Off by default.
-- **CodeStonks compares repos in six charts, not one**: AI-assisted share, Tests' share, Commit velocity, Churn rate and Commit size too. The time axis covers every compared repo, not just the selected one.
-- **CodeStonks measures commit size in lines**, and by the median instead of the average, which a single huge commit could make ten times larger than most commits are. Files are still there as a unit.
-- CodeStonks says when the time window has no commits, and offers the shortest one that does.
-- **Maximize a CodeStonks section** by clicking its title. Click again or press Esc for all of them.
-- [CodeStonks' docs](docs/codestonks.md) have pictures of the new charts.
-- **CodeStonks shows hotspots**: the files that keep being rewritten, by commits and lines changed, renames followed. Zoom into a period to see its own, click a dot for the file's history. Off by default.
-- **CodeStonks charts the AI-assisted share**: how much of the changed lines came in commits with an AI co-author. Off by default.
-- **CodeStonks charts tests against source**: how much of the changed code was in tests. Off by default.
-- **CodeStonks charts lines changed**: added and deleted lines per commit, day, week or month, without lockfiles and generated files. Off by default. Commits are counted while the chart shows, newest first.
-- CodeStonks: dragging to zoom did nothing when the chart had 1000 points or fewer, and the menu to zoom back out never showed.
-- CodeStonks keeps the zoom when a file is saved. Every change in the working tree used to reload the chart.
-- CodeStonks showed commits made within the same second in reverse order.
-- The activity heatmap's cells can be clicked when it's the only CodeStonks section on.
-- The bars in File History's chart are green and red: the green part was drawn over the red one and came out olive.
+### New
+
+- **Line counts on commits.** When Branch Compare or Fresh Files is grouped by commit, each commit header now shows its total line changes (e.g. `+120 -45`) before the hash, and the Pending group has one too. In Fresh Files, a commit's total fills in once its files are shown.
+
+#### CodeStonks
+
+A bunch of new charts and improvements here — the [CodeStonks docs](docs/codestonks.md) have updated screenshots for them.
+
+- **Lines in repo** — tracks total repo size over time (skipping lockfiles and generated files). Per day, week, or month it renders as candlesticks, so the wicks reveal code that got added and backed out within the same period; per commit it's a plain line.
+- **Lines changed** — stacked green and red bars for lines added and deleted per commit, day, week, or month, leaving out lockfiles and generated files. Commits are counted in the background while the chart is open, newest first.
+- **AI-assisted share** — percentage of changed lines from commits with an AI co-author trailer.
+- **Tests' share** — percentage of changed code lines that were in tests.
+- **Hotspots** — scatter plot of files that keep getting rewritten, plotted by commit count against lines changed (renames followed). Zoom into a time range to see just that period's hotspots, and click a dot to open the file's history.
+- **Commit size switched to lines and medians.** It now defaults to lines (files are still available as a unit) and uses the median instead of the average, so a single massive commit doesn't distort the rest of the chart.
+- **Repo comparison works on more charts.** *AI-assisted share*, *Tests' share*, *Commit velocity*, *Churn rate*, and *Commit size* now support comparison mode alongside *Files in repo*. The time axis spans every compared repo rather than just the selected one.
+- **Maximize a section** by clicking its title. Click it again or press `Esc` to bring the other sections back.
+- **Empty time window prompt.** If the selected window has no commits, CodeStonks lets you know and offers the shortest window that does.
+
+### Fixes
+
+- Dragging to zoom in CodeStonks did nothing when a chart had 1,000 points or fewer, and the menu to zoom back out never appeared.
+- Saving a file no longer resets your zoom in CodeStonks (working-tree changes used to reload the whole chart).
+- Fixed commits made within the same second appearing in reverse order in CodeStonks.
+- Activity heatmap cells can now be clicked even when the heatmap is the only CodeStonks section enabled.
+- Fixed bar colors in the File History chart: the green bar was being drawn over the red one, turning them olive.
 
 #### Orca plugin
 
-- **Comparisons work across several repositories.** Pick a commit and the comparison runs in its repository only, with the other field offering that repository's refs. A ref you type that only one repository has does the same. The name below the refs shows the repository, and you can choose another or all of them there.
-- A repository without the compared branch or commit is no longer listed as an error. One line says which repositories have it.
-- Worktrees of one repository no longer repeat the same files when you compare two commits or branches.
-- The commit list mixes the commits of all repositories, newest first. Before, the first repository could fill it until you typed.
-- In a new comparison you can fill in the left side first. Clicking it used to remove the row.
+- **Multi-repo comparisons.** Pick a commit and the comparison narrows to that repo, with the other field offering its refs. Typing a ref that only exists in one repo does the same. The label below the inputs shows which repo is active, and you can switch to another one or back to all repos there.
+- Repos that don't have the compared branch or commit are no longer reported as errors — a single line just notes which repos have it.
+- Comparing two commits or branches no longer lists duplicate files when a repo has multiple worktrees.
+- The commit list now interleaves commits from all repos newest-first. Previously the first repo could fill the whole list until you started typing.
+- When starting a new comparison, you can fill in the left side first without clicking it removing the row.
 
 ## [1.23.0]
 
